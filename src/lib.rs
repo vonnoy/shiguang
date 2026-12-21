@@ -2,6 +2,7 @@
 //!
 //! 模块分组：
 //! - `api`（路由 / 统一响应）→ `service`（业务服务）→ `repository`（SQL），外部工具调用在 `client`
+//! - `bootstrap`：启动 / 运行 / 退出流程编排（`main.rs` 只负责调用 `bootstrap::run()`）
 //! - `core`：配置 `config`、统一错误 `error`、全局状态装配 `state`
 //! - `http`：路由 `router`、HTTPS / HTTP/3（`tls` / `http3`）、可信代理 IP 解析 `client_ip`
 //! - `utils`：Range 解析 `stream`、请求链路耗时追踪 `timing`
@@ -11,6 +12,7 @@
 //! （例如 `shiguang::config` 等价于 `shiguang::core::config`）。
 
 pub mod api;
+pub mod bootstrap;
 pub mod client;
 pub mod core;
 pub mod http;

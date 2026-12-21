@@ -119,7 +119,7 @@ docker compose up -d --build
         │  HTTP 8787 · HTTPS 8443 (HTTP/1.1 + H2) · UDP 8443 (HTTP/3/QUIC)
         ▼
 ┌──────────────────── shiguang.exe（Rust · axum）────────────────────┐
-│ main.rs::run       启动步骤编排：日志 → 配置 → 实例锁 → 数据库 → 服务 │
+│ bootstrap.rs::run  启动步骤编排：日志 → 配置 → 实例锁 → 数据库 → 服务 │
 │ http/router.rs     压缩 / 追踪 / 安全头 / 静态资源(ETag+304) / SPA    │
 │ api/               handler：参数 → service → 统一信封 {code,message,data} │
 │ service/           认证 / 扫描 / 上传 / 代理 / 备份 / 互动 / 打标…    │
@@ -135,6 +135,7 @@ docker compose up -d --build
 
 - 原文件、缩略图、显示代理严格分离：浏览端永远读取派生缓存或原文件流，不修改原始媒体。
 - 后端分层铁律：`api`（不写 SQL）→ `service` → `repository`；所有 SQL 集中在 `src/repository/`。
+- 源码模块：`bootstrap.rs`（启动 / 运行 / 退出步骤编排，`main.rs` 只负责调用）、`core/{config,error,state}`、`http/{router,http3,tls,client_ip}`、`utils/{stream,timing}`、`api` / `service` / `repository` / `client` / `models`。
 - 所有请求带 `X-Request-Id` 与耗时追踪：`shiguang::timing` 日志按 `request_id` 串起 handler → service → repository 各步骤耗时。
 
 ## 📚 文档

@@ -15,7 +15,7 @@
         │  HTTP 8787 (明文)   HTTPS 8443 (HTTP/1.1 + HTTP/2)   UDP 8443 (HTTP/3/QUIC)
         ▼
 ┌────────────────────────── shiguang.exe（Rust）──────────────────────────┐
-│ main.rs       启动：配置 → 日志 → 实例锁 → SQLite 检查/迁移 → 后台任务 → 监听 │
+│ bootstrap.rs  启动：日志/配置 → 实例锁 → SQLite 检查/迁移 → 后台任务 → 监听 │
 │ router.rs     /api → api::router；其余 → 内嵌前端(web/dist) + SPA fallback   │
 │ api/          handler：解析参数 → 调 service → 统一信封 {code,message,data} │
 │ service/      业务：认证 / 上传 / 扫描 / 代理 / 活图 / 备份 / 互动 / 打标…    │
@@ -92,7 +92,7 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 
 **阅读顺序**：
 
-1. `src/main.rs`（约 470 行）：`#[tokio::main]` 只调用 `run()`；`run()` 按步骤编排 `init_tracing → init_crypto → load_config → prepare_data_dir → apply_pending_backup → open_database → build_state → build_app → bind_http → start_extra_servers → serve → shutdown_gracefully`，每个初始化 / 收尾（日志、配置、实例锁与目录检查、待恢复备份、数据库连接 / 完整性检查 / 迁移、服务装配与启动期后台任务、路由、监听、HTTPS/HTTP3 + 备份调度 + 数据库周期维护、优雅退出）都封装成独立函数；退出时 `wait_background_idle` → `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（Windows 控制台关闭 / 注销 / 关机事件也会触发，缩短后台等待窗口）。
+1. `src/bootstrap.rs`（约 580 行）+ `src/main.rs`（8 行入口）：`main.rs` 的 `#[tokio::main]` 只调用 `shiguang::bootstrap::run()`；`run()` 按步骤编排 `init_tracing → init_crypto → load_config → prepare_data_dir → apply_pending_backup → open_database → build_state → build_app → bind_http → start_extra_servers → serve → shutdown_gracefully`，每个初始化 / 收尾（日志、配置、实例锁与目录检查、待恢复备份、数据库连接 / 完整性检查 / 迁移、服务装配与启动期后台任务、路由、监听、HTTPS/HTTP3 + 备份调度 + 数据库周期维护、优雅退出）都封装成独立函数；退出时 `wait_background_idle` → `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（Windows 控制台关闭 / 注销 / 关机事件也会触发，缩短后台等待窗口）。
 2. `src/core/config.rs`（约 500 行）：所有环境变量集中在这里。注意 `SHIGUANG_DEPLOY_MODE`（intranet/public）和 public 模式下的口令校验、内网模式把限流归零；`find_tool` 如何找 ffmpeg；`SHIGUANG_SLOW_STEP_MS` / `SHIGUANG_SLOW_REQUEST_MS` 控制慢步骤 / 慢请求告警阈值。
 3. `src/core/state.rs`：Composition Root。`Services::new` 按依赖顺序手动 new 出 repo → 工具 → service，是理解整张依赖图最快的地方。
 4. `src/http/router.rs`：`build_router` 挂 `api::router`、SPA fallback、`TraceLayer`、`CompressionLayer`（br/gzip）、`request_context`（X-Request-Id + 请求耗时日志 + `timing::scope_request` 任务局部追踪上下文）、`security_headers`（CSP 等）、CORS 可选层（带凭据）；`WebAssets` 用 `rust-embed` 在 release 内嵌 `web/dist`，嵌入资源零拷贝 + 内容 ETag/304（static 模式按 mtime+size）。
@@ -108,7 +108,7 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 
 **自测**：
 
-- 从 `main.rs` 找到 `Services::new` 一共构造了哪些 service？哪个 service 持有 `SqlitePool`？
+- 从 `bootstrap.rs` 找到 `Services::new` 一共构造了哪些 service？哪个 service 持有 `SqlitePool`？
 - 一次 `GET /api/nope` 返回什么？为什么不会落到 `index.html`？
 - `SHIGUANG_DEPLOY_MODE=intranet` 与 `public` 在启动阶段分别做了什么？
 
@@ -300,9 +300,9 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 想改什么 | 先看这里 |
 | --- | --- |
 | 环境变量 / 部署模式 / 口令校验 | `src/core/config.rs`、`.env.example` |
-| 启动顺序 / 后台任务 / HTTPS 启动 | `src/main.rs`（`run()` 步骤编排） |
+| 启动顺序 / 后台任务 / HTTPS 启动 | `src/bootstrap.rs`（`run()` 步骤编排）、`src/main.rs`（二进制入口） |
 | 路由表 / 统一响应 / 错误码 | `src/http/router.rs`、`src/api/mod.rs`、`src/api/response.rs`、`src/core/error.rs` |
-| 模块分组 | `src/core/`（config / error / state）、`src/http/`（router / http3 / tls / client_ip）、`src/utils/`（stream / timing）；`lib.rs` 做了旧路径 re-export |
+| 模块分组 | `src/bootstrap.rs`（启动编排）、`src/core/`（config / error / state）、`src/http/`（router / http3 / tls / client_ip）、`src/utils/`（stream / timing）；`lib.rs` 做了旧路径 re-export |
 | 服务装配（新增 Service 从这里接） | `src/core/state.rs` |
 | 媒体列表 / 详情 / 缩略图 / 原文件 / Range | `src/api/media.rs`、`src/service/media.rs`、`src/repository/media/`、`src/utils/stream.rs` |
 | 上传（流式 / 分片 / 秒传 / 配额） | `src/api/upload.rs`、`src/service/upload/` |
@@ -376,7 +376,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | # | 问题 | 位置 / 现状 | 建议 | 量 |
 | --- | --- | --- | --- | --- |
 | 1 | **（已落地：可选开启）浏览端完全开放**：时间轴、详情、原图 / 视频下载、评论、隐藏对任何能访问端口的人开放，只有后台 / 上传 / 扫描受保护 | `src/api/mod.rs` 浏览者路由、`src/api/media.rs` | 增加访客口令（新角色 `Viewer`，中间件拦截 `/api/*` 浏览者接口与静态页；登录页 + 前端 401 处理），或明确依赖反向代理层鉴权 | L |
-| 2 | **（已落地）明文 HTTP 0.0.0.0:8787 与口令 / Cookie 明文传输** | `src/core/config.rs::bind_addr`、`src/main.rs` | 新增 `SHIGUANG_BIND`（public 默认只绑 `127.0.0.1`），并给 public 模式启动日志加显著警告；可提供「public 模式必须显式开启 HTTP」选项 | S |
+| 2 | **（已落地）明文 HTTP 0.0.0.0:8787 与口令 / Cookie 明文传输** | `src/core/config.rs::bind_addr`、`src/bootstrap.rs` | 新增 `SHIGUANG_BIND`（public 默认只绑 `127.0.0.1`），并给 public 模式启动日志加显著警告；可提供「public 模式必须显式开启 HTTP」选项 | S |
 | 3 | **（已落地）反向代理下 Secure Cookie 缺失**：`HttpsRequest` 只在直连 HTTPS 路由注入 | `src/http/router.rs:20-22,101-118`、`src/api/admin/mod.rs::login` | 加 `SHIGUANG_TRUST_PROXY`（可信代理 IP 列表），当请求来自可信代理且 `X-Forwarded-Proto: https` 时视为 HTTPS | S |
 | 4 | **（已落地）反向代理下真实 IP 丢失**：限流 / 登录锁定取 `ConnectInfo`，代理后全是代理 IP | `src/api/mod.rs::write_rate_limit`、`src/service/auth.rs::login_from`、`src/api/upload.rs` | 同上：仅当对端是可信代理时解析 `X-Forwarded-For` 最右可信地址，统一封装 `client_ip(req)` | S |
 | 5 | **（已落地）跨站请求伪造（CSRF）面**：内网免密模式下，恶意网页可用简单表单 POST 打 `/api/upload`（multipart）或 `/api/family/picks/{id}`（无体 POST），不需要预检 | `src/api/mod.rs` 写路由、`src/api/upload.rs`、`src/api/interactions.rs` | 对所有非 GET/HEAD 的 `/api/*` 校验 `Origin` / `Sec-Fetch-Site`（或要求自定义头 `X-Requested-With`），同源或可信代理来源才放行；双提交 token 也可以 | S |
@@ -394,8 +394,8 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 12 | **原图不在 `.sgbackup`**：只含 DB / data 根文件 / tls / trash | `src/service/backup/archive.rs::collect_sources` | 提供 `tools/backup-media.ps1` 模板（robocopy / rsync + 校验清单 + 定时任务）并链接到文档（已在 `DEPLOYMENT.md` 给出示例） | S |
 | 13 | **备份归档明文**：内含数据库、TLS 私钥、回收站文件 | `src/service/backup/archive.rs` | 可选：导出后加密 / 提示用户离线保存；或只备份 DB 不含 `tls/`（重新生成证书代价不大） | M |
 | 14 | **（已落地）跨版本恢复无版本校验**：旧程序可能恢复新版本数据库；恢复只在下次启动校验 `quick_check`，不检查迁移版本上限 | `src/service/backup/restore.rs` | 在 manifest 记录 schema 迁移最大版本；恢复前拒绝「备份版本 > 当前程序支持」并明确提示 | S |
-| 15 | **（已落地）日志无保留策略**：按天滚动但不删除旧文件 | `src/main.rs:271-326` | 增加 `SHIGUANG_LOG_KEEP_DAYS` 启动时清理旧日志；或文档加定期清理计划任务 | S |
-| 16 | **（部分落地：已支持 Windows 控制台关闭 / 注销 / 关机；托盘 / 服务未做）优雅退出覆盖不全**：只监听 `Ctrl+C`；任务管理器 / 服务停止不会执行收尾 | `src/main.rs::shutdown_signal` | Windows 控制台关闭事件 / 服务控制信号处理；将后台任务 abort → 等待收尾 → `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`；`optimize` 后补一次 WAL 截断 | M |
+| 15 | **（已落地）日志无保留策略**：按天滚动但不删除旧文件 | `src/bootstrap.rs::cleanup_old_logs` | 增加 `SHIGUANG_LOG_KEEP_DAYS` 启动时清理旧日志；或文档加定期清理计划任务 | S |
+| 16 | **（部分落地：已支持 Windows 控制台关闭 / 注销 / 关机；托盘 / 服务未做）优雅退出覆盖不全**：只监听 `Ctrl+C`；任务管理器 / 服务停止不会执行收尾 | `src/bootstrap.rs::shutdown_signal` | Windows 控制台关闭事件 / 服务控制信号处理；将后台任务 abort → 等待收尾 → `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`；`optimize` 后补一次 WAL 截断 | M |
 | 17 | **孤儿缓存文件**：删除媒体时会清理缩略图，但代理 / live / 缩略图在被外部删文件、异常中断、旧版本遗留时可能残留 | `data/thumbs`、`data/proxies`、`data/live` | 后台「数据」页加「清理孤儿缓存」巡检任务（对比 DB 媒体 id 与磁盘文件），定期或手动触发 | M |
 | 18 | **目录写满 / 权限错误处理**：扫描、缩略图、SQLite 写入磁盘满时表现未统一 | `thumbnail.rs`、`scanner/scan.rs`、`repository/db.rs` | 统一提示「磁盘空间不足」并把失败写入后台健康概览；启动前检查 data 写权限已有，可加剩余空间阈值告警 | M |
 | 19 | **（部分落地：运行期每 12h optimize + PASSIVE checkpoint；后台体积 / integrity_check 展示未做）数据库维护**：仅启动 `quick_check` + 退出 `optimize`；无定期 `PRAGMA integrity_check`、无统计/体积展示 | `src/repository/db.rs`、后台数据页 | 后台显示 DB / WAL 体积、最后备份时间、最近扫描错误；可手动触发 checkpoint / integrity_check | S |
@@ -482,7 +482,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 ### 9.2 目录扫描（启动 / 监听 / 手动触发 → 入库）
 
 ```
-main.rs: scanner.try_start()（或 watcher 防抖 600ms / POST /api/scan）
+bootstrap.rs: scanner.try_start()（或 watcher 防抖 600ms / POST /api/scan）
   → ScannerService::try_start 加锁置 running=true → tokio::spawn(run_scan)（内层再 spawn 隔离 panic）
   → collect_media_files 遍历 media_dir（walkdir + 跳过规则）
   → list_all_for_scan 一次载入 path → MediaRow 索引（逐文件不再查库）
@@ -608,7 +608,7 @@ POST /api/admin/login {password}
 
 | 周 | 目标 | 任务 |
 | --- | --- | --- |
-| 第 1 周 | 跑通 + 理解骨架 | 读 README / docs/CONFIGURATION / PROGRESS / DEPLOYMENT；跑起来；读 `main.rs`（`run()` 步骤编排）/ `config.rs` / `state.rs` / `router.rs` / `error.rs`；跟 `GET /api/health` 与 `/api/home` 两条请求；完成练习 1（改首页文案） |
+| 第 1 周 | 跑通 + 理解骨架 | 读 README / docs/CONFIGURATION / PROGRESS / DEPLOYMENT；跑起来；读 `main.rs`（入口）/ `bootstrap.rs`（`run()` 步骤编排）/ `core/config.rs` / `core/state.rs` / `http/router.rs` / `core/error.rs`；跟 `GET /api/health` 与 `/api/home` 两条请求；完成练习 1（改首页文案） |
 | 第 2 周 | 后端核心 | 读 `api/media.rs` + `service/media.rs` + `repository/media/queries.rs`；读 `stream.rs` 并跑 `cargo test stream`；读 `scanner/` 与 `upload/` 主线；跟一次上传 / 分片；完成练习 2（加只读统计接口） |
 | 第 3 周 | 前端与样式 | 读 `main.tsx` / `App.tsx` / `api/client.ts` / `hooks/` / `Timeline.tsx` / `MediaDetail.tsx`；读 `usePhotoGestures.ts` 与 `useVideoPlayer.ts`；用 DevTools 调试一次主题覆盖；完成练习 4（只看视频筛选） |
 | 第 4 周 | 安全、部署与测试 | 读 `auth.rs` / `admin/mod.rs` / `upload.rs`（鉴权部分）/ `tls.rs` / `http3.rs`，对照 `DEPLOYMENT.md`；完成练习 5（补集成测试）；选一个第 8 节 S 级项动手改并写测试，更新 PROGRESS |
