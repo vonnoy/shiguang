@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ImagePlus, Upload, X } from 'lucide-react'
+import { ImagePlus, Images, ShieldCheck, Sparkles, Upload, X } from 'lucide-react'
 import { BackButton } from '../components/IconButtons'
 import { uploadApi } from '../api/upload'
 import { buildUploadItems, formatBytes, withExtension, type UploadItem } from './upload/transfer'
@@ -272,9 +272,13 @@ export function UploadPage() {
       <div className="timeline__scroll upload-scroll">
         <div className="upload-page">
           <header className="upload-head">
+            <span className="upload-eyebrow">
+              <Sparkles size={13} strokeWidth={2} aria-hidden="true" />
+              原画质上传
+            </span>
             <h1 className="upload-title">添加照片和视频</h1>
             <p className="upload-sub">
-              从手机相册、电脑或硬盘里选，也可以直接拖进来。上传按原文件保存、不做压缩。
+              从手机相册、电脑或硬盘里选，也可以直接拖进来。按原文件保存、不做压缩，上传完成后自动整理入库。
             </p>
           </header>
 
@@ -307,13 +311,20 @@ export function UploadPage() {
               {staged.length > 0 && (
                 <section className="upload-staging glass" aria-label="待上传文件">
                   <div className="upload-staging__head">
-                    <div>
-                      <div className="upload-staging__title">待上传 {pendingStaged} 项</div>
-                      <div className="upload-staging__sub">
-                        {formatBytes(stagedBytes)}
-                        {staged.length > pendingStaged
-                          ? ` · ${staged.length - pendingStaged} 项已跳过`
-                          : ''}
+                    <div className="upload-staging__head-main">
+                      <span className="upload-staging__badge" aria-hidden="true">
+                        <Images size={17} strokeWidth={1.9} />
+                      </span>
+                      <div>
+                        <div className="upload-staging__title">
+                          待上传 <b>{pendingStaged}</b> 项
+                        </div>
+                        <div className="upload-staging__sub">
+                          {formatBytes(stagedBytes)}
+                          {staged.length > pendingStaged
+                            ? ` · ${staged.length - pendingStaged} 项已跳过`
+                            : ' · 检查一下，可以继续添加或移除'}
+                        </div>
                       </div>
                     </div>
                     <button
@@ -364,15 +375,22 @@ export function UploadPage() {
                         type="file"
                         accept={isIOS ? undefined : 'image/*,video/*'}
                         multiple
+                        // 打开选择器前再清空旧值（保证重选同一文件仍触发 change）；
+                        // 不在 onChange 里立即清空，避免 iOS Safari 让 File 引用失效导致上传中断
+                        onClick={(e) => {
+                          e.currentTarget.value = ''
+                        }}
                         onChange={(e) => {
                           handleFiles(e.target.files)
-                          e.target.value = ''
                         }}
                       />
                     </label>
                   </div>
                   <div className="upload-staging__footer">
-                    <span className="upload-staging__hint">按原文件保存，不压缩</span>
+                    <span className="upload-staging__hint">
+                      <ShieldCheck size={14} strokeWidth={1.9} aria-hidden="true" />
+                      按原文件保存，不压缩 · 上传中可最小化到后台
+                    </span>
                     <button
                       type="button"
                       className="btn btn--primary upload-staging__submit"
@@ -425,6 +443,7 @@ export function UploadPage() {
                 onReset={resetAll}
                 onGoHome={() => navigate('/')}
                 onMinimize={() => setMinimized(true)}
+                onRetryFailed={queue.retryFailed}
               />
             )
           )}

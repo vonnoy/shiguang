@@ -198,6 +198,7 @@ export async function uploadChunkedWithRetry(
         if (e instanceof UploadError && e.status > 0 && e.status < 500 && e.status !== 429) throw e
         retries += 1
         if (retries > 4) throw e
+        onProgress?.(offset, file.size)
         await wait(500 * retries)
         try {
           const again = await api.chunkInit(initBody())

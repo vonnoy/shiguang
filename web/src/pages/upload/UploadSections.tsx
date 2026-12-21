@@ -1,6 +1,30 @@
-import { Minimize2 } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Clock3,
+  FolderOpen,
+  ImagePlus,
+  Images,
+  Loader2,
+  Minimize2,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  UploadCloud,
+  Zap,
+} from 'lucide-react'
 import { formatBytes, type UploadItem, type UploadSummary } from './transfer'
 import type { ScanStatus } from '../../api/types'
+
+const SKIPPED_ERRORS = new Set(['不支持的文件类型（已跳过）', '空文件（已跳过）'])
+
+function canRetryItem(it: UploadItem): boolean {
+  return it.status === 'error' && !SKIPPED_ERRORS.has(it.error ?? '')
+}
 
 export function UploadAuthGate({
   authBusy,
@@ -17,6 +41,9 @@ export function UploadAuthGate({
 }) {
   return (
     <section className="upload-auth glass" role="region" aria-label="上传口令">
+      <span className="upload-auth__icon" aria-hidden="true">
+        <ShieldCheck size={22} strokeWidth={1.8} />
+      </span>
       <h2 className="upload-auth__title">需要上传口令</h2>
       <p className="upload-auth__hint">
         服务已开启上传保护，请输入口令。验证后本设备 12 小时内无需重复输入。
@@ -87,17 +114,20 @@ export function UploadDropZone({
         onFiles(e.dataTransfer.files)
       }}
     >
-      <div className="upload-drop__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 16V5M12 5l-4.5 4.5M12 5l4.5 4.5" />
-          <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-        </svg>
+      <div className="upload-drop__hero">
+        <div className="upload-drop__icon" aria-hidden="true">
+          <span className="upload-drop__icon-halo" />
+          <UploadCloud size={30} strokeWidth={1.6} />
+        </div>
+        <div className="upload-drop__title">把照片或视频拖到这里</div>
+        <div className="upload-drop__hint">
+          或从下方选择来源 · 单个文件最大 4 GB · 相同内容自动跳过
+        </div>
       </div>
-      <div className="upload-drop__title">把照片或视频拖到这里</div>
-      <div className="upload-drop__hint">或者从下面选择来源 · 单个文件最大 4 GB</div>
 
       <div className="upload-actions">
-        <label className={`btn btn--primary upload-btn ${busy ? 'is-disabled' : ''}`}>
+        <label className={`btn btn--primary upload-btn upload-btn--main ${busy ? 'is-disabled' : ''}`}>
+          <Images size={17} strokeWidth={2} aria-hidden="true" />
           <span>选择照片和视频</span>
           <input
             className="upload-file-input"
@@ -111,6 +141,7 @@ export function UploadDropZone({
           />
         </label>
         <label className={`btn upload-btn ${busy ? 'is-disabled' : ''}`}>
+          <FolderOpen size={16} strokeWidth={1.9} aria-hidden="true" />
           <span>选择整个文件夹</span>
           <input
             ref={folderInputRef}
@@ -123,6 +154,7 @@ export function UploadDropZone({
         {isCoarse && (
           <>
             <label className={`btn upload-btn ${busy ? 'is-disabled' : ''}`}>
+              <ImagePlus size={16} strokeWidth={1.9} aria-hidden="true" />
               <span>拍照</span>
               <input
                 className="upload-file-input"
@@ -148,6 +180,19 @@ export function UploadDropZone({
           </>
         )}
       </div>
+
+      <div className="upload-drop__features" aria-hidden="true">
+        <span>
+          <ShieldCheck size={14} strokeWidth={1.9} /> 原文件保存，不压缩
+        </span>
+        <span>
+          <Zap size={14} strokeWidth={1.9} /> 相同内容自动秒传
+        </span>
+        <span>
+          <RefreshCw size={14} strokeWidth={1.9} /> 大文件分片续传
+        </span>
+      </div>
+
       {pickerWaiting !== 'idle' && (
         <div
           className={`upload-picker-status ${pickerWaiting === 'timeout' ? 'is-timeout' : ''}`}
@@ -182,6 +227,7 @@ interface SectionsProps {
   onReset: () => void
   onGoHome: () => void
   onMinimize: () => void
+  onRetryFailed?: () => void
 }
 
 export function UploadSections({
@@ -199,48 +245,76 @@ export function UploadSections({
   onReset,
   onGoHome,
   onMinimize,
+  onRetryFailed,
 }: SectionsProps) {
+  const retryableError = items.some(canRetryItem)
+  const pendingCount = items.filter((i) => i.status === 'pending').length
+  const uploadingCount = items.filter((i) => i.status === 'uploading').length
+
   return (
     <>
       {phase === 'scanning' && (
         <section className="upload-status glass" role="status">
-          <div className="upload-status__row">
-            <span>文件已上传，正在整理缩略图和拍摄时间…</span>
-            <span className="upload-status__num">
-              {scan?.total ? `${scan.processed} / ${scan.total}` : '准备中…'}
-            </span>
-          </div>
-          <div className="upload-progress">
-            <div
-              className={`upload-progress__bar ${scan?.total ? '' : 'is-indeterminate'}`}
-              style={{ width: scan?.total ? `${scanPercent}%` : undefined }}
-            />
+          <span className="upload-status__icon" aria-hidden="true">
+            <Sparkles size={20} strokeWidth={1.8} />
+          </span>
+          <div className="upload-status__main">
+            <div className="upload-status__row">
+              <span>文件已上传，正在整理缩略图和拍摄时间…</span>
+              <span className="upload-status__num">
+                {scan?.total ? `${scan.processed} / ${scan.total}` : '准备中…'}
+              </span>
+            </div>
+            <div className="upload-progress">
+              <div
+                className={`upload-progress__bar ${scan?.total ? '' : 'is-indeterminate'}`}
+                style={{ width: scan?.total ? `${scanPercent}%` : undefined }}
+              />
+            </div>
           </div>
         </section>
       )}
 
       {phase === 'done' && summary && (
-        <section className="upload-done glass" role="status">
-          <div className={`upload-done__badge ${summary.ok === 0 ? 'is-empty' : ''}`} aria-hidden="true">
-            {summary.ok > 0 ? '✓' : '!'}
+        <section className={`upload-done glass ${summary.ok === 0 ? 'is-failed' : ''}`} role="status">
+          <div
+            className={`upload-done__badge ${summary.ok === 0 ? 'is-empty' : ''}`}
+            aria-hidden="true"
+          >
+            {summary.ok > 0 ? (
+              <Check size={22} strokeWidth={2.6} />
+            ) : (
+              <AlertCircle size={22} strokeWidth={2.2} />
+            )}
           </div>
-          <h2 className="upload-done__title">
-            {summary.ok > 0
-              ? `已添加 ${summary.ok} 个${summary.failed > 0 ? `，${summary.failed} 个失败` : ''}`
-              : '这次没有上传成功的文件'}
-          </h2>
-          <p className="upload-done__sub">
-            {summary.ok > 0
-              ? (summary.duplicates > 0 ? `其中 ${summary.duplicates} 个与已有内容重复，已秒传/复用，没有重复占用空间。` : '') +
-                (summary.scanFailed > 0
-                  ? ` 已入库，其中 ${summary.scanFailed} 个文件处理失败（可稍后在后台数据页查看）`
-                  : ' 已经可以到回忆流里看到了。')
-              : '看看下面的列表，确认文件格式或重新选择一次。'}
-          </p>
-          <div className="upload-actions upload-actions--center">
+          <div className="upload-done__text">
+            <h2 className="upload-done__title">
+              {summary.ok > 0
+                ? `已添加 ${summary.ok} 个${summary.failed > 0 ? `，${summary.failed} 个失败` : ''}`
+                : '这次没有上传成功的文件'}
+            </h2>
+            <p className="upload-done__sub">
+              {summary.ok > 0
+                ? (summary.duplicates > 0
+                    ? `其中 ${summary.duplicates} 个与已有内容重复，已秒传/复用，没有重复占用空间。`
+                    : '') +
+                  (summary.scanFailed > 0
+                    ? ` 已入库，其中 ${summary.scanFailed} 个文件处理失败（可稍后在后台数据页查看）`
+                    : ' 已经可以到回忆流里看到了。')
+                : '看看下面的列表，确认文件格式或点「重试失败项」再试一次。'}
+            </p>
+          </div>
+          <div className="upload-actions upload-actions--center upload-done__actions">
             {summary.ok > 0 && (
               <button type="button" className="btn btn--primary upload-btn" onClick={onGoHome}>
                 去回忆流看看
+                <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            )}
+            {retryableError && onRetryFailed && (
+              <button type="button" className="btn upload-btn" onClick={onRetryFailed}>
+                <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+                重试失败项
               </button>
             )}
             <button type="button" className="btn upload-btn" onClick={onReset}>
@@ -251,15 +325,33 @@ export function UploadSections({
       )}
 
       {items.length > 0 && phase !== 'done' && (
-        <section className="upload-queue glass">
-          <div className="upload-queue__head">
-            <span className="upload-queue__title">
-              {phase === 'uploading'
-                ? `正在上传 ${doneCount + errorCount} / ${items.length}`
-                : `共 ${items.length} 个文件`}
-            </span>
-            <span className="upload-queue__meta">
-              {formatBytes(loadedBytes)} / {formatBytes(totalBytes)} · {percent}%
+        <section className="upload-queue glass" aria-label="上传进度">
+          <div className="upload-queue__hero">
+            <div
+              className="upload-queue__ring"
+              style={{ '--p': percent } as CSSProperties}
+              aria-hidden="true"
+            >
+              <span>
+                {percent}
+                <i>%</i>
+              </span>
+            </div>
+            <div className="upload-queue__headline">
+              <span className="upload-queue__eyebrow">
+                {phase === 'uploading'
+                  ? `正在上传 · 已完成 ${doneCount} / ${items.length}`
+                  : `共 ${items.length} 个文件`}
+              </span>
+              <div className="upload-queue__title">
+                {formatBytes(loadedBytes)} <i>/ {formatBytes(totalBytes)}</i>
+              </div>
+              <div className="upload-queue__meta">
+                {errorCount > 0 ? `${errorCount} 项失败 · ` : ''}
+                上传中 {uploadingCount} · 等待 {pendingCount} · 完成 {doneCount}
+              </div>
+            </div>
+            <div className="upload-queue__actions">
               {(phase === 'uploading' || phase === 'scanning') && (
                 <>
                   <button
@@ -278,9 +370,9 @@ export function UploadSections({
                   )}
                 </>
               )}
-            </span>
+            </div>
           </div>
-          <div className="upload-progress">
+          <div className="upload-progress upload-progress--lg">
             <div className="upload-progress__bar" style={{ width: `${percent}%` }} />
           </div>
           <div className="upload-list">
@@ -290,21 +382,55 @@ export function UploadSections({
                   {it.previewUrl ? (
                     <img src={it.previewUrl} alt="" />
                   ) : (
-                    <span>{it.file.name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}</span>
+                    <span className="upload-item__ext">
+                      {it.file.name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}
+                    </span>
                   )}
                 </div>
                 <div className="upload-item__info">
-                  <div className="upload-item__name" title={it.relPath || it.file.name}>
-                    {it.relPath || it.file.name}
+                  <div className="upload-item__row">
+                    <div className="upload-item__name" title={it.relPath || it.file.name}>
+                      {it.relPath || it.file.name}
+                    </div>
+                    <span className={`upload-item__pill is-${it.status}`}>
+                      {it.status === 'pending' && (
+                        <>
+                          <Clock3 size={12} strokeWidth={2} aria-hidden="true" />
+                          等待
+                        </>
+                      )}
+                      {it.status === 'uploading' && (
+                        <>
+                          <Loader2
+                            size={12}
+                            strokeWidth={2.2}
+                            className="upload-spin"
+                            aria-hidden="true"
+                          />
+                          {Math.round(it.progress * 100)}%
+                        </>
+                      )}
+                      {it.status === 'done' && (
+                        <>
+                          <CheckCircle2 size={12} strokeWidth={2.2} aria-hidden="true" />
+                          {it.instant ? '秒传' : it.duplicate ? '重复' : '完成'}
+                        </>
+                      )}
+                      {it.status === 'error' && (
+                        <>
+                          <AlertCircle size={12} strokeWidth={2.2} aria-hidden="true" />
+                          失败
+                        </>
+                      )}
+                    </span>
                   </div>
                   <div className="upload-item__meta">
-                    {formatBytes(it.file.size)}
+                    <span className="upload-item__size">{formatBytes(it.file.size)}</span>
                     {it.status === 'error' && it.error && (
-                      <span className="upload-item__error"> · {it.error}</span>
+                      <span className="upload-item__error">{it.error}</span>
                     )}
                     {it.status === 'done' && it.serverPath && (
                       <span className="upload-item__ok">
-                        {' · '}
                         {it.instant
                           ? `已秒传（内容相同，复用 ${it.serverPath}）`
                           : it.duplicate
@@ -319,12 +445,6 @@ export function UploadSections({
                     </div>
                   )}
                 </div>
-                <div className="upload-item__state">
-                  {it.status === 'pending' && '等待'}
-                  {it.status === 'uploading' && `${Math.round(it.progress * 100)}%`}
-                  {it.status === 'done' && (it.instant ? '秒传' : it.duplicate ? '重复' : '完成')}
-                  {it.status === 'error' && '失败'}
-                </div>
               </div>
             ))}
           </div>
@@ -332,9 +452,17 @@ export function UploadSections({
       )}
 
       {phase === 'done' && items.some((i) => i.status === 'error') && (
-        <section className="upload-queue glass">
-          <div className="upload-queue__head">
-            <span className="upload-queue__title">未上传的文件</span>
+        <section className="upload-queue upload-queue--failed glass">
+          <div className="upload-queue__failed-head">
+            <span className="upload-queue__title">
+              未上传的文件 <i>· {errorCount} 项</i>
+            </span>
+            {retryableError && onRetryFailed && (
+              <button type="button" className="btn btn--small" onClick={onRetryFailed}>
+                <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
+                重试失败项
+              </button>
+            )}
           </div>
           <div className="upload-list">
             {items
@@ -342,18 +470,29 @@ export function UploadSections({
               .map((it) => (
                 <div key={it.id} className="upload-item is-error">
                   <div className="upload-item__thumb">
-                    <span>{it.file.name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}</span>
+                    {it.previewUrl ? (
+                      <img src={it.previewUrl} alt="" />
+                    ) : (
+                      <span className="upload-item__ext">
+                        {it.file.name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}
+                      </span>
+                    )}
                   </div>
                   <div className="upload-item__info">
-                    <div className="upload-item__name" title={it.relPath || it.file.name}>
-                      {it.relPath || it.file.name}
+                    <div className="upload-item__row">
+                      <div className="upload-item__name" title={it.relPath || it.file.name}>
+                        {it.relPath || it.file.name}
+                      </div>
+                      <span className="upload-item__pill is-error">
+                        <AlertCircle size={12} strokeWidth={2.2} aria-hidden="true" />
+                        失败
+                      </span>
                     </div>
                     <div className="upload-item__meta">
-                      {formatBytes(it.file.size)}
-                      <span className="upload-item__error"> · {it.error}</span>
+                      <span className="upload-item__size">{formatBytes(it.file.size)}</span>
+                      {it.error && <span className="upload-item__error">{it.error}</span>}
                     </div>
                   </div>
-                  <div className="upload-item__state">失败</div>
                 </div>
               ))}
           </div>
