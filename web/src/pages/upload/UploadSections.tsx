@@ -380,6 +380,11 @@ export function UploadSections({
           <div className="upload-progress upload-progress--lg">
             <div className="upload-progress__bar" style={{ width: `${percent}%` }} />
           </div>
+          {(phase === 'uploading' || phase === 'scanning') && (
+            <p className="upload-queue__tip">
+              上传时请保持手机屏幕常亮并停留在本页面：iPhone 锁屏或切到其他 App 后系统会暂停网页上传，回到页面会自动续传。
+            </p>
+          )}
           <div className="upload-list">
             {items.map((it) => (
               <div key={it.id} className={`upload-item is-${it.status}`}>

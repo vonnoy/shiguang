@@ -243,6 +243,8 @@ async fn request_context(
     req.extensions_mut().insert(client);
 
     let start = Instant::now();
+    req.extensions_mut()
+        .insert(crate::timing::RequestStarted(start));
     let mut resp =
         crate::timing::scope_request(request_id.clone(), state.config.slow_step_ms, next.run(req))
             .await;
@@ -258,29 +260,45 @@ async fn request_context(
     }
     if path.starts_with("/api/") {
         let status = resp.status().as_u16();
-        let elapsed_ms = start.elapsed().as_millis() as u64;
+        let duration = start.elapsed();
+        let duration_ms = crate::timing::to_millis(duration);
+        let duration_us = duration.as_micros() as u64;
         let slow_request_ms = state.config.slow_request_ms;
-        if slow_request_ms > 0 && elapsed_ms >= slow_request_ms {
+        let scheme = if client.https { "https" } else { "http" };
+        let client_ip = client
+            .ip
+            .map(|ip| ip.to_string())
+            .unwrap_or_else(|| "-".to_string());
+        if slow_request_ms > 0 && duration >= std::time::Duration::from_millis(slow_request_ms) {
             tracing::warn!(
                 target: "shiguang::timing",
+                event = "http.request.slow",
                 request_id = %request_id,
-                %method,
-                %route,
-                %path,
-                status,
-                elapsed_ms,
-                "慢请求"
+                http_method = %method,
+                http_route = %route,
+                http_target = %path,
+                http_status = status,
+                scheme,
+                client_ip = %client_ip,
+                duration_ms,
+                duration_us,
+                threshold_ms = slow_request_ms,
+                "HTTP request exceeded slow threshold"
             );
         } else {
             tracing::info!(
                 target: "shiguang::timing",
+                event = "http.request.completed",
                 request_id = %request_id,
-                %method,
-                %route,
-                %path,
-                status,
-                elapsed_ms,
-                "请求完成"
+                http_method = %method,
+                http_route = %route,
+                http_target = %path,
+                http_status = status,
+                scheme,
+                client_ip = %client_ip,
+                duration_ms,
+                duration_us,
+                "HTTP request completed"
             );
         }
     }

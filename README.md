@@ -30,10 +30,10 @@
 - **搜索**：FTS5 全文搜索合集、自动整理与帖子；毛玻璃命令面板（`⌘K` / `/` 唤起）。
 - **媒体详情**：沉浸式查看、手势缩放 / 滑动切换、视频自研播放器（进度预览、倍速、画中画 / 全屏、快捷键）、Live Photo（iOS 配对 + Android Motion Photo）。
 - **客厅 TV `/tv`**：全屏轮播、Ken Burns 缓慢缩放、交叉过渡、时钟与天气、遥控器方向键导航；支持「一起看」同步放映。
-- **上传 `/upload`**：拖拽 / 文件夹 / 手机相册与拍照录像；大文件分片续传、秒传与重复内容复用、失败项一键重试；按原文件保存。
+- **上传 `/upload`**：拖拽 / 文件夹 / 手机相册与拍照录像；大文件分片续传、秒传与重复内容复用、失败项一键重试；按原文件保存。上传队列挂在路由之上，切到其他页面仍会继续上传（全局悬浮进度胶囊可随时返回），只有主动取消 / 重置才会清理服务端分片会话。
 - **整理后台 `/admin`**：待整理队列、自动打标（EXIF GPS 地点 + 同日同地点事件）、标签 / 合集、帖子、自动合集、被隐藏、数据健康 / 回收站 / 重复与相似照片 / 备份恢复、手机访问二维码。
 - **家庭互动**：评论、表情回应、家庭片单与家庭动态。
-- **媒体管线**：incremental 扫描与文件监听；缩略图；HEIC / HEIF、非兼容视频与超大照片的按需显示代理（2560px JPEG / H.264 MP4）；EXIF 方向与拍摄时间。
+- **媒体管线**：incremental 扫描与文件监听；缩略图；HEIC / HEIF、非兼容视频与超大照片的按需显示代理（3840px JPEG / 4K H.264 MP4）；EXIF 方向与拍摄时间。
 - **安全与运维**：`public` / `intranet` 双部署模式、后台 / 上传 / 访客独立口令、可信反向代理、HTTPS + HTTP/3、本地 `.sgbackup` 备份与版本校验、请求链路耗时追踪。
 
 ## 🧱 技术栈
@@ -136,7 +136,7 @@ docker compose up -d --build
 - 原文件、缩略图、显示代理严格分离：浏览端永远读取派生缓存或原文件流，不修改原始媒体。
 - 后端分层铁律：`api`（不写 SQL）→ `service` → `repository`；所有 SQL 集中在 `src/repository/`。
 - 源码模块：`bootstrap.rs`（启动 / 运行 / 退出步骤编排，`main.rs` 只负责调用）、`core/{config,error,state}`、`http/{router,http3,tls,client_ip}`、`utils/{stream,timing}`、`api` / `service` / `repository` / `client` / `models`。
-- 所有请求带 `X-Request-Id` 与耗时追踪：`shiguang::timing` 日志按 `request_id` 串起 handler → service → repository 各步骤耗时。
+- 所有请求带 `X-Request-Id` 与耗时追踪：`shiguang::timing` 输出结构化日志，按 `request_id` 串起请求（`http.request.completed` / `http.request.slow`）与 handler → service → repository 各步骤（`step.completed` / `step.slow`），耗时字段为 `duration_ms` / `duration_us`。
 
 ## 📚 文档
 
@@ -152,10 +152,10 @@ docker compose up -d --build
 ```bash
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                              # 86 单测 + 29 集成测试
+cargo test                              # 87 单测 + 29 集成测试
 
 cd web
-npm test                                # Vitest（20 项）
+npm test                                # Vitest（22 项）
 npm run build                           # tsc --noEmit + Vite
 ```
 
@@ -164,14 +164,14 @@ Windows 一键检查：`powershell -File tools/check.ps1`。
 日常开发小技巧：
 
 - 只改前端时用 `SHIGUANG_WEB_MODE=static ./shiguang.exe`，改完 `npm run build` 刷新即可，无需重编译 Rust。
-- 定位慢接口：默认日志会以 `慢请求` / `慢步骤` 标出超阈值项；设置 `RUST_LOG=shiguang::timing=debug` 可查看每个 API 的完整步骤耗时（`api::* → service::* → repository::*`）。
+- 定位慢接口：默认日志以 `event=http.request.slow` / `event=step.slow`（含 `duration_ms`、`threshold_ms`、`request_id` 等结构化字段）标出超阈值项；设置 `RUST_LOG=shiguang::timing=debug` 可查看每个 API 的完整步骤耗时（`api::* → service::* → repository::*`），分片上传日志会拆出 `receive_ms`（网络传输）与 `process_ms`（落盘）。
 - 临时验证请把 `SHIGUANG_MEDIA_DIR` / `SHIGUANG_DATA_DIR` 指向 `%TEMP%` 副本，不要动真实 `data/` 与 `uploads/`。
 - 运行中的 exe 会锁文件：发布构建用 `CARGO_TARGET_DIR=target2 cargo build --release` 再复制。
 
 ## ⚠️ 已知限制（精简）
 
 - 真机兼容性（iPhone Safari 多选 / 录像 / 全屏旋转 / Live Photo、Android、电视遥控器、Safari / Firefox）仍待更多实测；iPhone 相册多选视频时系统会先导出 / 转码，需等待几秒属正常。
-- 大于 2560px 的照片统一以 2560px 显示代理呈现（原文件仍可下载）；GIF 与 ≤2560 小图使用原文件。
+- 大于 3840px 的照片统一以 3840px 显示代理呈现；需要代理的视频统一转码为最高 3840×2160（4K）H.264 MP4；原文件仍可下载，GIF 与 ≤3840 小图使用原文件。
 - `.sgbackup` 只含数据库与配置 / 证书 / 回收站，**不包含原图**；归档为明文，请妥善保存。
 - 无账号体系（`X-Viewer-Id` 仅用于设备隐藏与家庭身份）；会话保存在内存，重启后需重新登录。
 - Windows 托盘 / 系统服务尚未提供（提供登录自启脚本 `tools/install-autostart.ps1`）。

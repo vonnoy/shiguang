@@ -86,6 +86,75 @@ describe('upload transfer helpers', () => {
     expect(api.chunkAppend).toHaveBeenCalledTimes(1)
   })
 
+  it('re-syncs offset via re-init and retries on 409 conflict', async () => {
+    let inits = 0
+    let failedOnce = false
+    const api: UploadApiLike = {
+      file: vi.fn(),
+      chunkInit: vi.fn(async () => {
+        inits += 1
+        return inits === 1
+          ? { upload_id: 'u1', offset: 0, chunk_size: 4 }
+          : { upload_id: 'u1', offset: 4, chunk_size: 4 }
+      }),
+      chunkAppend: vi.fn(async (_id, offset, chunk) => {
+        if (offset === 0 && !failedOnce) {
+          failedOnce = true
+          throw new UploadError(409, 'offset conflict')
+        }
+        return { offset: offset + chunk.size }
+      }),
+      chunkComplete: vi.fn(async () => ({ uploaded: [], errors: [], duplicates: 0 })),
+      chunkCancel: vi.fn(async () => null),
+    }
+    const fakeFile = {
+      name: 'big.mp4',
+      size: 10,
+      lastModified: 123,
+      slice: (start: number, end: number) => ({ size: end - start }),
+    } as unknown as File
+    await uploadChunkedWithRetry(
+      fakeFile,
+      undefined,
+      null,
+      new AbortController().signal,
+      undefined,
+      api,
+    )
+    expect(api.chunkInit).toHaveBeenCalledTimes(2)
+    expect(api.chunkComplete).toHaveBeenCalledWith('u1')
+  })
+
+  it('forwards per-chunk upload progress into overall file progress', async () => {
+    const api: UploadApiLike = {
+      file: vi.fn(),
+      chunkInit: vi.fn(async () => ({ upload_id: 'u1', offset: 0, chunk_size: 4 })),
+      chunkAppend: vi.fn(async (_id, offset, chunk, _signal, onProgress) => {
+        onProgress?.(1, chunk.size)
+        return { offset: offset + chunk.size }
+      }),
+      chunkComplete: vi.fn(async () => ({ uploaded: [], errors: [], duplicates: 0 })),
+      chunkCancel: vi.fn(async () => null),
+    }
+    const fakeFile = {
+      name: 'big.mp4',
+      size: 6,
+      lastModified: 123,
+      slice: (start: number, end: number) => ({ size: end - start }),
+    } as unknown as File
+    const progress: number[] = []
+    await uploadChunkedWithRetry(
+      fakeFile,
+      undefined,
+      null,
+      new AbortController().signal,
+      (n) => progress.push(n),
+      api,
+    )
+    expect(progress).toEqual([0, 1, 4, 5, 6])
+    expect(api.chunkComplete).toHaveBeenCalledWith('u1')
+  })
+
   it('aborts immediately when signal is already aborted', async () => {
     const controller = new AbortController()
     controller.abort()

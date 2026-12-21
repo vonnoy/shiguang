@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
 use super::files::ChunkComplete;
 use super::paths::media_magic_ok;
@@ -23,6 +23,18 @@ struct ChunkSession {
     hash: Option<String>,
     created_at: i64,
     updated_at: i64,
+}
+
+/// 检查临时文件 `[offset, offset + data.len())` 区间是否已写入与 `data` 完全相同的内容。
+async fn part_region_matches(part: &std::path::Path, offset: u64, data: &[u8]) -> bool {
+    let Ok(mut file) = tokio::fs::File::open(part).await else {
+        return false;
+    };
+    if file.seek(std::io::SeekFrom::Start(offset)).await.is_err() {
+        return false;
+    }
+    let mut existing = vec![0u8; data.len()];
+    file.read_exact(&mut existing).await.is_ok() && existing == data
 }
 
 impl UploadService {
@@ -178,6 +190,10 @@ impl UploadService {
     }
 
     /// 追加一片数据；必须从当前偏移连续写入，返回写入后的新偏移。
+    ///
+    /// 幂等处理：客户端超时后会重新 init 对齐偏移并重发当前片，而服务端可能已经把上一片写完。
+    /// 若收到的偏移落在已写入区域内且内容完全一致，视为重复重传直接返回当前偏移；
+    /// 其余不连续偏移返回 409 Conflict，客户端重新 init 获取最新偏移后即可继续续传。
     pub async fn append_chunk(&self, id: &str, offset: u64, data: &[u8]) -> Result<u64, AppError> {
         let _timing_step = crate::timing::Step::new("service::upload::chunk::append_chunk");
         let lock = self.session_lock(id);
@@ -191,7 +207,22 @@ impl UploadService {
             .map(|m| m.len())
             .unwrap_or(0);
         if offset != current {
-            return Err(AppError::BadRequest(format!(
+            let end = offset.saturating_add(data.len() as u64);
+            if offset < current && end <= current && part_region_matches(&part, offset, data).await
+            {
+                tracing::debug!(
+                    target: "shiguang::timing",
+                    event = "upload.chunk.replay",
+                    upload_id = %id,
+                    offset,
+                    bytes = data.len(),
+                    current_offset = current,
+                    request_id = %crate::timing::current_request_id(),
+                    "duplicate chunk replay accepted"
+                );
+                return Ok(current);
+            }
+            return Err(AppError::Conflict(format!(
                 "分片偏移不一致（当前 {current}，收到 {offset}）"
             )));
         }

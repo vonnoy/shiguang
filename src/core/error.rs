@@ -10,6 +10,7 @@ pub const CODE_BAD_REQUEST: i32 = 40001;
 pub const CODE_UNAUTHORIZED: i32 = 40101;
 pub const CODE_FORBIDDEN: i32 = 40301;
 pub const CODE_NOT_FOUND: i32 = 40401;
+pub const CODE_CONFLICT: i32 = 40901;
 pub const CODE_RANGE_NOT_SATISFIABLE: i32 = 41601;
 pub const CODE_TOO_MANY_REQUESTS: i32 = 42901;
 pub const CODE_UNPROCESSABLE: i32 = 42201;
@@ -26,6 +27,9 @@ pub enum AppError {
     Unauthorized(String),
     #[error("{0}")]
     Forbidden(String),
+    /// 状态冲突（例如分片偏移已前进）：客户端重新初始化对齐续传即可恢复
+    #[error("{0}")]
+    Conflict(String),
     #[error("{0}")]
     TooManyRequests(String),
     /// 请求本身合法但无法处理（例如显示代理生成失败且在冷却期）
@@ -47,6 +51,7 @@ impl AppError {
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
             AppError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
             AppError::Forbidden(_) => StatusCode::FORBIDDEN,
+            AppError::Conflict(_) => StatusCode::CONFLICT,
             AppError::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             AppError::Unprocessable(_) => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::InsufficientStorage(_) => StatusCode::INSUFFICIENT_STORAGE,
@@ -61,6 +66,7 @@ impl AppError {
             AppError::BadRequest(_) => CODE_BAD_REQUEST,
             AppError::Unauthorized(_) => CODE_UNAUTHORIZED,
             AppError::Forbidden(_) => CODE_FORBIDDEN,
+            AppError::Conflict(_) => CODE_CONFLICT,
             AppError::TooManyRequests(_) => CODE_TOO_MANY_REQUESTS,
             AppError::Unprocessable(_) => CODE_UNPROCESSABLE,
             AppError::InsufficientStorage(_) => CODE_INSUFFICIENT_STORAGE,

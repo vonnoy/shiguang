@@ -2957,37 +2957,59 @@ html[data-theme='dark'] .upload-start-bar {
 
 .upload-pill {
   position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 70px);
   left: 50%;
-  bottom: calc(96px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 86;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 0 18px;
+  gap: 12px;
+  max-width: min(92vw, 420px);
+  padding: 10px 12px 10px 14px;
   color: var(--o-text);
+  font-family: var(--o-font);
   font-size: 0.875rem;
+  line-height: 1.2;
+  text-align: left;
   border-radius: var(--o-r-pill);
-  background: color-mix(in srgb, var(--o-surface-solid) 92%, transparent);
+  background: color-mix(in srgb, var(--o-surface-solid) 86%, transparent);
   border: 1px solid var(--o-border);
-  box-shadow: var(--o-shadow-lg);
+  box-shadow: var(--o-shadow-md);
+  -webkit-backdrop-filter: blur(var(--o-blur)) saturate(160%);
+  backdrop-filter: blur(var(--o-blur)) saturate(160%);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation: upload-pill-in var(--o-dur-base) var(--o-ease);
+  transition:
+    border-color var(--o-dur-fast) var(--o-ease),
+    box-shadow var(--o-dur-fast) var(--o-ease),
+    transform var(--o-dur-fast) var(--o-ease);
 }
 
-html[data-theme='dark'] .upload-pill {
-  background: rgba(16, 22, 34, 0.94);
+.upload-pill:hover {
+  border-color: var(--o-border-strong);
+  box-shadow: var(--o-shadow-lg);
 }
 
-@media (min-width: 769px) {
-  .upload-pill {
-    bottom: 28px;
+.upload-pill:active {
+  transform: translateX(-50%) scale(0.985);
+}
+
+@keyframes upload-pill-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 }
 
 .upload-pill__spinner {
-  width: 18px;
-  height: 18px;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: 2px solid var(--o-border-strong);
   border-top-color: var(--o-accent);
@@ -3000,9 +3022,81 @@ html[data-theme='dark'] .upload-pill {
   }
 }
 
-.upload-pill__expand {
-  color: var(--o-accent);
+.upload-pill__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.upload-pill__title {
+  color: var(--o-text);
+  font-size: 0.8125rem;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upload-pill__meta {
+  color: var(--o-text-3);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upload-pill__progress {
+  flex-shrink: 0;
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--o-surface-2);
+  overflow: hidden;
+}
+
+.upload-pill__progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--o-accent), var(--o-accent-strong));
+  transition: width var(--o-dur-base) var(--o-ease);
+}
+
+.upload-pill__progress i.is-indeterminate {
+  width: 40%;
+  animation: upload-pill-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes upload-pill-indeterminate {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+.upload-pill__chevron {
+  flex-shrink: 0;
+  color: var(--o-text-3);
+}
+
+.upload-pill:hover .upload-pill__chevron {
+  color: var(--o-accent);
+}
+
+@media (min-width: 769px) {
+  .upload-pill {
+    top: calc(env(safe-area-inset-top, 0px) + 74px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload-pill,
+  .upload-pill__progress i.is-indeterminate {
+    animation: none;
+  }
 }
 
 .upload-queue,
@@ -4844,7 +4938,6 @@ html[data-theme='light'] .mobile-tabbar {
 }
 
 html[data-theme='light'] .upload-start-bar,
-html[data-theme='light'] .upload-pill,
 html[data-theme='light'] .select-bar {
   background: rgba(255, 255, 255, 0.88) !important;
 }
@@ -10305,6 +10398,13 @@ html[data-theme='light'] .upload-queue__eyebrow {
   font-size: 12px;
   color: var(--o-text-2) !important;
   font-variant-numeric: tabular-nums;
+}
+
+.upload-queue__tip {
+  margin: 10px 2px 0;
+  color: var(--o-text-3);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .upload-queue__actions {

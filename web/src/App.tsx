@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { HideProvider } from './components/HideProvider'
 import { MobileTabBar } from './components/MobileTabBar'
 import { ViewerGate } from './components/ViewerGate'
+import { UploadQueueProvider } from './pages/upload/UploadQueueContext'
 
 // 体积较大 / 非首屏页面按需加载
 const MediaDetailPage = lazy(() =>
@@ -64,15 +65,19 @@ function MainShell() {
 export default function App() {
   return (
     <BrowserRouter>
-      <ViewerGate>
-        <Suspense fallback={null}>
-          <Routes>
-            {/* 客厅电视模式（独立全屏，无光标/隐藏弹层） */}
-            <Route path="/tv" element={<TvPage />} />
-            <Route path="*" element={<MainShell />} />
-          </Routes>
-        </Suspense>
-      </ViewerGate>
+      {/* 上传队列挂在 ViewerGate 外层：ViewerGate 在切页 / 访客口令检查期间会暂时返回 null，
+          放在里面会导致 Provider 被卸载、上传被中止并触发 DELETE 取消分片会话 */}
+      <UploadQueueProvider>
+        <ViewerGate>
+          <Suspense fallback={null}>
+            <Routes>
+              {/* 客厅电视模式（独立全屏，无光标/隐藏弹层） */}
+              <Route path="/tv" element={<TvPage />} />
+              <Route path="*" element={<MainShell />} />
+            </Routes>
+          </Suspense>
+        </ViewerGate>
+      </UploadQueueProvider>
     </BrowserRouter>
   )
 }

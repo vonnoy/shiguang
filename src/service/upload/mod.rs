@@ -29,8 +29,8 @@ use crate::repository::media::MediaRepository;
 /// 单文件大小上限：4 GB
 pub const MAX_UPLOAD_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 
-/// 分片上传每片大小（8 MB）。
-pub const CHUNK_SIZE: u64 = 8 * 1024 * 1024;
+/// 分片上传每片大小（4 MB）：更小的分片让慢速 / 相册导出场景的进度更平滑、重传代价更低。
+pub const CHUNK_SIZE: u64 = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct UploadTarget {

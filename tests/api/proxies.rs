@@ -89,7 +89,7 @@ async fn phase7_proxy_heic_hevc_and_live_photo_pairing() {
         "HEIC 需要代理，还没生成时是 pending"
     );
     assert!(
-        detail["view_url"].as_str().unwrap().contains("pv=3"),
+        detail["view_url"].as_str().unwrap().contains("pv=4"),
         "需要代理的 view_url 应带代理方案版本（避免命中旧代理缓存）: {detail}"
     );
     assert!(
@@ -127,7 +127,7 @@ async fn phase7_proxy_heic_hevc_and_live_photo_pairing() {
     assert_eq!(&body[..2], &[0xFF, 0xD8], "/view 应返回 JPEG 代理");
     assert!(
         data_dir
-            .join(format!("proxies/{}/{}.jpg", heic_id % 256, heic_id))
+            .join(format!("proxies/{}/{}.v4.jpg", heic_id % 256, heic_id))
             .is_file()
     );
 
@@ -168,15 +168,14 @@ async fn phase7_proxy_heic_hevc_and_live_photo_pairing() {
     );
 }
 
-/// 大尺寸照片（最长边 > 2560）生成 2560px JPEG 显示代理：
-/// 避免电视 / 机顶盒 GPU 把超限原图拆成多块纹理时出现黑色网格 / 黑线闪烁；
+/// 大尺寸照片（最长边 > 3840）生成 3840px JPEG 显示代理；
 /// 小图不受影响，仍然直接返回原图。
 #[tokio::test(flavor = "multi_thread")]
 async fn oversized_photo_gets_bounded_display_proxy() {
     let tmp = TempDir::new().unwrap();
     let config = test_config(tmp.path());
     let media = config.media_dir.clone();
-    write_jpeg(&media.join("big.jpg"), 3000, 2000, [120, 80, 40]);
+    write_jpeg(&media.join("big.jpg"), 4608, 3072, [120, 80, 40]);
     write_jpeg(&media.join("small.jpg"), 800, 600, [120, 80, 40]);
 
     let state = setup(config).await;
@@ -193,13 +192,13 @@ async fn oversized_photo_gets_bounded_display_proxy() {
     let small = get_json(&app, &format!("/api/media/{small_id}")).await;
     assert_eq!(small["view_state"], "ready");
 
-    // 大图：先 pending，/view 返回 202；生成完成后返回 2560px JPEG 代理
+    // 大图：先 pending，/view 返回 202；生成完成后返回 3840px JPEG 代理
     let big = get_json(&app, &format!("/api/media/{big_id}")).await;
     assert_eq!(
         big["view_state"], "pending",
-        "超过 2560 的大图应标记为需要生成显示代理: {big}"
+        "超过 3840 的大图应标记为需要生成显示代理: {big}"
     );
-    assert!(big["view_url"].as_str().unwrap().contains("pv=3"));
+    assert!(big["view_url"].as_str().unwrap().contains("pv=4"));
     let (status, _, _) = request(&app, "GET", &format!("/api/media/{big_id}/view"), &[]).await;
     assert_eq!(status, StatusCode::ACCEPTED);
 
@@ -210,18 +209,14 @@ async fn oversized_photo_gets_bounded_display_proxy() {
     assert_eq!(headers[header::CONTENT_TYPE], "image/jpeg");
     assert_eq!(&body[..2], &[0xFF, 0xD8]);
     let decoded = image::load_from_memory(&body).unwrap();
-    assert_eq!(decoded.width().max(decoded.height()), 2560);
-    assert_eq!(decoded.width(), 2560);
-    assert!(
-        (1706..=1707).contains(&decoded.height()),
-        "等比缩放高度应约 1707，实际 {}",
-        decoded.height()
-    );
+    assert_eq!(decoded.width().max(decoded.height()), 3840);
+    assert_eq!(decoded.width(), 3840);
+    assert_eq!(decoded.height(), 2560, "等比缩放高度应为 2560");
 
-    // 原文件仍可通过 /file 取回完整原图（3000×2000）
+    // 原文件仍可通过 /file 取回完整原图（4608×3072）
     let (status, _, original) =
         request(&app, "GET", &format!("/api/media/{big_id}/file"), &[]).await;
     assert_eq!(status, StatusCode::OK);
     let orig = image::load_from_memory(&original).unwrap();
-    assert_eq!((orig.width(), orig.height()), (3000, 2000));
+    assert_eq!((orig.width(), orig.height()), (4608, 3072));
 }

@@ -168,7 +168,23 @@ export async function uploadChunkedWithRetry(
     fingerprint,
     hash: hash ?? undefined,
   })
-  const init = await api.chunkInit(initBody())
+  /** 初始化带重试：网络抖动 / 5xx / 429 重试，4xx（除 429）直接失败。 */
+  const initWithRetry = async () => {
+    let attempt = 0
+    for (;;) {
+      if (signal.aborted) throw new UploadError(0, '已取消')
+      try {
+        return await api.chunkInit(initBody())
+      } catch (e) {
+        const status = (e as { status?: number } | null)?.status ?? 0
+        if (status >= 400 && status < 500 && status !== 429) throw e
+        attempt += 1
+        if (attempt >= 3) throw e
+        await wait(500 * attempt)
+      }
+    }
+  }
+  const init = await initWithRetry()
   let uploadId = init.upload_id
   let offset = init.offset
   let chunkSize = init.chunk_size
@@ -185,8 +201,11 @@ export async function uploadChunkedWithRetry(
       }
       const end = Math.min(file.size, offset + chunkSize)
       const chunk = file.slice(offset, end)
+      const base = offset
       try {
-        const res = await api.chunkAppend(uploadId, offset, chunk, signal)
+        const res = await api.chunkAppend(uploadId, base, chunk, signal, (loaded) => {
+          onProgress?.(Math.min(file.size, base + Math.min(loaded, chunk.size)), file.size)
+        })
         offset = res.offset
         retries = 0
         onProgress?.(offset, file.size)
@@ -195,7 +214,9 @@ export async function uploadChunkedWithRetry(
           cancelRemote()
           throw new UploadError(0, '已取消')
         }
-        if (e instanceof UploadError && e.status > 0 && e.status < 500 && e.status !== 429) throw e
+        // 409：服务端偏移已前进（例如响应丢失后重试），重新 init 对齐后继续；其它 4xx 不重试
+        const status = (e as { status?: number } | null)?.status ?? 0
+        if (status > 0 && status < 500 && status !== 429 && status !== 409) throw e
         retries += 1
         if (retries > 4) throw e
         onProgress?.(offset, file.size)

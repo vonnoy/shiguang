@@ -4,7 +4,7 @@ import { ImagePlus, Images, ShieldCheck, Sparkles, Upload, X } from 'lucide-reac
 import { BackButton } from '../components/IconButtons'
 import { uploadApi } from '../api/upload'
 import { buildUploadItems, formatBytes, withExtension, type UploadItem } from './upload/transfer'
-import { useUploadQueue } from './upload/useUploadQueue'
+import { useUploadQueueContext } from './upload/UploadQueueContext'
 import { UploadAuthGate, UploadDropZone, UploadSections } from './upload/UploadSections'
 
 /**
@@ -42,10 +42,15 @@ export function UploadPage() {
   const pickerTimerRef = useRef<number | null>(null)
   const stagedPreviewsRef = useRef<string[]>([])
 
-  const queue = useUploadQueue({
-    onAuthExpired: () => setAuth((a) => ({ ...a, authenticated: false })),
-  })
-  const { phase, busy, beginUpload, reset } = queue
+  const queue = useUploadQueueContext()
+  const { phase, busy, beginUpload, reset, authExpired, clearAuthExpired } = queue
+
+  // 上传过程中会话失效（401）：回到口令验证界面
+  useEffect(() => {
+    if (!authExpired) return
+    setAuth((a) => ({ ...a, authenticated: false }))
+    clearAuthExpired()
+  }, [authExpired, clearAuthExpired])
 
   useEffect(() => {
     uploadApi

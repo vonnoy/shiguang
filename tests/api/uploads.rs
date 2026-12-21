@@ -460,7 +460,21 @@ async fn chunked_upload_resume_cancel_quota_and_rate_limit() {
     assert_eq!(again["upload_id"], id.as_str());
     assert_eq!(again["offset"], split);
 
-    // 偏移不连续 → 400
+    // 重发已写入的同一片（客户端超时重传）→ 幂等返回当前偏移
+    let (status, json) = boundary_helper(
+        &app,
+        Request::builder()
+            .method("POST")
+            .uri(format!("/api/upload/chunk/{id}"))
+            .header("X-Chunk-Offset", "0")
+            .body(Body::from(bytes[..split].to_vec()))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["data"]["offset"], split);
+
+    // 偏移不连续且内容不同 → 409 Conflict，客户端重新 init 对齐偏移后续传
     let (status, _) = boundary_helper(
         &app,
         Request::builder()
@@ -471,7 +485,7 @@ async fn chunked_upload_resume_cancel_quota_and_rate_limit() {
             .unwrap(),
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(status, StatusCode::CONFLICT);
 
     // 上传后半片并完成
     let (status, json) = boundary_helper(

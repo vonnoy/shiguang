@@ -33,15 +33,14 @@ pub enum FfmpegError {
     NoOutput,
 }
 
-/// 预览视频转码参数（v3 代理规格）：H.264 Main@4.0 / 30fps / 宽≤1920 高≤1080 / AAC / faststart。
-/// 部分桌面硬件解码器对竖屏高分辨率或 High@4.2 会黑屏但有声音，所以保守取 Main@4.0。
+/// 预览视频转码参数（v4 代理规格）：H.264 High（level 由 x264 按分辨率自动选择）/
+/// 30fps / 宽≤3840 高≤2160（4K UHD）/ AAC / faststart。
+/// 不再固定 Main@4.0：1080p 输出自动落到 4.0/4.1，4K 输出自动到 5.1，兼顾清晰度与兼容性。
 const PREVIEW_VIDEO_ARGS: &[&str] = &[
     "-c:v",
     "libx264",
     "-profile:v",
-    "main",
-    "-level",
-    "4.0",
+    "high",
     "-preset",
     "faster",
     "-crf",
@@ -49,7 +48,7 @@ const PREVIEW_VIDEO_ARGS: &[&str] = &[
     "-pix_fmt",
     "yuv420p",
     "-vf",
-    "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30",
+    "scale=w='min(3840,iw)':h='min(2160,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30",
     "-c:a",
     "aac",
     "-b:a",

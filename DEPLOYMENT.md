@@ -330,11 +330,11 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 | 日志级别 | `RUST_LOG=shiguang=info,tower_http=warn`（默认）；排查时 `shiguang=debug` |
 | 日志文件 | `SHIGUANG_LOG_FILE=data/logs/shiguang.log`（按天滚动 `shiguang.YYYY-MM-DD`；启动时按 `SHIGUANG_LOG_KEEP_DAYS`（默认 30 天）清理过期日志，0 = 不清理） |
 | JSON 日志 | `SHIGUANG_LOG_FORMAT=json`（便于 ELK / Loki 采集） |
-| 请求追踪 | 每个请求响应带 `X-Request-Id`。所有 `/api/*` 请求完成记 info（target `shiguang::timing`：`request_id / method / route / path / status / elapsed_ms`）；handler / service / repository 各步骤记 debug（`RUST_LOG=shiguang::timing=debug` 看全部步骤）；步骤超过 `SHIGUANG_SLOW_STEP_MS`（默认 100ms）或请求超过 `SHIGUANG_SLOW_REQUEST_MS`（默认 500ms）时以 warn 记录「慢步骤 / 慢请求」，默认日志级别即可定位慢 API 与慢步骤 |
+| 请求追踪 | 每个请求响应带 `X-Request-Id`。所有 `/api/*` 请求完成以结构化事件 `event=http.request.completed` 记 info（target `shiguang::timing`，字段 `request_id / http_method / http_route / http_target / http_status / scheme / client_ip / duration_ms / duration_us`）；handler / service / repository 各步骤以 `event=step.completed` 记 debug（`RUST_LOG=shiguang::timing=debug` 看全部步骤）；步骤超过 `SHIGUANG_SLOW_STEP_MS`（默认 100ms）记 `step.slow`、请求超过 `SHIGUANG_SLOW_REQUEST_MS`（默认 500ms）记 `http.request.slow`（带 `threshold_ms`），默认日志级别即可定位慢 API 与慢步骤 |
 | 优雅退出 | SIGTERM / Ctrl+C / Windows 控制台关闭·注销·关机触发；关闭控制台时后台等待窗口缩短到约 0.8s，随后 `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（强制结束进程时依赖 SQLite WAL 自身恢复） |
 | 健康检查 | `GET /api/health`（`ok / version / scan_running / scan_processed / scan_total / proxy_active / admin_enabled / upload_required / viewer_required`；管理员会话额外带 `media_dir / data_dir`） |
 | 后台巡检 | `/admin` →「数据」：数据健康、缺失文件、回收站、重复 / 相似照片、备份列表、磁盘剩余、二维码 |
-| 存储清理 | 代理缓存（HEIC / 视频 / >2560px 大图显示代理）默认上限 20GB 按最久未使用清理（`SHIGUANG_PROXY_MAX_GB`）；回收站保留 30 天（`SHIGUANG_TRASH_DAYS`）；上传临时文件与会话元数据启动时清理 24h 前残留 |
+| 存储清理 | 代理缓存（HEIC / 视频 / >3840px 大图显示代理）默认上限 20GB 按最久未使用清理（`SHIGUANG_PROXY_MAX_GB`）；回收站保留 30 天（`SHIGUANG_TRASH_DAYS`）；上传临时文件与会话元数据启动时清理 24h 前残留 |
 | 数据库维护 | 运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint；退出时 `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`；启动 `PRAGMA quick_check` |
 
 建议定期检查：磁盘剩余 ≥ 20%、`data/backups/` 有最近备份、日志目录大小、`/api/health` 正常、`data/trash/` 是否异常堆积。
@@ -353,8 +353,8 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 | 后台 401 / 上传 401 | 口令不正确 / 会话过期 / 连续失败被锁 | 等待 60 秒；确认口令无多余空格；重启会清空会话 |
 | 后台或上传 429 | IP 限流或口令错误次数过多 | 等待窗口重置；内网可切 intranet 关闭限流；经代理环境见 5.4 |
 | 上传返回 507 | 磁盘低于 `SHIGUANG_MIN_FREE_MB` 或超出 `SHIGUANG_STORAGE_QUOTA_GB` | 清空间 / 调配额 / 清理回收站 |
-| 上传大文件失败 / 中断 | 代理 `client_max_body_size` / 超时；浏览器网络中断 | 确认代理配置；前端有 XHR 30s 停滞看门狗与单片 45s 超时，会自动重试并从服务端偏移续传（最多 4 次）；完成页可点「重试失败项」（保留已成功项）；刷新后重新选择同一文件也会按指纹续传 |
-| 上传进度中途停住不动 | 连接被静默掐断 / 网络抖动 / 代理超时 | 前端约 30–45 秒自动中断并重试（最多 4 次），仍失败则把该项标为失败并继续其余文件；可看服务端日志有无「收到上传文件 / 分片上传完成」；完成后点「重试失败项」 |
+| 上传大文件失败 / 中断 | 代理 `client_max_body_size` / 超时；浏览器网络中断 | 确认代理配置；前端小文件 XHR 30s、分片 120s 无进度停滞看门狗，会自动重试并从服务端偏移续传（最多 4 次 / 409 冲突先重新 init 对齐）；分片发送前先转内存 Blob（规避 iOS Safari XHR 对 `File.slice()` 不触发响应事件的问题）；上传中切页不会中止；完成页可点「重试失败项」（保留已成功项）；刷新后重新选择同一文件也会按指纹续传 |
+| 上传进度中途停住不动 | 连接被静默掐断 / 网络抖动 / 代理超时 | 分片连续 120 秒无进度（小文件 30 秒）自动中断重试（最多 4 次），仍失败则把该项标为失败并继续其余文件；可看服务端日志有无「收到上传文件 / 分片上传完成」；完成后点「重试失败项」。**iPhone 锁屏 / 切到其他 App 会暂停网页上传**（页面已申请 Screen Wake Lock），需保持屏幕常亮并停留在上传页 |
 | iPhone 相册选多个视频后要等一会才开始上传 | iOS 在系统层导出 / 转码 HEVC、iCloud 原片需先下载 | 属 iOS 相册 / Safari 行为；页面显示等待提示（最长 180s）；可让相册选择器「选项 → 格式」选「当前」、减少单次选择数量或关闭 iCloud 优化存储 |
 | 视频无法播放 / 一直「预览准备中」 | ffmpeg 未找到 / 代理转码失败冷却中 | 看启动日志「外部工具」与 `data/proxies`；检查 `tools/ffmpeg/`；稍后重试或 `?force=1` |
 | 缩略图缺失 | ffmpeg 缺失或原文件损坏 | 看后台「数据→缺失」；检查原文件与扩展名 |
@@ -372,7 +372,7 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 | Docker 中上传 / 转码提示找不到 ffmpeg | 镜像构建异常或手动覆盖了 `SHIGUANG_FFMPEG` | 用项目 Dockerfile 重新构建（内置 apt ffmpeg）；不要在 `.env` 里指向 Windows `tools/ffmpeg/*.exe` |
 | Docker / 局域网设备打不开映射端口 | compose 默认只映射到 `127.0.0.1:8787` | 需要局域网访问把 ports 改为 `"8787:8787"` 并使用 intranet 模式 |
 | 升级后页面还是旧的 | 服务（尤其 Docker）仍用旧镜像 / 旧 PWA 缓存 | `docker compose up -d --build`；强制刷新或清站点数据；确认没有旧进程占用端口 |
-| TV 模式大照片出现黑色网格 / 黑线闪烁 | 手机原图超过电视 / 机顶盒 GPU 最大纹理边长（常见 4096）被拆块合成 | 确认运行的是新版程序（最长边 >2560 的照片会走 2560px 显示代理，见 `README.md` / `PROGRESS.md`）；仍复现请记录电视型号、浏览器内核与具体照片 |
+| TV 模式大照片出现黑色网格 / 黑线闪烁 | 手机原图超过电视 / 机顶盒 GPU 最大纹理边长（常见 4096）被拆块合成 | 确认运行的是新版程序（最长边 >3840 的照片会走 3840px 显示代理，见 `README.md` / `PROGRESS.md`）；仍复现请记录电视型号、浏览器内核与具体照片（若 3840 代理在旧电视上触发纹理上限，可将上限调回 3200/2560） |
 | 改了前端样式但页面还是旧版 | 前端未重新构建、`.env` 未启用 static 目录、或 exe 是旧的内嵌构建 | `cd web && npm run build`；确认 `.env` 设置 `SHIGUANG_WEB_DIR=web/dist`（static 模式）或重新构建 release；强制刷新 / 清 PWA 缓存 |
 
 ---

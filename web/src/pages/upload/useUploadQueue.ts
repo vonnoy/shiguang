@@ -363,7 +363,8 @@ export function useUploadQueue({ onAuthExpired }: UploadQueueOptions) {
     unmountedRef.current = false
     return () => {
       unmountedRef.current = true
-      abortRef.current?.abort()
+      // 页面卸载不主动取消服务端分片会话：保留在服务端，重新打开后可断点续传；
+      // 只有用户主动取消 / 重置才发送 DELETE /api/upload/chunk/{id}
       for (const url of previewsRef.current) URL.revokeObjectURL(url)
       previewsRef.current = []
       if (progressTimerRef.current !== null) window.clearTimeout(progressTimerRef.current)

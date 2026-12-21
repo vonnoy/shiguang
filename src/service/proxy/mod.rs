@@ -31,13 +31,12 @@ pub fn needs_photo_proxy(path: &str) -> bool {
     PHOTO_PROXY_EXTS.contains(&ext_lower(path).as_str())
 }
 
-/// 照片显示代理的最长边（像素）：与 HEIC 代理规格一致。
-pub const PHOTO_PROXY_MAX_EDGE: u32 = 2560;
+/// 照片显示代理的最长边（像素）：4K（3840），兼顾清晰度与电视 GPU 纹理上限（4096）。
+pub const PHOTO_PROXY_MAX_EDGE: u32 = 3840;
 
 /// 照片是否属于「大图」：最长边超过显示代理上限（GIF 动图除外，保留原样）。
-/// 不少电视 / 机顶盒的 GPU 最大纹理边长是 4096，手机原图（4032×3024、3213×5712 等）
-/// 会被浏览器拆成多块纹理再合成，低端 GPU 上会出现黑色网格 / 黑线闪烁。
-/// 统一按 2560px JPEG 显示（原文件仍可通过 /file 下载）即可避开该问题，也大幅降低解码内存。
+/// 统一按 3840px JPEG 显示（原文件仍可通过 /file 下载）：4K 屏 / 大尺寸相册视图更清晰，
+/// 同时不超过常见电视 / 机顶盒 GPU 的 4096 纹理边长上限。
 pub fn photo_needs_scaled_proxy(row: &MediaRow) -> bool {
     if ext_lower(&row.path) == "gif" {
         return false;
@@ -69,13 +68,11 @@ pub fn video_is_browser_safe(
     }
 }
 
-/// 预览代理的安全尺寸：宽 ≤1920 且 高 ≤1080。
-/// 很多桌面 H.264 硬件解码路径对竖屏高分辨率（如 1080×1920）兼容性差（有声音但黑屏），
-/// 竖屏视频统一转成高度 ≤1080 的预览代理（例如 608×1080）；原文件不动。
-/// 宽高未知（老数据/没 ffprobe）时按安全处理。
+/// 视频预览代理的最大尺寸：4K UHD（宽 ≤3840 且 高 ≤2160）。
+/// 宽高未知（老数据 / 没 ffprobe）时按安全处理（直接播放原文件）。
 pub fn preview_dimensions_ok(width: Option<i64>, height: Option<i64>) -> bool {
     match (width, height) {
-        (Some(w), Some(h)) => (1..=1920).contains(&w) && (1..=1080).contains(&h),
+        (Some(w), Some(h)) => (1..=3840).contains(&w) && (1..=2160).contains(&h),
         _ => true,
     }
 }
@@ -99,26 +96,20 @@ pub fn needs_proxy(row: &MediaRow) -> bool {
 /// 代理方案版本号：代理生成参数或路径规范变化时递增。
 /// 同时用于 `/view` URL 的 `pv=` 查询参数，确保浏览器不会命中旧代理的 HTTP 缓存
 /// （旧代理即便服务端已重新生成，只要 URL 不变仍可能被 `max-age` 缓存成黑屏视频）。
-/// v3：预览统一 Main@4.0 / 30fps / 宽≤1920 高≤1080，规避桌面竖屏硬件解码黑屏。
-pub const PROXY_SCHEME_VERSION: u32 = 3;
+/// v4：照片代理 2560 → 3840px；视频代理改为 H.264 High（自动 level）/ 30fps / 宽≤3840 高≤2160。
+pub const PROXY_SCHEME_VERSION: u32 = 4;
 
 /// 代理缓存的相对路径（相对 data_dir）。
-/// 视频代理用 `.v2.mp4`：v2 起把缩放约束改为「最长边 ≤ 1920」（旧版 `min(1920,iw)` 只约束宽度，
-/// 竖屏 4K 会产出 1920×3414 这种超过桌面硬件 H.264 解码器上限的视频，表现为黑屏）。
-/// 旧路径不会被复用，读到旧 proxy_path 会自动重新生成并清理。
+/// 照片与视频都带 `.v{版本}` 后缀：版本升级后旧缓存不会复用，会重新生成并清理。
 pub fn proxy_rel_path(id: i64, kind: &str) -> String {
     let ext = if kind == "video" { "mp4" } else { "jpg" };
-    if kind == "video" {
-        format!(
-            "proxies/{}/{}.v{}.{}",
-            id.rem_euclid(256),
-            id,
-            PROXY_SCHEME_VERSION,
-            ext
-        )
-    } else {
-        format!("proxies/{}/{}.{}", id.rem_euclid(256), id, ext)
-    }
+    format!(
+        "proxies/{}/{}.v{}.{}",
+        id.rem_euclid(256),
+        id,
+        PROXY_SCHEME_VERSION,
+        ext
+    )
 }
 
 /// 数据库里记录的代理路径是否是当前版本的缓存（旧版本/缺失都不算 ready）。
@@ -404,7 +395,7 @@ impl ProxyService {
                 anyhow::bail!("{e}");
             }
         } else {
-            // 普通大图（JPEG / PNG / WebP…）：image crate 直接解码 → 按 EXIF 方向转正 → 缩到 2560
+            // 普通大图（JPEG / PNG / WebP…）：image crate 直接解码 → 按 EXIF 方向转正 → 缩到 3840
             let src_owned = src.clone();
             let tmp_owned = tmp.clone();
             let resized = tokio::task::spawn_blocking(move || {

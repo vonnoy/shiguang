@@ -28,8 +28,8 @@ fn video_browser_safety() {
 
 #[test]
 fn proxy_rel_path_shards_by_id() {
-    assert_eq!(proxy_rel_path(1, "photo"), "proxies/1/1.jpg");
-    assert_eq!(proxy_rel_path(256, "video"), "proxies/0/256.v3.mp4");
+    assert_eq!(proxy_rel_path(1, "photo"), "proxies/1/1.v4.jpg");
+    assert_eq!(proxy_rel_path(256, "video"), "proxies/0/256.v4.mp4");
 }
 
 #[tokio::test]
@@ -92,11 +92,12 @@ async fn cache_limit_removes_oldest_files() {
 }
 
 #[test]
-fn preview_dimensions_reject_tall_portrait() {
+fn preview_dimensions_bounds_to_4k() {
     assert!(preview_dimensions_ok(Some(1920), Some(1080)));
-    assert!(preview_dimensions_ok(Some(608), Some(1080)));
-    assert!(!preview_dimensions_ok(Some(1080), Some(1920)));
-    assert!(!preview_dimensions_ok(Some(3840), Some(2160)));
+    assert!(preview_dimensions_ok(Some(1080), Some(1920)));
+    assert!(preview_dimensions_ok(Some(3840), Some(2160)));
+    assert!(!preview_dimensions_ok(Some(2160), Some(3840)));
+    assert!(!preview_dimensions_ok(Some(7680), Some(4320)));
     assert!(preview_dimensions_ok(None, None));
 }
 

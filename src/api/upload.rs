@@ -416,8 +416,13 @@ async fn chunk_append(
     State(state): State<AppState>,
     Path(id): Path<String>,
     headers: HeaderMap,
+    Extension(request_started): Extension<crate::timing::RequestStarted>,
     body: Bytes,
 ) -> ApiResult<ChunkProgressResponse> {
+    // 请求体已被完整接收：receive_ms 是网络传输耗时，process_ms 是落盘耗时；
+    // 二者拆开后在日志里可以一眼区分「上行慢」还是「磁盘慢」。
+    let receive_ms = request_started.elapsed_ms();
+    let process_started = std::time::Instant::now();
     let _timing_step = crate::timing::Step::new("api::upload::chunk_append");
     let offset = headers
         .get("x-chunk-offset")
@@ -429,6 +434,18 @@ async fn chunk_append(
         .upload
         .append_chunk(&id, offset, &body)
         .await?;
+    tracing::debug!(
+        target: "shiguang::timing",
+        event = "upload.chunk.appended",
+        request_id = %crate::timing::current_request_id(),
+        upload_id = %id,
+        offset,
+        bytes = body.len(),
+        new_offset,
+        receive_ms,
+        process_ms = crate::timing::to_millis(process_started.elapsed()),
+        "upload chunk appended"
+    );
     Ok(ApiResponse::ok(ChunkProgressResponse {
         offset: new_offset,
     }))

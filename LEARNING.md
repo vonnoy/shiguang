@@ -97,7 +97,7 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 3. `src/core/state.rs`：Composition Root。`Services::new` 按依赖顺序手动 new 出 repo → 工具 → service，是理解整张依赖图最快的地方。
 4. `src/http/router.rs`：`build_router` 挂 `api::router`、SPA fallback、`TraceLayer`、`CompressionLayer`（br/gzip）、`request_context`（X-Request-Id + 请求耗时日志 + `timing::scope_request` 任务局部追踪上下文）、`security_headers`（CSP 等）、CORS 可选层（带凭据）；`WebAssets` 用 `rust-embed` 在 release 内嵌 `web/dist`，嵌入资源零拷贝 + 内容 ETag/304（static 模式按 mtime+size）。
 5. `src/core/error.rs` 与 `src/api/response.rs`：统一错误 `AppError` → HTTP 状态 + 5 位业务码 + `{code,message,data:null}`；成功 `{code:0,message:"ok",data}`。
-6. `src/utils/timing.rs`（约 60 行）：请求链路耗时追踪——`scope_request` 用 `tokio::task_local!` 把 `request_id` 与慢步骤阈值带进后续 async 调用，`Step` 在 Drop 时记录 `step / elapsed_ms / request_id`（默认 debug；超过阈值 warn）。
+6. `src/utils/timing.rs`（约 150 行）：请求链路耗时追踪——`scope_request` 用 `tokio::task_local!` 把 `request_id` 与慢步骤阈值带进后续 async 调用，`Step` 在 Drop 时输出结构化日志 `event = step.completed / step.slow`（字段 `step / duration_ms / duration_us / threshold_ms / request_id`，默认 debug；超过阈值 warn）；`RequestStarted` 由 `request_context` 注入请求扩展，供 handler 拆分网络接收与业务处理耗时。
 
 **要掌握的知识点**：
 
@@ -156,9 +156,9 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 1. **扫描**：`src/service/scanner/mod.rs`（任务状态机、`try_start` / `ensure_scan_soon`、panic 隔离、pending 补扫）→ `scanner/scan.rs`（遍历、开始一次载入 path → 媒体行索引、增量判定、入库、断点续跑）→ `scanner/paths.rs`（跳过规则：data/target/web/node_modules/隐藏目录/前端项目目录）→ `scanner/pairing.rs`（Live Photo 配对与缺失巡检）。
 2. **元数据**：`src/service/metadata.rs`（EXIF 拍摄时间 / 方向 / GPS，`kamadak-exif`）、`hash.rs`（SHA-256 / 文件哈希 + 上传 → 扫描共享 `KnownHashes` 缓存，刚上传文件不重复整读）。
 3. **缩略图**：`src/service/thumbnail.rs` + `src/client/ffmpeg.rs`（`make_display_jpeg` 统一解码 → EXIF 转正 → 缩放 → JPEG；常见格式走 image crate，HEIC/视频回退 ffmpeg，视频优先取第 1 秒再回退第 0 帧；按需生成 + singleflight；解码宽高 20k / 内存 256MB 上限 + 4 路并发）。
-4. **显示代理**：`src/service/proxy/mod.rs`、`cache.rs`（HEIC/HEIF、非浏览器兼容视频、以及**最长边 > 2560 的大图** → 浏览器显示代理：大图/HEIC 输出 2560px JPEG（普通大图走 image crate + EXIF 方向，不依赖 ffmpeg；GIF 保留原样），视频输出 v3 H.264 MP4；失败冷却 `force=1`；LRU 按缓存上限清理；并发限制 + `FfmpegClient` 全局并发预算）。
+4. **显示代理**：`src/service/proxy/mod.rs`、`cache.rs`（HEIC/HEIF、非浏览器兼容视频、以及**最长边 > 3840 的大图** → 浏览器显示代理：大图/HEIC 输出 3840px JPEG（普通大图走 image crate + EXIF 方向，不依赖 ffmpeg；GIF 保留原样），视频输出 v4 H.264 MP4（最高 3840×2160）；失败冷却 `force=1`；LRU 按缓存上限清理；并发限制 + `FfmpegClient` 全局并发预算）。
 5. **Live Photo**：`src/service/live/`（iOS 配对伴生行 + Android Motion Photo 提取）。
-6. **上传**：`src/api/upload.rs`（multipart 逐 `field.chunk()` 流式落盘，**不整块读内存**；魔数校验；SHA-256；重复内容复用；配额预留 `QuotaReservation` 的 Drop 释放）→ `src/service/upload/`（`mod.rs` 并发信号量 + 限流 + 配额，`chunk.rs` 8MB 分片会话持久化到 `data/upload-sessions/`、偏移校验、断点续传，`paths.rs` 路径穿越/魔数，`files.rs` 临时文件，`pending.rs` 秒传哈希）。
+6. **上传**：`src/api/upload.rs`（multipart 逐 `field.chunk()` 流式落盘，**不整块读内存**；魔数校验；SHA-256；重复内容复用；配额预留 `QuotaReservation` 的 Drop 释放）→ `src/service/upload/`（`mod.rs` 并发信号量 + 限流 + 配额，`chunk.rs` 4MB 分片会话持久化到 `data/upload-sessions/`、per-session 锁、偏移校验 / 幂等重传 / 409 冲突、断点续传，`paths.rs` 路径穿越/魔数，`files.rs` 临时文件，`pending.rs` 秒传哈希）。
 7. **文件服务**：`src/api/media.rs` 的 `thumb/file/view/live/prepare` + `src/utils/stream.rs`（RFC 9110 Range 单段解析）+ `tokio_util::ReaderStream` 流式发送 + ETag / 304 + `If-Range`（版本不一致退回 200 完整内容）+ 206 / 416。
 8. **自动整理**：`src/service/auto_tag/`（GPS 地点 + 同天事件聚类）、`auto_collection.rs`、`similar.rs`（dHash 汉明距离）、`search.rs`。
 
@@ -166,11 +166,11 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 
 - 扫描「幂等」：同一文件重复扫描凭什么不重复入库（路径 + mtime + size + 内容哈希）；
 - 文件监听 `notify` 的 600ms 静默 / 3s 上限防抖，watcher 线程必须保活（`std::thread::park`）；
-- ffmpeg 子进程参数与超时 / 取消；代理 v3 规格（H.264 Main@4.0、30fps、≤1920×1080）；
+- ffmpeg 子进程参数与超时 / 取消；代理 v4 规格（H.264 High、level 自适应、30fps、≤3840×2160）；
 - HTTP Range：`Accept-Ranges`、`Content-Range`、`206 Partial Content`、`416 Range Not Satisfiable`（视频拖进度条的基础）；
 - 并发控制：`tokio::sync::Semaphore`、`Mutex`、`DashMap`?（本项目用 `Mutex<HashMap>` + 清理策略）；
 - 大文件上传为什么必须流式（`field.chunk()`），分片续传的 offset 一致性与原子改名；
-- 前端上传为什么必须有超时 / 停滞看门狗（XHR 30s、单片 45s、complete 5 分钟）与「重新 init 对齐服务端偏移」的续传策略——没有超时的请求会永久挂起整个 worker；
+- 前端上传为什么必须有超时 / 停滞看门狗（小文件 XHR 30s、分片 120s 无进度、complete 5 分钟）与「重新 init 对齐服务端偏移」的续传策略——没有超时的请求会永久挂起整个 worker；
 - 请求链路耗时追踪：`src/utils/timing.rs` 的 `Step` 守卫与 `shiguang::timing` 日志目标。
 
 **自测**：
@@ -178,7 +178,7 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 - 上传一个 100MB 视频，数据从浏览器到最终文件依次经过哪些函数、写了哪些临时文件？
 - 为什么删照片是「移入 trash + 设 deleted_at」而不是直接 unlink？哪些地方查询要排除它们？
 - 视频播放拖到 30 秒处，浏览器发了什么请求，后端怎么回？
-- 一张 4032×3024 的手机照片为什么 `view_state` 可能是 `pending`？它最终由谁生成、以多大尺寸显示？原图还能从哪里下载？（提示：>2560 大图显示代理；`/file`）
+- 一张 4032×3024 的手机照片为什么 `view_state` 可能是 `pending`？它最终由谁生成、以多大尺寸显示？原图还能从哪里下载？（提示：>3840 大图显示代理；`/file`）
 
 ### 第 5 站：前端架构
 
@@ -186,7 +186,7 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 
 1. `web/src/main.tsx`：Provider 嵌套（ThemeProvider → ToastProvider → MotionConfig → ErrorBoundary → App）+ 10 个 CSS 引入顺序（`orbit.css` 后还有 `admin.css`）+ SW 注册。
 2. `web/src/App.tsx`：路由表（`/tv` 独立；其余在 `MainShell` 的 HideProvider 内，并用按 `location.pathname` 重置的 `RouteBoundary` 包住 Suspense + Routes；页面用 `lazy` 按需加载）。
-3. `web/src/api/client.ts`：`apiRequest` 统一 fetch（`cache: 'no-store'`、超时 AbortController、拆信封、抛 `ApiError`；`VITE_API_BASE` 跨域部署时 `credentials: 'include'`）、`apiGet` 并发去重（inflight map）、`apiUrl`。上传请求不走这里：`api/upload.ts` 用 XHR 取进度（30s 停滞看门狗）与分片 fetch（45s 超时），详见 `pages/upload/transfer.ts`。
+3. `web/src/api/client.ts`：`apiRequest` 统一 fetch（`cache: 'no-store'`、超时 AbortController、拆信封、抛 `ApiError`；`VITE_API_BASE` 跨域部署时 `credentials: 'include'`）、`apiGet` 并发去重（inflight map）、`apiUrl`。上传请求不走这里：`api/upload.ts` 全部走 XHR（小文件 30s、分片 120s 无进度停滞看门狗；分片先 `arrayBuffer()` 转内存 Blob 规避 iOS Safari 对 `File.slice()` 请求体不触发 onload 的问题），队列与执行状态在 `pages/upload/UploadQueueContext.tsx` 挂在 `ViewerGate` 外层，详见 `pages/upload/transfer.ts`。
 4. `web/src/api/types/`：与后端 `models/` 对应的 TS 类型；`api/*.ts` 按业务域封装。
 5. `web/src/hooks/`：`useInfiniteMedia` / `useInfiniteFeed`（分页、取消、去重）、`useViewUrl`（轮询 `/view` 准备状态）、`useCurrentWeather`、`useScrollRestoration`、`useMediaQuery`。
 6. 页面：`pages/Timeline.tsx`（虚拟滚动 `@tanstack/react-virtual`、网格密度、多选、下拉刷新、Hero、内容架）+ `pages/timeline/layout.ts`（纯函数布局，有单测）；`pages/MediaDetail.tsx` + `mediaDetail/usePhotoGestures.ts`（手势状态机：双击放大 / 拖动平移 / 滑动切换 / 单击沉浸，鼠标 vs 触摸分支）+ `mediaDetail/parts.tsx`。
@@ -261,7 +261,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 ### 第 8 站：测试、构建与发布
 
-- **后端单测**：写在对应模块 `#[cfg(test)] mod tests`（如 `stream.rs`、`config.rs`、`auth.rs`、`timing.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs`）；当前共 86 单测。
+- **后端单测**：写在对应模块 `#[cfg(test)] mod tests`（如 `stream.rs`、`config.rs`、`auth.rs`、`timing.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs`）；当前共 87 单测。
 - **后端集成测试**：`tests/api/*.rs`（当前 29 项），用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP），`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`；**新增 Config 字段时还要同步 `tests/api/common.rs`、`src/service/backup/restore.rs`、`src/service/proxy/tests.rs`、`src/service/upload/tests.rs` 里的结构体字面量**）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。按功能分文件：admin / uploads / media / hidden / posts / data / interactions / auto_tag / proxies。
 - **前端单测**：Vitest（`*.test.ts`）：纯逻辑优先测（上传传输规则、sha256、布局计算、weather、api client）。
 - **构建**：`npm run build` = `tsc --noEmit` + Vite；Vite 插件给 `dist/sw.js` 写入产物指纹，`rolldownOptions.output.codeSplitting` 拆 react / motion / icons / vendor；Rust release 用 `rust-embed` 把整个 `web/dist` 编进 exe，`[profile.release]` 开启 `lto = "thin"` / `codegen-units = 1` / `strip`（首次约 4 分钟）。
@@ -367,7 +367,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 > 按「先安全、再可靠、再体验、再工程、最后产品」排序。工作量：S≈半天内，M≈1~3 天，L≈一周以上。每条都给了可定位的文件，适合当阅读后的实战题目。部署层面的操作细节见 `DEPLOYMENT.md`。
 >
-> **2026-12-21 第三批已落地**：优化 / 界面 / 修复轮——#8 CORS 补齐（`allow_credentials` + 显式请求头 + 前端 `VITE_API_BASE` 时 `credentials: include`）、#10 CSP `connect-src` 收敛到同源 + 三个实际外部服务、#14 备份清单 `schema_version` 校验（恢复拒绝更新版本备份）、#16 Windows 控制台关闭 / 注销 / 关机触发优雅退出（托盘 / 服务仍未做）、#19 运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint（后台体积展示未做）、#28 `If-Range`、#29 视频缩略图优先第 1 秒（失败回退第 0 帧）、#30 `FfmpegClient` 全局并发预算（CPU 核数 1~4）、#31 前端上传超时 / 停滞看门狗 + 重试失败项（服务端单片大小校验未做）、#33 `useDialogFocus` 弹层焦点管理、#35 图片 `decoding=async`（比例占位未做）、#37 路由级 `ErrorBoundary`、#39 >2560px 照片 2560px 显示代理（更小响应式档位未做）、#42 前端拆 chunk + br/gzip + 静态资源 ETag/304、#46 `Config::for_test`（部分测试仍用结构体字面量）；另新增 git 仓库、`src/utils/timing.rs` 请求链路耗时追踪、发布 thin LTO。表中对应条目注明「已落地 / 部分落地」，剩余未做项保留作练习。
+> **2026-12-21 第三批已落地**：优化 / 界面 / 修复轮——#8 CORS 补齐（`allow_credentials` + 显式请求头 + 前端 `VITE_API_BASE` 时 `credentials: include`）、#10 CSP `connect-src` 收敛到同源 + 三个实际外部服务、#14 备份清单 `schema_version` 校验（恢复拒绝更新版本备份）、#16 Windows 控制台关闭 / 注销 / 关机触发优雅退出（托盘 / 服务仍未做）、#19 运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint（后台体积展示未做）、#28 `If-Range`、#29 视频缩略图优先第 1 秒（失败回退第 0 帧）、#30 `FfmpegClient` 全局并发预算（CPU 核数 1~4）、#31 前端上传超时 / 停滞看门狗 + 重试失败项（服务端单片大小校验未做）、#33 `useDialogFocus` 弹层焦点管理、#35 图片 `decoding=async`（比例占位未做）、#37 路由级 `ErrorBoundary`、#39 大图显示代理（现已提升为 3840px 照片 / 最高 4K 视频代理；更小响应式档位未做）、#42 前端拆 chunk + br/gzip + 静态资源 ETag/304、#46 `Config::for_test`（部分测试仍用结构体字面量）；另新增 git 仓库、`src/utils/timing.rs` 请求链路耗时追踪、发布 thin LTO。表中对应条目注明「已落地 / 部分落地」，剩余未做项保留作练习。
 >
 > **2026-12-19 第二批已落地**：#2 `SHIGUANG_BIND`（public 默认 127.0.0.1）、#3/#4 `SHIGUANG_TRUST_PROXY` + `src/http/client_ip.rs`（可信代理头、Secure Cookie、真实 IP）、#5 写接口 `Origin`/`Sec-Fetch-Site` 同源校验（`AppError::Forbidden` 40301）、#1 可选访客口令 `SHIGUANG_VIEWER_PASSWORD`（`Role::Viewer` + `/api/viewer/*` + 前端 `ViewerGate`）、#10 HTTPS HSTS、#15 日志保留 `SHIGUANG_LOG_KEEP_DAYS`、#16 SIGTERM 优雅退出 + WAL checkpoint、#23 图片解码宽高/内存上限 + 解码并发限制、#24 透明图白底合成、#46 `Config::for_test`、Docker 多阶段构建/Compose/Caddy 叠加层（`Dockerfile`、`docker-compose*.yml`、`deploy/`）。以下清单保留其余未做项与原始建议供继续练习。
 
@@ -428,7 +428,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 36 | **离线体验弱**：PWA 只缓存静态外壳，离线时 API 全失败，页面可能显示网络错误而非友好离线页 | `web/public/sw.js`、`api/client.ts` | 检测 `navigator.onLine` 显示离线提示条；SW 对导航离线回退带提示版本；记录上次首页 JSON 作为只读离线缓存（隐私可选项） | M |
 | 37 | **（部分落地：路由级 ErrorBoundary 已加；unhandledrejection 提示未做）错误边界覆盖有限**：`ErrorBoundary` 只捕获渲染错误，事件 / 异步错误会静默；无路由级边界 | `web/src/components/ErrorBoundary.tsx`、`App.tsx` | 路由级 `<ErrorBoundary>`；`unhandledrejection` 提示 toast；可选上报本地日志（不上传） | S |
 | 38 | **移动端交互边界**：iOS Safari 100dvh / 安全区已处理；但下拉刷新、长按菜单、视频全屏横屏、手势与滚动冲突需要真机回归 | `Timeline.tsx`、`MediaDetail.tsx`、`usePhotoGestures.ts` | 真机测试清单；Android 返回手势与详情切换配合；`overscroll-behavior` 防误触 | M |
-| 39 | **（部分落地：>2560px 照片走 2560px 显示代理；更小响应式档位 / srcset 未做）大图 / 长视频性能**：详情直接加载原图 / 代理，超大原图（如 100MP）移动端解码慢；无响应式缩略图档位 | `ViewImage.tsx`、`api/media.ts` | 增加中等尺寸视图（如 1600px）用于详情页，原图仅下载；`srcset` 可选 | M |
+| 39 | **（部分落地：>3840px 照片走 3840px 显示代理、视频最高 4K 代理；更小响应式档位 / srcset 未做）大图 / 长视频性能**：详情直接加载原图 / 代理，超大原图（如 100MP）移动端解码慢；无响应式缩略图档位 | `ViewImage.tsx`、`api/media.ts` | 增加中等尺寸视图（如 1600px）用于详情页，原图仅下载；`srcset` 可选 | M |
 | 40 | **大字模式覆盖不全**：`data-text-size=large` 只覆盖部分选择器 | `styles/orbit.css:3414,3444` | 审计所有固定 `px` 字号（媒体详情、后台表头、TV）；改用相对字号或补充覆盖 | M |
 | 41 | **视觉细节**：浅色 / 深色对比度、毛玻璃在低端设备性能（`backdrop-filter` 面积大）、后台表格在窄屏的横向滚动 | `styles/orbit.css`、`pages/admin/*` | Lighthouse / 对比度检查；低端机可检测 `prefers-reduced-transparency`；后台窄屏验证 | S |
 | 42 | **（已落地：拆 react/motion/icons/vendor + br/gzip + 静态 ETag/304，主 chunk 约 96KB）前端包体**：主 chunk 508KB（gzip 162KB）有 Vite 警告 | `web/vite.config.ts`、`package.json` | 拆 `motion` / `lucide-react` 按需、`manualChunks`；检查首屏是否引入后台大组件（已 lazy） | S |
@@ -503,7 +503,7 @@ bootstrap.rs: scanner.try_start()（或 watcher 防抖 600ms / POST /api/scan）
 
 大文件（>4MB 走分片，见 web/src/pages/upload/transfer.ts 与 useUploadQueue.ts）：
   chunk/init（指纹 + 大小 + 哈希）→ 命中旧会话返回 offset 断点续传
-  → 反复 chunk/{id} append（单片 45s 超时；偏移必须连续，服务端追加到 .part；超时 / 网络错误会重新 init 对齐偏移续传，最多重试 4 次）
+  → 分片 4MB 先 arrayBuffer() 读入内存包成 Blob 再 XHR append（120s 无进度停滞看门狗；偏移必须连续，服务端支持幂等重传，偏移冲突返回 409；超时 / 网络错误会重新 init 对齐偏移续传，最多重试 4 次）；上传队列挂在路由之上，切页不中止，上传期间申请 Screen Wake Lock 防锁屏暂停
   → chunk/{id}/complete（前端 5 分钟超时）：校验大小 / 魔数 / SHA-256 / 重复 / 配额 → finalize → 删除会话
   → 任一项最终失败会标红并继续其余文件；完成页可「重试失败项」（保留已成功项，分片从服务端偏移续传）
   → iPhone 相册多选视频时，系统先导出 / 转码 / 下载 iCloud 原片，`input.files` 延迟到达（前端轮询 + 180s 兜底与等待提示）
@@ -513,12 +513,12 @@ bootstrap.rs: scanner.try_start()（或 watcher 防抖 600ms / POST /api/scan）
 
 ```
 GET /api/media/42/view
-  → 不需要代理（≤2560 浏览器兼容照片 / 可直接播放视频）→ 原文件流
-  → 需要代理：HEIC/HEIF、最长边 >2560 的照片（GIF 除外）、非兼容视频 → 未就绪返回 202 + view_state
+  → 不需要代理（≤3840 浏览器兼容照片 / 可直接播放视频）→ 原文件流
+  → 需要代理：HEIC/HEIF、最长边 >3840 的照片（GIF 除外）、超过 3840×2160 或非兼容视频 → 未就绪返回 202 + view_state
   → POST /api/media/42/prepare（幂等、失败冷却）
-      ProxyService：信号量限并发（2）→ data/proxies/{id%256}/{id}.jpg（照片）或 {id}.v3.mp4（视频）
-      照片：HEIC 走 ffmpeg decode_photo_to_jpeg + 缩放；普通大图走 image crate（EXIF 方向转正 + 缩到 2560）
-      视频：ffmpeg v3 规格（H.264 Main@4.0 / 30fps / ≤1920×1080 / AAC / faststart）
+      ProxyService：信号量限并发（2）→ data/proxies/{id%256}/{id}.v4.jpg（照片）或 {id}.v4.mp4（视频）
+      照片：HEIC 走 ffmpeg decode_photo_to_jpeg + 缩放；普通大图走 image crate（EXIF 方向转正 + 缩到 3840）
+      视频：ffmpeg v4 规格（H.264 High / level 自适应 / 30fps / ≤3840×2160 / AAC / faststart）
   → 前端 useViewUrl 轮询直到 ready → 播放器请求 /view（Range / If-Range）
   → GET /api/media/42/view 带 Range: bytes=... → stream.rs 解析 → 206 + Content-Range + ReaderStream
   → 原文件始终可通过 /api/media/42/file 下载（不受显示代理影响）
@@ -572,7 +572,7 @@ POST /api/admin/login {password}
 | `_sqlx_migrations` | sqlx 迁移版本记录 | 启动时 `migrate!` 自动执行未应用迁移；迁移前会做备份；备份清单的 `schema_version` 取自这里 |
 
 > 回收站不是独立表：软删 = `media.deleted_at` 置时间 + `trash_path` 记录文件在 `data/trash/` 的相对路径；超期由 janitor 清理。
-> 显示代理 / 大图显示代理统一存放在 `data/proxies/{id%256}/{id}.jpg|.v3.mp4`，路径记在 `media.proxy_path`。
+> 显示代理 / 大图显示代理统一存放在 `data/proxies/{id%256}/{id}.v4.jpg|.v4.mp4`，路径记在 `media.proxy_path`。
 
 **查询约定**：
 
@@ -588,15 +588,15 @@ POST /api/admin/login {password}
 | 场景 | 做法 |
 | --- | --- |
 | 后端某个接口返回不对 | `RUST_LOG=shiguang=debug` 看请求日志；用 `curl -i` 直接请求，带 `-H 'X-Viewer-Id: dev'` 模拟设备；对照 `src/api/response.rs` 信封 |
-| **某个 API / 某个步骤慢** | 默认日志里直接搜 `慢请求` / `慢步骤`（target `shiguang::timing`，带 `request_id / method / route / elapsed_ms` 或 `step / elapsed_ms`）；要看完整链路把 `RUST_LOG=shiguang::timing=debug`，按 `request_id` 串起 `api::*`（handler）→ `service::*` → `repository::*` 每一层耗时；阈值由 `SHIGUANG_SLOW_STEP_MS`（默认 100）与 `SHIGUANG_SLOW_REQUEST_MS`（默认 500）控制，0 = 关闭告警 |
-| **上传进度不动 / 某几个文件失败** | 前端 XHR 30s 停滞 / 分片 45s 超时会自动中断重试并从服务端偏移续传（最多 4 次），最终失败标红并继续其余文件；看服务端日志有无 `收到上传文件` / `分片上传完成`；完成页点「重试失败项」 |
+| **某个 API / 某个步骤慢** | 默认日志里搜 `event=http.request.slow` / `event=step.slow`（target `shiguang::timing`，字段 `request_id / http_method / http_route / http_target / http_status / duration_ms / duration_us / threshold_ms` 或 `step / duration_ms / duration_us / request_id`）；要看完整链路把 `RUST_LOG=shiguang::timing=debug`，按 `request_id` 串起 `api::*`（handler）→ `service::*` → `repository::*` 每一层耗时，分片上传可看 `event=upload.chunk.appended` 的 `receive_ms`（网络）与 `process_ms`（落盘）；阈值由 `SHIGUANG_SLOW_STEP_MS`（默认 100）与 `SHIGUANG_SLOW_REQUEST_MS`（默认 500）控制，0 = 关闭告警 |
+| **上传进度不动 / 某几个文件失败** | 前端 XHR 120s 无进度停滞看门狗会自动中断重试，分片上传重新 init 对齐服务端偏移续传（最多 4 次；409 偏移冲突同样重新 init），最终失败标红并继续其余文件；分片发送前先 `arrayBuffer()` 读入内存再包内存 Blob（绕开 iOS Safari 对 `File.slice()` XHR 请求体不触发响应 onload 的 bug）；上传队列挂在路由之上，切页不会中止上传且上传期间申请 Screen Wake Lock；看服务端日志有无 `收到上传文件` / `分片上传完成`；完成页点「重试失败项」 |
 | iPhone 相册选完多个视频要等一会 | iOS 系统层先导出 / 转码 HEVC、下载 iCloud 原片，`input.files` 延迟到达；页面显示等待提示（最长 180s），不是上传接口慢 |
-| TV 大图出现黑色网格 / 黑线 | 确认 >2560px 照片已走 2560px 显示代理（`needs_proxy` / `data/proxies`）；真机仍复现记录电视型号、浏览器内核与具体照片 |
+| TV 大图出现黑色网格 / 黑线 | 确认 >3840px 照片已走 3840px 显示代理（`needs_proxy` / `data/proxies`）；真机仍复现记录电视型号、浏览器内核与具体照片 |
 | 前端 401 / 404 / 429 难查 | DevTools Network 看响应 `{code,message}`；401 看是 admin 还是 upload 角色；429 看是否限流窗口 / 口令锁定 |
 | 想快速反复改前端 | `SHIGUANG_WEB_MODE=static` + `npm run build`，或 `npm run dev`（Vite 代理 `/api` 到 8787） |
 | 数据库里某张照片不对 | 只读打开 `data/shiguang.db`，查 `media` 行；不要手改线上库，用后台接口或测试临时库复现 |
 | 扫描没扫到 / 扫多了 | 看 `src/service/scanner/paths.rs` 的跳过规则；确认启动目录（在 `web/` 会自动回退上级）；看日志跳过原因 |
-| 缩略图 / 代理失败 | 看日志 `ffmpeg` 路径与错误；检查 `tools/ffmpeg/ffmpeg.exe`；临时删对应 `data/proxies/...` 重试；`?force=1` 忽略冷却（HEIC / 视频 / >2560 大图都共用代理目录） |
+| 缩略图 / 代理失败 | 看日志 `ffmpeg` 路径与错误；检查 `tools/ffmpeg/ffmpeg.exe`；临时删对应 `data/proxies/...` 重试；`?force=1` 忽略冷却（HEIC / 视频 / >3840 大图都共用代理目录） |
 | 主题 / 样式冲突 | DevTools → Elements → Styles 看规则来源与权重；`orbit.css` 倒数第二加载、`admin.css` 最后加载（仅后台）；用 `?theme=light|dark` 与 `?daypart=` 快速复现 |
 | 测试失败 | `cargo test --test api admin:: - --nocapture` 跑单个集成测试；注意 `Config` 字段改动要同步测试字面量（含 `for_test`）；测试用临时媒体目录 |
 | 想验证 HTTP3 / TLS | `curl --http3 https://127.0.0.1:8443/api/health -k`（需支持 h3 的 curl）；或浏览器 DevTools Protocol 看协议版本；自签证书用 `-k` / 信任 |
@@ -623,9 +623,9 @@ POST /api/admin/login {password}
 | 浏览者 / 整理者 | 普通看照片的人（无登录）/ 后台上传整理的人（admin） |
 | 隐藏（Hide） | 「不再显示这张」：按设备 `X-Viewer-Id` 生效，不删原文件，后台可恢复 |
 | 回收站（Trash） | 软删除：`deleted_at` 标记 + 原文件移到 `data/trash/`，默认保留 30 天 |
-| 代理（Proxy） | HEIC / HEVC / 非浏览器兼容视频 / 最长边 >2560 大图的浏览器显示派生版本（2560px JPEG / H.264 MP4），原文件不变 |
+| 代理（Proxy） | HEIC / HEVC / 非浏览器兼容视频 / 最长边 >3840 大图的浏览器显示派生版本（3840px JPEG / 最高 4K H.264 MP4），原文件不变 |
 | 秒传 / 预检查哈希 | 上传前在浏览器算 SHA-256 调 `/api/upload/check` 命中已有内容则免传；仅在安全上下文（HTTPS/localhost）且 ≤24MB 时启用 WebCrypto |
-| 耗时追踪（timing） | `src/utils/timing.rs` + `shiguang::timing` 日志目标：每个 API 请求与 handler/service/repository 各步骤的 `elapsed_ms`，按 `request_id` 关联 |
+| 耗时追踪（timing） | `src/utils/timing.rs` + `shiguang::timing` 日志目标：结构化事件 `http.request.completed / http.request.slow / step.completed / step.slow`，字段 `duration_ms / duration_us / threshold_ms`，按 `request_id` 关联 |
 | Live Photo / 伴生视频 | iOS 实况照片的配对视频行或 Android Motion Photo 提取出的视频 |
 | 缩略图 / dHash | 480px JPEG 缩略图 / 感知哈希，后者用于相似照片分组（汉明距离 ≤ 6） |
 | 自动合集 | 按标签 / 时间地点自动生成的合集（`auto_collections`），可固定或忽略 |
