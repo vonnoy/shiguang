@@ -1,0 +1,1348 @@
+/* ==========================================================================
+   管理后台 · Orbit Admin（对齐星轨主基调）
+   最后加载：把后台从旧的 macOS 中性灰+亮蓝皮肤切回「星轨」语义色——
+   - 深空影院（深蓝底 + 琥珀强调）与前台暗色一致
+   - 晨光画廊（浅灰底 + 苹果蓝强调）与前台浅色一致
+   性能策略不变：后台不用大面積 backdrop-filter、不跑关键帧动画，
+   只给交互控件恢复 150ms 左右的短过渡。
+   ========================================================================== */
+
+/* ---------- 1. 后台专属变量（由 Orbit 令牌派生，兼容旧 --ad-* 变量） ---------- */
+/* 深色令牌：与 orbit.css 里 html[data-theme=dark] .admin-shell 同优先级、后加载覆盖 */
+.admin-shell,
+html[data-theme='dark'] .admin-shell {
+  --ad-bg: #070a11;
+  --ad-sidebar: #0a0e17;
+  --ad-card: #111826;
+  --ad-card-2: #0c121e;
+  --ad-border: rgba(255, 255, 255, 0.08);
+  --ad-border-strong: rgba(255, 255, 255, 0.15);
+  --ad-text: #f5f2ec;
+  --ad-text-2: rgba(245, 242, 236, 0.64);
+  --ad-text-3: rgba(245, 242, 236, 0.42);
+  --ad-fill: rgba(255, 255, 255, 0.055);
+  --ad-hover: rgba(255, 255, 255, 0.095);
+  --ad-accent: #f2b84b;
+  --ad-accent-strong: #ffd685;
+  --ad-accent-ink: #24180a;
+  --ad-accent-soft: rgba(242, 184, 75, 0.14);
+  --ad-accent-glow: rgba(242, 184, 75, 0.26);
+  --ad-blue: #f2b84b;
+  --ad-blue-soft: rgba(242, 184, 75, 0.16);
+  --ad-danger: #ff6b6b;
+  --ad-danger-soft: rgba(255, 107, 107, 0.13);
+  --ad-success: #4cd38a;
+  --ad-radius: 16px;
+  --ad-shadow:
+    0 12px 32px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --ad-input-bg: rgba(4, 7, 12, 0.55);
+  height: 100dvh;
+  background:
+    radial-gradient(1000px 560px at 88% -12%, rgba(242, 184, 75, 0.075), transparent 62%),
+    radial-gradient(820px 520px at -6% 108%, rgba(88, 130, 220, 0.07), transparent 60%),
+    #070a11 !important;
+  color: var(--ad-text) !important;
+}
+
+html[data-theme='light'] .admin-shell {
+  --ad-bg: #f5f5f7;
+  --ad-sidebar: #ffffff;
+  --ad-card: #ffffff;
+  --ad-card-2: #f7f7fa;
+  --ad-border: rgba(60, 60, 67, 0.1);
+  --ad-border-strong: rgba(60, 60, 67, 0.18);
+  --ad-text: #1d1d1f;
+  --ad-text-2: rgba(60, 60, 67, 0.68);
+  --ad-text-3: rgba(60, 60, 67, 0.46);
+  --ad-fill: rgba(120, 120, 128, 0.09);
+  --ad-hover: rgba(120, 120, 128, 0.14);
+  --ad-accent: #0071e3;
+  --ad-accent-strong: #0066cc;
+  --ad-accent-ink: #ffffff;
+  --ad-accent-soft: rgba(0, 113, 227, 0.1);
+  --ad-accent-glow: rgba(0, 113, 227, 0.2);
+  --ad-blue: #0071e3;
+  --ad-blue-soft: rgba(0, 113, 227, 0.12);
+  --ad-danger: #d70015;
+  --ad-danger-soft: rgba(215, 0, 21, 0.08);
+  --ad-success: #248a3d;
+  --ad-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.035),
+    0 8px 24px -12px rgba(60, 42, 18, 0.14);
+  --ad-input-bg: #ffffff;
+  background:
+    radial-gradient(900px 500px at 92% -10%, rgba(0, 113, 227, 0.055), transparent 62%),
+    #f5f5f7 !important;
+  color: var(--ad-text) !important;
+}
+
+/* 仅对交互元素恢复轻量过渡（orbit.css 里 `* { transition: none !important }` 仍然生效于其余元素） */
+.admin-shell .admin-nav__item,
+.admin-shell .btn,
+.admin-shell .chip,
+.admin-shell .link-btn,
+.admin-shell .admin-user,
+.admin-shell .admin-header__menu,
+.admin-shell .admin-logout-btn,
+.admin-shell .admin-card,
+.admin-shell .admin-toolbar,
+.admin-shell .data-stat,
+.admin-shell .trash-item,
+.admin-shell .backup-row,
+.admin-shell .queue-item__thumb,
+.admin-shell .post-row,
+.admin-shell .admin-list__pick,
+.admin-shell .qr-card,
+.admin-shell input,
+.admin-shell select,
+.admin-shell textarea {
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease,
+    opacity 0.16s ease !important;
+}
+
+/* ---------- 2. 侧栏 ---------- */
+.admin-shell .admin-side {
+  width: 248px;
+  border-radius: 0 !important;
+  flex: 0 0 248px;
+  padding: 18px 14px 14px;
+  gap: 0;
+  z-index: 30;
+  background: var(--ad-sidebar) !important;
+  border-right: 1px solid var(--ad-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme='dark'] .admin-shell .admin-side {
+  background: linear-gradient(180deg, rgba(13, 18, 29, 0.97), rgba(7, 10, 17, 0.99)) !important;
+}
+
+.admin-shell .admin-side__brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 8px 20px;
+}
+
+.admin-shell .admin-side__logo,
+.admin-shell .admin-gate__brand .admin-side__logo {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  font-family: var(--o-font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--o-accent-ink);
+  background: linear-gradient(145deg, var(--o-accent-strong), var(--o-accent));
+  box-shadow:
+    0 6px 18px var(--o-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.admin-shell .admin-side__name {
+  font-family: var(--o-font-display);
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .admin-side__sub {
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ad-text-3) !important;
+}
+
+.admin-shell .admin-side__section {
+  padding: 4px 10px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ad-text-3) !important;
+}
+
+.admin-shell .admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-shell .admin-nav__item,
+.admin-shell .admin-side__foot .admin-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ad-text-2) !important;
+  background: transparent !important;
+}
+
+.admin-shell .admin-nav__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  opacity: 0.82;
+}
+
+.admin-shell .admin-nav__item:hover {
+  background: var(--ad-hover) !important;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .admin-nav__item.is-active {
+  color: var(--ad-accent-strong) !important;
+  font-weight: 600;
+  background: var(--ad-accent-soft) !important;
+  border-color: var(--ad-accent-glow) !important;
+  box-shadow:
+    0 8px 20px -12px var(--ad-accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.admin-shell .admin-nav__item.is-active .admin-nav__icon {
+  opacity: 1;
+}
+
+html[data-theme='light'] .admin-shell .admin-nav__item.is-active {
+  color: var(--o-accent-ink) !important;
+  background: linear-gradient(145deg, var(--o-accent-strong), var(--o-accent)) !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 18px -6px var(--o-glow);
+}
+
+.admin-shell .admin-side__foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--ad-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ---------- 3. 顶栏与内容区 ---------- */
+.admin-shell .admin-main {
+  background: transparent !important;
+}
+
+.admin-shell .admin-header {
+  padding: 20px 32px 16px;
+  background: transparent !important;
+  border-bottom: 1px solid var(--ad-border) !important;
+  box-shadow: none !important;
+}
+
+.admin-shell .admin-header__name {
+  font-family: var(--o-font-display);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .admin-header__desc {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--ad-text-2) !important;
+}
+
+.admin-shell .admin-header__menu {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--ad-card) !important;
+  border: 1px solid var(--ad-border) !important;
+  color: var(--ad-text) !important;
+  box-shadow: none !important;
+}
+
+.admin-shell .admin-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  background: var(--ad-card) !important;
+  border: 1px solid var(--ad-border) !important;
+  color: var(--ad-text-2) !important;
+  font-size: 12px !important;
+  box-shadow: none !important;
+}
+
+.admin-shell .admin-user__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ad-accent) !important;
+  box-shadow: 0 0 0 3px var(--ad-accent-soft) !important;
+}
+
+.admin-shell .admin-logout-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--ad-border) !important;
+  background: var(--ad-card) !important;
+  color: var(--ad-text-2) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.admin-shell .admin-logout-btn:hover {
+  background: var(--ad-hover) !important;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .admin-content {
+  padding: 22px 32px 60px;
+}
+
+.admin-shell .admin-content > * {
+  width: 100%;
+  max-width: 1360px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 内容区外层不再是"大盒子"：工具条和卡片直接浮在环境底色上 */
+.admin-shell .admin-panel,
+.admin-shell .admin-panel--wide {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+/* ---------- 4. 卡片 / 工具条 ---------- */
+.admin-shell .admin-toolbar,
+.admin-shell .batch-tag-bar,
+.admin-shell .admin-card,
+.admin-shell .queue-day,
+.admin-shell .admin-list,
+.admin-shell .admin-list.glass,
+.admin-shell .admin-editor,
+.admin-shell .admin-editor.glass,
+.admin-shell .admin-pickgrid,
+.admin-shell .post-media-edit,
+.admin-shell .autotag-stat,
+.admin-shell .autotag-code,
+.admin-shell .autotag-card,
+.admin-shell .adm-merge,
+.admin-shell .adm-merge__list,
+.admin-shell .candidate-row,
+.admin-shell .data-stat,
+.admin-shell .trash-item,
+.admin-shell .backup-row,
+.admin-shell .auto-admin-card,
+.admin-shell .admin-card .glass,
+.admin-shell .admin-panel .glass {
+  background: var(--ad-card) !important;
+  border: 1px solid var(--ad-border) !important;
+  border-radius: var(--ad-radius) !important;
+  box-shadow: var(--ad-shadow) !important;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .admin-card,
+.admin-shell .queue-day {
+  margin-bottom: 16px;
+}
+
+.admin-shell .admin-card__head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--ad-border) !important;
+  background: transparent !important;
+}
+
+.admin-shell .admin-card__title {
+  font-family: var(--o-font-display) !important;
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  letter-spacing: 0.01em !important;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .admin-toolbar,
+.admin-shell .batch-tag-bar {
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+
+.admin-shell .admin-toolbar__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-shell .admin-hint,
+.admin-shell .admin-empty,
+.admin-shell .data-stat__label,
+.admin-shell .trash-item__sub,
+.admin-shell .dup-group__meta,
+.admin-shell .similar-group .dup-group__meta,
+.admin-shell .adm-cell-muted,
+.admin-shell .post-media-edit__item,
+.admin-shell .autotag-stat__label {
+  color: var(--ad-text-2) !important;
+}
+
+.admin-shell .admin-hint {
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.admin-shell .admin-empty {
+  padding: 26px 18px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.admin-shell h1,
+.admin-shell h2,
+.admin-shell h3,
+.admin-shell h4 {
+  font-family: var(--o-font-display) !important;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .adm-section-title,
+.admin-shell .aside-title,
+.admin-shell .adm-list__caption {
+  color: var(--ad-text-3) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.07em !important;
+}
+
+.admin-shell .admin-label {
+  color: var(--ad-text-2) !important;
+  font-size: 12.5px !important;
+  font-weight: 500;
+}
+
+/* ---------- 5. 按钮 / 标签 / 输入框 ---------- */
+.admin-shell .btn,
+.admin-gate .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--ad-border) !important;
+  background: var(--ad-fill) !important;
+  color: var(--ad-text) !important;
+  font-family: var(--o-font) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transform: none;
+  cursor: pointer;
+}
+
+.admin-shell .btn:hover:not(:disabled) {
+  background: var(--ad-hover) !important;
+  border-color: var(--ad-border-strong) !important;
+}
+
+.admin-shell .btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.admin-shell .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.admin-shell .btn--small {
+  min-height: 28px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+}
+
+.admin-shell .btn--primary {
+  background: linear-gradient(145deg, var(--ad-accent-strong), var(--ad-accent)) !important;
+  color: var(--ad-accent-ink) !important;
+  border-color: transparent !important;
+  font-weight: 600 !important;
+  box-shadow: 0 8px 18px -8px var(--ad-accent-glow) !important;
+}
+
+.admin-shell .btn--primary:hover:not(:disabled) {
+  background: linear-gradient(145deg, var(--ad-accent-strong), var(--ad-accent)) !important;
+  border-color: transparent !important;
+  filter: brightness(1.05);
+  box-shadow: 0 10px 22px -8px var(--ad-accent-glow) !important;
+}
+
+.admin-shell .btn--danger,
+.admin-shell .btn--danger:hover:not(:disabled) {
+  background: var(--ad-danger-soft) !important;
+  color: var(--ad-danger) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.admin-shell .btn--danger:hover:not(:disabled) {
+  background: rgba(255, 107, 107, 0.2) !important;
+}
+
+html[data-theme='light'] .admin-shell .btn--danger:hover:not(:disabled) {
+  background: rgba(215, 0, 21, 0.13) !important;
+}
+
+.admin-shell .link-btn {
+  color: var(--ad-accent-strong);
+  font-size: 12.5px;
+  font-weight: 500;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.admin-shell .link-btn:hover {
+  text-decoration: underline;
+}
+
+.admin-shell .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: var(--ad-fill) !important;
+  color: var(--ad-text-2) !important;
+  font-family: var(--o-font) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.admin-shell .chip:hover:not(:disabled) {
+  color: var(--ad-text) !important;
+  background: var(--ad-hover) !important;
+}
+
+.admin-shell .chip--primary,
+.admin-shell .chip--primary:hover:not(:disabled) {
+  background: var(--ad-accent) !important;
+  color: var(--ad-accent-ink) !important;
+  font-weight: 600 !important;
+}
+
+/* 工具栏里的维度切换（主题 / 地点 / 人物 / 事件）做成 iOS 分段控件 */
+.admin-shell .admin-dims {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--ad-fill) !important;
+}
+
+.admin-shell .admin-dims .chip {
+  min-height: 26px !important;
+  padding: 0 11px !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--ad-text-2) !important;
+}
+
+.admin-shell .admin-dims .chip:hover:not(:disabled) {
+  color: var(--ad-text) !important;
+  background: var(--ad-hover) !important;
+}
+
+.admin-shell .admin-dims .chip--primary,
+.admin-shell .admin-dims .chip--primary:hover:not(:disabled) {
+  background: var(--ad-accent) !important;
+  color: var(--ad-accent-ink) !important;
+  box-shadow: 0 4px 10px -4px var(--ad-accent-glow);
+}
+
+.admin-shell .admin-selected {
+  color: var(--ad-text-2) !important;
+  font-size: 12.5px;
+}
+
+.admin-shell .admin-selected b {
+  color: var(--ad-accent-strong);
+  font-family: var(--o-font-display);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.admin-shell .tag-chip .tag-chip__count,
+.admin-shell .tag-chip__count {
+  background: var(--ad-accent-soft) !important;
+  color: var(--ad-accent-strong) !important;
+  border-radius: 999px !important;
+  padding: 1px 6px !important;
+  font-size: 10.5px !important;
+}
+
+.admin-shell input,
+.admin-shell select,
+.admin-shell textarea {
+  background: var(--ad-input-bg) !important;
+  color: var(--ad-text) !important;
+  border: 1px solid var(--ad-border) !important;
+  border-radius: 10px !important;
+  font-family: var(--o-font) !important;
+  font-size: 13px !important;
+  box-shadow: none !important;
+}
+
+.admin-shell input::placeholder,
+.admin-shell textarea::placeholder {
+  color: var(--ad-text-3);
+}
+
+.admin-shell input:focus,
+.admin-shell select:focus,
+.admin-shell textarea:focus {
+  outline: none;
+  border-color: var(--ad-accent) !important;
+  box-shadow: 0 0 0 3px var(--ad-accent-soft) !important;
+}
+
+.admin-shell .admin-newtag input,
+.admin-shell .admin-input,
+.admin-shell .admin-select {
+  height: 34px !important;
+}
+
+.admin-shell .admin-input--sm {
+  height: 30px !important;
+}
+
+/* ---------- 6. 表格 / 列表 / 帖子 ---------- */
+.admin-shell .adm-table,
+.admin-shell .admin-table {
+  border: 1px solid var(--ad-border) !important;
+  border-radius: 14px !important;
+  background: var(--ad-card) !important;
+  overflow: hidden;
+  box-shadow: var(--ad-shadow) !important;
+}
+
+.admin-shell .adm-table__head,
+.admin-shell .admin-table__head {
+  background: var(--ad-card-2) !important;
+  color: var(--ad-text-3) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+}
+
+.admin-shell .adm-row,
+.admin-shell .admin-table__row {
+  border-top: 1px solid var(--ad-border) !important;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .adm-row:hover {
+  background: var(--ad-fill) !important;
+}
+
+.admin-shell .adm-thumb {
+  border-radius: 10px !important;
+}
+
+.admin-shell .adm-badge,
+.admin-shell .admin-badge,
+.admin-shell .queue-item__flag,
+.admin-shell .trash-item__days {
+  background: var(--ad-fill) !important;
+  color: var(--ad-text-2) !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  padding: 2px 9px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.admin-shell .adm-badge--auto {
+  background: var(--ad-accent-soft) !important;
+  color: var(--ad-accent-strong) !important;
+  border-color: transparent !important;
+}
+
+.admin-shell .status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--ad-fill);
+  color: var(--ad-text-2);
+}
+
+.admin-shell .status-badge--published {
+  background: rgba(76, 211, 138, 0.14);
+  color: var(--ad-success);
+}
+
+.admin-shell .status-badge--featured {
+  background: var(--ad-accent-soft);
+  color: var(--ad-accent-strong);
+}
+
+html[data-theme='light'] .admin-shell .status-badge--published {
+  background: rgba(36, 138, 61, 0.1);
+}
+
+/* 帖子列表左栏 */
+.admin-shell .adm-list__caption {
+  padding: 10px 16px 6px !important;
+  background: transparent !important;
+}
+
+.admin-shell .admin-card--list {
+  padding: 0;
+  overflow-y: auto;
+}
+
+.admin-shell .admin-card--list .admin-card__head {
+  background: var(--ad-card) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.admin-shell .admin-card--list .admin-card__head,
+.admin-shell .admin-card--list .adm-list__caption {
+  border-color: var(--ad-border) !important;
+}
+
+.admin-shell .admin-card--list .post-row {
+  border-bottom: 1px solid var(--ad-border) !important;
+}
+
+.admin-shell .admin-card--list .post-row:hover {
+  background: var(--ad-fill) !important;
+}
+
+.admin-shell .admin-card--list .post-row.is-active {
+  background: var(--ad-accent-soft) !important;
+  box-shadow: inset 3px 0 0 var(--ad-accent) !important;
+}
+
+.admin-shell .post-row__cover {
+  border-radius: 10px !important;
+  border: 1px solid var(--ad-border) !important;
+  background: var(--ad-card-2) !important;
+}
+
+.admin-shell .post-row__title {
+  color: var(--ad-text) !important;
+  font-weight: 600 !important;
+}
+
+.admin-shell .post-row__meta {
+  color: var(--ad-text-2) !important;
+}
+
+.admin-shell .admin-editor,
+.admin-shell .admin-editor.glass {
+  padding: 20px 22px !important;
+}
+
+.admin-shell .admin-editor__title {
+  color: var(--ad-text) !important;
+  font-family: var(--o-font-display) !important;
+}
+
+.admin-shell .admin-editor__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.admin-shell .adm-section-title {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ad-border);
+}
+
+.admin-shell .admin-pinned__item,
+.admin-shell .admin-list__group,
+.admin-shell .post-media-edit__item {
+  border-radius: 12px !important;
+  border: 1px solid var(--ad-border) !important;
+  background: var(--ad-card-2) !important;
+}
+
+/* ---------- 7. 待整理队列 ---------- */
+.admin-shell .queue-day {
+  padding: 16px 18px !important;
+  margin-bottom: 14px !important;
+}
+
+.admin-shell .queue-day__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid var(--ad-border) !important;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.admin-shell .queue-day__head h3 {
+  font-size: 16px !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.005em !important;
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .queue-day__head span {
+  background: var(--ad-accent-soft) !important;
+  color: var(--ad-accent-strong) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  padding: 3px 10px !important;
+  white-space: nowrap;
+}
+
+.admin-shell .queue-day__head .queue-day__confirm {
+  margin-left: auto;
+  white-space: nowrap;
+  flex: none;
+}
+
+.admin-shell .queue-grid {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)) !important;
+  gap: 12px !important;
+}
+
+.admin-shell .queue-item__thumb {
+  border-radius: 12px !important;
+  border: 2px solid transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  overflow: hidden;
+}
+
+.admin-shell .queue-item__thumb:hover {
+  border-color: var(--ad-border-strong) !important;
+}
+
+.admin-shell .queue-item.is-selected .queue-item__thumb {
+  border-color: var(--ad-accent) !important;
+  box-shadow: 0 0 0 3px var(--ad-accent-soft) !important;
+}
+
+.admin-shell .queue-item__check {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 50% !important;
+  background: rgba(0, 0, 0, 0.38) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
+  color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.admin-shell .queue-item.is-selected .queue-item__check {
+  background: var(--ad-accent) !important;
+  border-color: var(--ad-accent) !important;
+  color: var(--ad-accent-ink) !important;
+}
+
+.admin-shell .mini-tag {
+  background: var(--ad-accent-soft) !important;
+  color: var(--ad-accent-strong) !important;
+  border-radius: 999px !important;
+}
+
+html[data-theme='light'] .admin-shell .mini-tag {
+  color: var(--o-accent-strong) !important;
+}
+
+/* ---------- 8. 数据页 ---------- */
+.admin-shell .data-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-shell .data-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: var(--ad-radius) !important;
+  min-height: 96px;
+  justify-content: flex-end;
+}
+
+.admin-shell .data-stat:nth-child(6) {
+  grid-column: span 2;
+}
+
+.admin-shell .data-stat:hover {
+  border-color: var(--ad-border-strong) !important;
+  transform: translateY(-1px);
+}
+
+.admin-shell .data-stat__num {
+  font-family: var(--o-font-display);
+  font-size: 26px !important;
+  font-weight: 650 !important;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--ad-text) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-shell .data-stat__num--sm {
+  font-size: 19px !important;
+}
+
+.admin-shell .data-stat__label {
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+  color: var(--ad-text-2) !important;
+}
+
+.admin-shell .data-stat.is-warn {
+  border-color: rgba(255, 107, 107, 0.32) !important;
+  background: var(--ad-danger-soft) !important;
+}
+
+.admin-shell .data-stat.is-warn .data-stat__num {
+  color: var(--ad-danger) !important;
+}
+
+html[data-theme='light'] .admin-shell .data-stat.is-warn {
+  border-color: rgba(215, 0, 21, 0.2) !important;
+}
+
+.admin-shell .data-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-shell .data-toolbar .admin-hint {
+  margin-left: 4px;
+}
+
+/* 手机访问二维码：横向紧凑卡片，链接在浅色下也清晰可读 */
+.admin-shell .qr-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 18px 18px;
+}
+
+.admin-shell .qr-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--ad-border) !important;
+  background: var(--ad-card-2) !important;
+  max-width: 100%;
+}
+
+.admin-shell .qr-card img {
+  width: 116px;
+  height: 116px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #ffffff;
+  flex: none;
+}
+
+.admin-shell .qr-card__url {
+  max-width: 240px;
+  font-size: 12.5px !important;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--ad-text) !important;
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.admin-shell .qr-card__url:hover {
+  color: var(--ad-accent-strong) !important;
+}
+
+.admin-shell .qr-card__loading {
+  color: var(--ad-text-2) !important;
+  font-size: 12.5px;
+}
+
+/* 备份 / 回收站 / 相似 / 重复 */
+.admin-shell .backup-row,
+.admin-shell .trash-item {
+  border-radius: 14px !important;
+}
+
+.admin-shell .dup-group,
+.admin-shell .similar-group {
+  border-top: 1px solid var(--ad-border) !important;
+}
+
+.admin-shell .dup-group__head,
+.admin-shell .similar-group .dup-group__head {
+  color: var(--ad-text) !important;
+}
+
+.admin-shell .data-trash-empty,
+.admin-shell .data-backup-hint {
+  color: var(--ad-text-2) !important;
+}
+
+/* 自动打标页 */
+.admin-shell .autotag-progress {
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--ad-fill) !important;
+}
+
+.admin-shell .autotag-progress__bar,
+.admin-shell .autotag-progress i {
+  background: linear-gradient(90deg, var(--ad-accent), var(--ad-accent-strong)) !important;
+}
+
+.admin-shell .candidate-row {
+  border-radius: 14px !important;
+}
+
+.admin-shell .candidate-row__sub,
+.admin-shell .autotag-places-path,
+.admin-shell .autotag-face-note,
+.admin-shell .data-trash-empty,
+.admin-shell .data-backup-hint {
+  color: var(--ad-text-2) !important;
+}
+
+/* 内联提示条（admin-toast 在后台是面板顶部状态条） */
+.admin-shell .admin-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  margin-bottom: 14px;
+  padding: 9px 14px;
+  border-radius: 12px !important;
+  background: var(--ad-accent-soft) !important;
+  border: 1px solid var(--ad-accent-glow) !important;
+  color: var(--ad-accent-strong) !important;
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+html[data-theme='light'] .admin-shell .admin-toast {
+  color: var(--o-accent-strong) !important;
+}
+
+/* 合并弹层 / 提示 */
+.admin-shell .adm-merge-mask {
+  background: rgba(3, 5, 10, 0.55) !important;
+}
+
+.admin-shell .adm-merge {
+  border-radius: 18px !important;
+}
+
+.admin-shell .admin-banner,
+.admin-shell .admin-tip {
+  border-radius: 14px !important;
+  background: var(--ad-card-2) !important;
+  border: 1px solid var(--ad-border) !important;
+  color: var(--ad-text-2) !important;
+}
+
+/* ---------- 9. 登录页 ---------- */
+.admin-gate {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(900px 520px at 50% -10%, var(--o-accent-soft), transparent 62%),
+    radial-gradient(720px 440px at 100% 110%, rgba(88, 130, 220, 0.08), transparent 60%),
+    var(--o-bg) !important;
+  color: var(--o-text) !important;
+}
+
+html[data-theme='light'] .admin-gate {
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgba(0, 113, 227, 0.08), transparent 62%),
+    linear-gradient(180deg, #fbfbfd, #f2f2f7) !important;
+}
+
+.admin-gate__card,
+.admin-gate__card.glass {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 34px 32px 24px !important;
+  border-radius: 24px !important;
+  background: var(--o-surface-solid) !important;
+  border: 1px solid var(--o-border) !important;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--o-text) !important;
+}
+
+html[data-theme='light'] .admin-gate__card,
+html[data-theme='light'] .admin-gate__card.glass {
+  box-shadow:
+    0 26px 64px rgba(60, 42, 18, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+.admin-gate__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-family: var(--o-font-display);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--o-text) !important;
+}
+
+.admin-gate__brand .admin-side__logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  font-size: 24px;
+}
+
+.admin-gate__hint {
+  margin: 0 0 2px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--o-text-2) !important;
+}
+
+.admin-gate__card input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px !important;
+  border: 1px solid var(--o-border) !important;
+  background: var(--o-surface) !important;
+  color: var(--o-text) !important;
+  font-size: 14px !important;
+  box-shadow: none !important;
+}
+
+html[data-theme='dark'] .admin-gate__card input {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.admin-gate__card input:focus {
+  outline: none;
+  border-color: var(--o-accent) !important;
+  box-shadow: 0 0 0 3px var(--o-accent-soft) !important;
+}
+
+.admin-gate .btn--primary {
+  width: 100%;
+  min-height: 44px !important;
+  margin-top: 4px;
+  border-radius: 12px !important;
+  border: 0 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  background: linear-gradient(145deg, var(--o-accent-strong), var(--o-accent)) !important;
+  color: var(--o-accent-ink) !important;
+  box-shadow: 0 10px 24px -10px var(--o-glow) !important;
+  cursor: pointer;
+}
+
+.admin-gate .btn--primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.admin-gate__error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--o-danger-soft);
+  color: var(--o-danger);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.admin-gate__back {
+  align-self: center;
+  margin-top: 6px;
+  color: var(--o-text-2) !important;
+  font-size: 12.5px;
+}
+
+.admin-gate__back:hover {
+  color: var(--o-text) !important;
+}
+
+/* ---------- 10. 响应式 ---------- */
+@media (max-width: 960px) {
+  .admin-shell .admin-header__menu {
+    display: inline-flex;
+  }
+
+  .admin-shell .admin-side {
+    border-radius: 0 20px 20px 0 !important;
+    width: 268px;
+    flex-basis: 268px;
+    border-radius: 0 20px 20px 0;
+    padding-top: max(18px, env(safe-area-inset-top));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .admin-shell .admin-header {
+    padding: 12px 14px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    gap: 10px;
+  }
+
+  .admin-shell .admin-header__name {
+    font-size: 18px;
+  }
+
+  .admin-shell .admin-content {
+    padding: 14px 12px 44px;
+  }
+
+  .admin-shell .admin-toolbar {
+    padding: 10px 12px;
+  }
+
+  .admin-shell .queue-day {
+    padding: 14px !important;
+  }
+
+  .admin-shell .queue-day__head {
+    gap: 8px;
+  }
+
+  .admin-shell .queue-day__head h3 {
+    flex: 1 1 100%;
+    font-size: 15px !important;
+  }
+
+  .admin-shell .queue-day__head .queue-day__confirm {
+    margin-left: auto;
+  }
+
+  .admin-shell .queue-grid {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .admin-shell .data-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .admin-shell .data-stat {
+    padding: 13px 14px;
+    min-height: 86px;
+  }
+
+  .admin-shell .data-stat:nth-child(6) {
+    grid-column: span 2;
+  }
+
+  .admin-shell .data-stat:last-child {
+    grid-column: span 2;
+  }
+
+  .admin-shell .data-stat__num {
+    font-size: 22px !important;
+  }
+
+  .admin-shell .qr-card {
+    width: 100%;
+  }
+
+  .admin-shell .qr-card__url {
+    max-width: none;
+  }
+
+  .admin-shell .admin-editor,
+  .admin-shell .admin-editor.glass {
+    padding: 14px !important;
+  }
+
+  .admin-shell .admin-toolbar__row {
+    gap: 6px;
+  }
+
+  .admin-gate {
+    padding: 16px;
+  }
+
+  .admin-gate__card,
+  .admin-gate__card.glass {
+    padding: 28px 22px 20px !important;
+  }
+}

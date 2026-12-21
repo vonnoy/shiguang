@@ -14,6 +14,7 @@ import './styles-weather.css'
 import './styles-apple.css'
 import './styles/components.css'
 import './styles/orbit.css'
+import './styles/admin.css'
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
