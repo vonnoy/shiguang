@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ChevronRight, FileText, History, Image as ImageIcon, Search, X } from 'lucide-react'
 import { apiUrl } from '../api/client'
@@ -105,7 +106,9 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
     ? result.collections.length + result.auto_collections.length + result.posts.length
     : 0
 
-  return (
+  // 用 Portal 挂到 body：.timeline 有自己的堆叠上下文（z-index: 1），
+  // 留在里面打开全屏搜索时会被手机底部 Tab 栏（z-index: 80）盖住。
+  return createPortal(
     <div className="search-mask" onClick={onClose}>
       <div
         ref={panelRef}
@@ -298,7 +301,20 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
             </>
           ) : null}
         </div>
+
+        <footer className="search-panel__foot">
+          <span className="search-panel__foot-tip">搜索合集、自动整理和帖子</span>
+          <span className="search-panel__foot-right">
+            <span className="search-panel__foot-tip">
+              <kbd>Enter</kbd> 搜索
+            </span>
+            <span className="search-panel__foot-tip">
+              <kbd>Esc</kbd> 关闭
+            </span>
+          </span>
+        </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
