@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { apiUrl } from '../api/client'
 import { discoverApi } from '../api/discover'
-import type { TvPlaylist } from '../api/types'
+import type { TvItem, TvPlaylist } from '../api/types'
 import { useViewUrl } from '../hooks/useViewUrl'
 import { VideoPlayer } from '../components/VideoPlayer'
 import { MediaErrorPanel, MediaLoader } from '../components/MediaState'
@@ -16,6 +16,19 @@ import { useTvInput } from './tv/useTvInput'
 const PHOTO_MS = 8000
 /** 视频最长播放时长（播完或到这个时长自动翻页） */
 const VIDEO_MAX_MS = 60000
+/**
+ * 高像素照片阈值：超过这个像素数后不再对图片做缩放动画（Ken Burns / 进出场缩放），
+ * 只做纯透明度交叉淡入。很多电视盒子 GPU 显存很小，大图叠加多层 transform + 全屏模糊背景时
+ * 合成层瓦片会被回收，画面会出现黑色网格闪烁。
+ */
+const HEAVY_PHOTO_PIXELS = 6_000_000
+
+function isHeavyPhoto(item: TvItem | undefined): boolean {
+  if (!item || item.kind !== 'photo') return false
+  const px = (item.width ?? 0) * (item.height ?? 0)
+  // 宽高未知时按重图处理（稳妥优先）
+  return px === 0 || px > HEAVY_PHOTO_PIXELS
+}
 
 /**
  * `/tv` 客厅电视模式（独立全屏页，不加载天气 canvas / 光标光晕 / 隐藏弹层）。
@@ -113,6 +126,8 @@ export function TvPage() {
   const mm = String(now.getMinutes()).padStart(2, '0')
   const dateText = `${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`
   const showUiClass = uiVisible && !idle ? 'is-ui' : ''
+  // 大图：纯透明度过渡（不缩放），避免 TV 硬件 GPU 掉瓦片
+  const stillPhoto = isHeavyPhoto(current)
   const thumbStyle = (url: string | null) =>
     url ? { backgroundImage: `url(${apiUrl(url)})` } : undefined
 
@@ -149,14 +164,22 @@ export function TvPage() {
           <AnimatePresence initial={false} mode="sync">
             <motion.div
               key={current.id}
-              className="tv__slide"
-              initial={{ opacity: 0, scale: 1.04 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 1.012, transition: { duration: 0.75, ease: 'easeOut' } }}
-              transition={{
-                opacity: { duration: 0.9, ease: 'easeOut' },
-                scale: { duration: 1.5, ease: [0.16, 1, 0.3, 1] },
-              }}
+              className={`tv__slide ${stillPhoto ? 'tv__slide--still' : ''}`}
+              initial={stillPhoto ? { opacity: 0 } : { opacity: 0, scale: 1.04 }}
+              animate={stillPhoto ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+              exit={
+                stillPhoto
+                  ? { opacity: 0, transition: { duration: 0.55, ease: 'easeOut' } }
+                  : { opacity: 0, scale: 1.012, transition: { duration: 0.75, ease: 'easeOut' } }
+              }
+              transition={
+                stillPhoto
+                  ? { opacity: { duration: 0.6, ease: 'easeOut' } }
+                  : {
+                      opacity: { duration: 0.9, ease: 'easeOut' },
+                      scale: { duration: 1.5, ease: [0.16, 1, 0.3, 1] },
+                    }
+              }
             >
               {view.failed ? (
                 <div className="tv__pending" style={thumbStyle(current.thumb_url)}>
@@ -198,6 +221,7 @@ export function TvPage() {
                   className="tv__media tv__media--photo"
                   src={view.url}
                   alt=""
+                  decoding="async"
                   draggable={false}
                 />
               )}

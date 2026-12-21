@@ -24,6 +24,7 @@
 - **后端（2026-12-21）**：`cargo test` 85 单测 + 28 集成测试通过；`cargo clippy --all-targets -- -D warnings` 通过；`cargo fmt --check` 通过。
 - **前端（2026-12-21）**：Vitest 6 个文件 20 项通过；`npm run build` 通过；主 chunk 已拆分为 `react` 257KB / `motion` 156KB / `index` ~96KB / `vendor` 64KB / `icons` 15KB（gzip 后分别约 82 / 55 / 27 / 20 / 5 KB）。
 - **冒烟（2026-12-21，临时数据目录 + debug exe，端口 8799）**：`/` 协商 `br` / `gzip` 压缩并带 ETag，`If-None-Match` 返回 304；`/assets/react-*.js` 带 `immutable` 缓存；`/api/health` JSON 同样 gzip。
+- **界面重构截图核对（2026-12-21，无头 Edge CDP + 临时数据副本，验证后已清理）**：年月跳转面板桌面 / 手机、深 / 浅主题、选中月份自动定位（年份轨道同步高亮）；管理后台深 / 浅主题 × 待整理 / 数据 / 帖子（含编辑）/ 合集 / 自动打标 / 时间轴 / 被隐藏 与登录页；TV 模式大图（3213×5712）确认走 `.tv__slide--still` 纯透明度过渡、图片无动画 / 无 transform、背景 `blur(30px)`。真机电视复测仍需用户确认。
 - **后端（2026-12-17）**：`cargo test` 74 单测 + 23 集成测试通过；`cargo clippy --all-targets -- -D warnings` 通过；`cargo fmt --check` 通过。
 - **前端（2026-12-17）**：Vitest 6 个文件 20 项通过（sha256 / 上传传输 / 天气开关 / 网格密度布局等）；`npm run build` 通过；`dist` 含 `manifest.webmanifest` / `sw.js` 且注入版本指纹。
 - **无头 Edge CDP 验证**（临时数据副本 + `target/debug/shiguang.exe`，端口 8799 / 9223，验证后停止进程并清理 `%TEMP%`）：
@@ -39,6 +40,9 @@
 - **后端热路径**：首页聚合独立查询 + 各年份「那年今日」并行；扫描开始一次载入 path → 媒体行索引；上传落盘时的 SHA-256 写入共享缓存，扫描入库直接复用（大小一致才采信）；`FfmpegClient` 全局并发预算（CPU 核数 1~4）；视频缩略图优先取第 1 秒（失败回退第 0 帧）。
 - **可靠性与安全**：备份清单记录数据库迁移版本，恢复 / 启动应用时拒绝来自更新版本的备份（旧备份缺字段仍兼容）；CSP `connect-src` 收敛到同源 + 三个实际外部服务；CORS 启用 `allow_credentials` 并显式列头（前端跨域部署 `credentials: include`）；媒体支持 `If-Range`；运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint；Windows 控制台关闭 / 注销 / 关机触发优雅退出（缩短后台等待窗口）。
 - **前端可访问性 / 工程**：新增 `useDialogFocus`（Sheet / 搜索浮层 / 年月面板焦点移入、Tab 循环、关闭还原）；路由级 `ErrorBoundary`；初始化 git 仓库并建立基线；release 配置加 `lto = "thin"`、`codegen-units = 1`、`strip = true`。
+
+- **界面重做（同日）**：年月跳转面板重做为「年份轨道 + 月份密度热力」——4×3 月份格、底部密度条（年内归一化）、琥珀 / 蓝渐变高亮当前月、空月份幽灵卡、骨架屏 / 空态、回到最新、Portal 挂 body 修复手机 Tab 栏遮挡、打开定位当前年份；管理后台新增 `styles/admin.css`（最后加载）对齐星轨基调：深色深蓝底 + 琥珀强调、浅色白底 + 苹果蓝，侧栏 / 顶栏 / 卡片 / 按钮 / 分段控件 / 统计卡 4 列 / 横向二维码卡 / 登录页重做，修复浅色帖子列表深色头与合集编辑面板深色残留，后台仍禁用毛玻璃与关键帧动画。
+- **TV 黑色网格闪烁修复**：>6MP（或宽高未知）照片改 `.tv__slide--still` 纯透明度交叉淡化，不再叠加父级缩放与 `tv-kenburns` 双层 transform；背景虚化层 `blur(64px) → blur(30px)`、去掉常驻 `will-change`，并移除 `opacity:1 !important` 让背景交叉淡化真正生效。
 
 ## 变更要点（2026-12-17）
 

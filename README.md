@@ -75,6 +75,7 @@ cp target/release/shiguang.exe ./shiguang.exe
 - **家庭页**：家庭片单 + 家庭动态（最近评论 / 回应 / 加入片单，后端 `GET /api/family/activity`）。
 - **上传页**：口令门、App 式待上传宫格（预览 / 移除 / 继续添加）、底部提交按钮、最小化为页内进度卡片；拖拽 / 文件夹 / 手机拍照录像；进度与完成页统一主题。
 - **后台 `/admin`**：macOS 系统设置风格（侧栏 + 分组卡片、零毛玻璃 / 动画优化），口令登录；待整理、自动打标（GPS 地点 + 同天同地点事件、标签合并、候选地点）、时间轴圈图、帖子、合集标签、被隐藏、自动合集、数据（健康、缺失重定位、回收站、重复内容、相似照片、备份恢复、二维码、磁盘剩余）、上传、电视入口。
+- **年月跳转 / 管理后台**：年月跳转浮层为年份轨道 + 每月密度条热力格（当前月渐变高亮、空月幽灵卡、骨架屏 / 空态、回到最新）；管理后台与主站共用 Orbit 语义色（深色深蓝底 + 琥珀强调 / 浅色白底 + 苹果蓝），卡片 16px 圆角 + 柔和投影、分段维度控件、统计卡网格、紧凑二维码卡与重新设计的登录页，仍保持无毛玻璃 / 无关键帧动画的性能策略。
 - **PWA**：`manifest.webmanifest` + `sw.js`（Vite 构建注入版本指纹；导航 / 清单网络优先并清理旧缓存；静态外壳离线缓存，API / 媒体不缓存）；重绘「星轨光圈 × 星芒」Logo 与全套图标。
 
 ### 后端与媒体
@@ -90,6 +91,7 @@ cp target/release/shiguang.exe ./shiguang.exe
 - **HTTP/3**：`src/tls.rs` 自签证书（主机名 / 出口 IP 变化自动重签）+ `SHIGUANG_TLS_CERT/KEY`；`src/http3.rs` h3 + quinn + rustls(ring)，同端口 TCP HTTPS + UDP HTTP/3（BBR、并发流 64/16、`max_incoming=256`、退出 CONNECTION_CLOSE），Alt-Svc。
 - **运维**：`tracing-appender` 按天滚动日志、JSON 日志、`X-Request-Id`；`/api/health`（目录路径仅 admin）；启动 `quick_check`、迁移前快照、运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint、退出 `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（SIGTERM / Ctrl+C / Windows 关闭控制台·注销·关机均走优雅退出）、单实例文件锁、SQLite WAL + 性能 PRAGMA；`tools/check.ps1` 一键检查；`tools/install-autostart.ps1` 登录自启计划任务（需手动运行）。
 - **静态资源交付**：嵌入资源零拷贝 + 基于内容的 ETag/304（Static 模式按 mtime+size）；HTML / JS / CSS / JSON 按 `Accept-Encoding` 自动 br / gzip 压缩；前端按 `react` / `motion` / `icons` / `vendor` 拆 chunk 便于长效缓存；`MediaCard` / `PostTile` / `HomeSections` memo 化，卡片操作菜单首次打开才挂载；年月归档数据在面板首次打开时才请求；首页聚合查询并行执行。
+- **电视模式**：`/tv` 全屏轮播（那年今日 / 精选 / 合集混合或单一来源）；照片默认缓慢缩放，>6MP 大图自动改为纯透明度过渡避免电视 GPU 掉瓦片（黑色网格闪烁），视频播完或 60 秒自动翻页，遥控键位 ←→ 切换、空格暂停、1-4 切来源、M 静音、F 全屏、Esc 退出。
 - **视频播放器**：自研 `VideoPlayer`（详情 / 帖子 / 一起看 / TV 共用）：自绘控制条（进度悬停预览与拖动、倍速、音量、画中画、全屏横屏）、缓冲动画、加载 / 失败重试卡片、键盘快捷键（空格 / K、←→ 5s、↑↓ 音量、M 静音、F 全屏、P 画中画）、移动端单击显隐 / 双击快退快进 10s。
 - **返回保留位置**：时间轴 / 合集 / 自动合集 / 帖子 / 家庭片单按浏览器历史条目保存滚动位置；虚拟时间轴目标超出首屏加载范围时自动续拉分页后定位。
 - **缓存 / 设备**：媒体 URL 带 `?v={created_at}-{mtime}-{file_size}`；JSON API `no-store`；无账号，`X-Viewer-Id` 仅用于设备隐藏与家庭身份。前端路由懒加载、GET 并发去重、列表切换取消、`ErrorBoundary`、请求超时 / Abort、首页轮询隐藏暂停 + 指数退避。

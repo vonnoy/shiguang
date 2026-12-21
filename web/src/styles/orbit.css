@@ -4150,9 +4150,8 @@ html[data-theme='light'] .viewer__mobile-action.is-active {
   z-index: 0 !important;
   background-size: cover !important;
   background-position: center !important;
-  filter: blur(64px) saturate(165%) brightness(0.46) !important;
+  filter: blur(36px) saturate(165%) brightness(0.52) !important;
   transform: scale(1.16);
-  opacity: 1 !important;
 }
 
 .tv::after {
@@ -8939,4 +8938,28 @@ html[data-theme='light'] .viewer > .viewer__topbar {
   backdrop-filter: none !important;
   border-bottom: 0 !important;
   box-shadow: none !important;
+}
+
+/* ==========================================================================
+   39. TV 模式稳定性修复：大图静态呈现，避免 GPU 瓦片丢失（黑色网格闪烁）
+   - .tv__slide--still：像素过高（>6MP 或宽高未知）的照片不参与缩放动画，只做透明度交叉淡化
+   - 背景虚化层降低模糊半径并取消常驻合成提示，减少电视盒子 GPU 显存压力
+   ========================================================================== */
+.tv .tv__slide--still {
+  transform: none !important;
+}
+
+.tv .tv__slide--still .tv__media--photo {
+  animation: none !important;
+  transform: none !important;
+}
+
+.tv .tv__backdrop {
+  filter: blur(30px) saturate(165%) brightness(0.52) !important;
+  will-change: auto !important;
+}
+
+.tv .tv__media--photo {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
