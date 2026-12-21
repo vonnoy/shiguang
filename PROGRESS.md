@@ -1,10 +1,11 @@
 # 拾光（shiguang）进度 & 续接提示
 
-> 最后更新：2026-12-17。新 session 先读本文件与 `README.md`，再按需查看源码；功能清单、环境变量、API 摘要与已知限制以 `README.md` 为准，本文件只记录状态、约定、验证与变更要点。
+> 最后更新：2026-12-21。新 session 先读本文件与 `README.md`，再按需查看源码；功能清单、环境变量、API 摘要与已知限制以 `README.md` 为准，本文件只记录状态、约定、验证与变更要点。
 
 ## 当前状态
 
-- 根目录 `shiguang.exe` 为最新 release 构建；`web/dist` 为最新前端构建产物；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`、`npm test`、`npm run build` 全通过。
+- **git 仓库已初始化**：`main` 为基线提交（`e3fef24`），优化改动在 `optimize/round1` 分支；`.gitignore` 忽略 `/data`、`/uploads`、`/tools/ffmpeg`、`/target`、`/target2`、`/web/dist`、`/web/node_modules`、`/web/data`、`/web/uploads`、`.env`、`/shiguang.exe`、`*.log`。未接远程仓库 / CI。
+- 根目录 `shiguang.exe` 为最新 release 构建（`lto = "thin"` + `codegen-units = 1` + `strip`）；`web/dist` 为最新前端构建产物；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`、`npm test`、`npm run build` 全通过。
 - **后端**：分层 `api → service → repository`，`models/` 按领域拆模块；`service` 下 scanner / upload / post / auto_tag / backup / proxy / live 与 `api/admin/`、`repository/media/`、`tests/api/` 均已模块化。SQLite WAL + 迁移 `0001~0012`（0012 为性能索引 + 互动孤儿清理触发器），启动 `quick_check`、迁移前快照、退出 `PRAGMA optimize`、单实例锁。安全、上传、备份、代理、搜索、互动、HTTP/3 等见 README。
 - **前端**：React 19 + TS + Vite 8 + `lucide-react` + `motion`；`styles/orbit.css` 最后加载，承载「星轨 Orbit」双主题、液态毛玻璃（浅色更强高模糊 / 高饱和 / 通透白 + 高光描边）、时段感知渐变背景 + 胶片颗粒、Apple 浅色细节与各页面最终覆盖。`theme.tsx` 写入 `data-theme / data-theme-mode / data-text-size / data-daypart`。页面与组件拆分：`VideoPlayer`（hooks/impl/types）、`UploadPage`（transfer/sha256/useUploadQueue/UploadSections）、`MediaDetail`（usePhotoGestures/parts）、`TvPage`（tv/TvControls/useTvInput）、`Timeline`（layout/ArchivePanel）、`DisplaySettings`（Content 复用给移动端更多抽屉）、`components/ui/{Sheet,ActionSheet,Toast}`。
 - **界面要点**：深空影院（dark）/ Apple 浅色（light）三态主题 + 大字模式；顶栏（桌面完整工具 + 4 档网格密度菜单，手机仅品牌 + 搜索 + 更多抽屉）；手机底部 4 等分 Tab；首页网络中英文语录 + Hero + 内容架；搜索命令面板 / 年月跳转浮层；详情当前图片毛玻璃背景 + 照片圆角与收小的边缘发光 + 桌面侧栏 / 手机操作条 + 移动端视频左右滑动切换；TV 全屏 contain、AnimatePresence 交叉过渡、悬浮自动隐藏毛玻璃控制栏；一起看同款影院风格；家庭页片单 + 动态；上传页 App 式暂存宫格；后台 macOS 系统设置风格（零模糊 / 动画）。
@@ -15,10 +16,14 @@
 - 技术：Rust edition 2024 / 1.100.1；axum 0.8 显式 features；tokio full；React 19 + TS + Vite；依赖只用 USTC / npmmirror；无外部 CDN；无 Python；ffmpeg 在 `tools/ffmpeg/`。
 - 界面：浏览者端不出现标签 / 整理概念；原文件不可改（上传原字节落盘；缩略图 `data/thumbs/`、代理 `data/proxies/`、实况 `data/live/`、回收站 `data/trash/`）。已发布迁移不可修改。
 - 数据目录：`data/`、`uploads/` 是用户真实数据，**不要删**；`web/data`、`web/uploads` 为旧误启动备份（未确认归属，保留由用户手动处理）。
+- 版本管理：小步提交，提交信息说明改了什么与为什么；`main` 保持可发布状态，功能 / 优化在分支上做、验证通过后合回 `main`。
 - 构建 / 验证：结论必须实跑，未验证单列；临时文件放项目外（`%TEMP%`）并清理；前端改动先 `cd web && npm run build`；release 从项目根构建并复制根目录（占用时 `CARGO_TARGET_DIR=target2`，不杀用户进程）；每轮更新 `README.md` + `PROGRESS.md`（保持精简，不堆叠重复 changelog）。
 
 ## 验证记录
 
+- **后端（2026-12-21）**：`cargo test` 85 单测 + 28 集成测试通过；`cargo clippy --all-targets -- -D warnings` 通过；`cargo fmt --check` 通过。
+- **前端（2026-12-21）**：Vitest 6 个文件 20 项通过；`npm run build` 通过；主 chunk 已拆分为 `react` 257KB / `motion` 156KB / `index` ~96KB / `vendor` 64KB / `icons` 15KB（gzip 后分别约 82 / 55 / 27 / 20 / 5 KB）。
+- **冒烟（2026-12-21，临时数据目录 + debug exe，端口 8799）**：`/` 协商 `br` / `gzip` 压缩并带 ETag，`If-None-Match` 返回 304；`/assets/react-*.js` 带 `immutable` 缓存；`/api/health` JSON 同样 gzip。
 - **后端（2026-12-17）**：`cargo test` 74 单测 + 23 集成测试通过；`cargo clippy --all-targets -- -D warnings` 通过；`cargo fmt --check` 通过。
 - **前端（2026-12-17）**：Vitest 6 个文件 20 项通过（sha256 / 上传传输 / 天气开关 / 网格密度布局等）；`npm run build` 通过；`dist` 含 `manifest.webmanifest` / `sw.js` 且注入版本指纹。
 - **无头 Edge CDP 验证**（临时数据副本 + `target/debug/shiguang.exe`，端口 8799 / 9223，验证后停止进程并清理 `%TEMP%`）：
@@ -27,6 +32,13 @@
   - 移动端：视频左右滑动切换（CDP 触摸事件 58 ↔ 57）、旧悬浮切换按钮已移除、顶栏仅保留靠右的搜索 + 更多；
   - 浅色液态毛玻璃与时段背景：`data-daypart`、背景渐变 / 颗粒计算样式与截图核对。
 - **未验证 / 待真机**：真实 iPhone Safari 相册多选 / 录像 / 全屏旋转 / Live Photo；Android / 电视 / 遥控器 / Safari / Firefox；桌面 Edge 竖屏视频黑屏复测；HEIF EXIF/GPS 与非标准 Motion Photo；10 万级性能基准（用户明确排除）。
+
+## 变更要点（2026-12-21 优化轮）
+
+- **首屏交付**：`tower-http` 启用 br/gzip 压缩（文本 / JSON 自动压缩，图片视频自动跳过）；嵌入静态资源零拷贝 `&'static [u8]` + 内容 ETag/304 缓存（Static 模式按 mtime+size）；前端 Vite `codeSplitting` 拆分 react / motion / icons / vendor；`MediaCard` / `PostTile` / `HomeSections` memo 化、卡片操作菜单首次打开才挂载、年月归档首次打开面板时才请求；图片 `decoding="async"`。
+- **后端热路径**：首页聚合独立查询 + 各年份「那年今日」并行；扫描开始一次载入 path → 媒体行索引；上传落盘时的 SHA-256 写入共享缓存，扫描入库直接复用（大小一致才采信）；`FfmpegClient` 全局并发预算（CPU 核数 1~4）；视频缩略图优先取第 1 秒（失败回退第 0 帧）。
+- **可靠性与安全**：备份清单记录数据库迁移版本，恢复 / 启动应用时拒绝来自更新版本的备份（旧备份缺字段仍兼容）；CSP `connect-src` 收敛到同源 + 三个实际外部服务；CORS 启用 `allow_credentials` 并显式列头（前端跨域部署 `credentials: include`）；媒体支持 `If-Range`；运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint；Windows 控制台关闭 / 注销 / 关机触发优雅退出（缩短后台等待窗口）。
+- **前端可访问性 / 工程**：新增 `useDialogFocus`（Sheet / 搜索浮层 / 年月面板焦点移入、Tab 循环、关闭还原）；路由级 `ErrorBoundary`；初始化 git 仓库并建立基线；release 配置加 `lto = "thin"`、`codegen-units = 1`、`strip = true`。
 
 ## 变更要点（2026-12-17）
 
@@ -42,8 +54,8 @@
 
 ## 下一步建议
 
-1. 真机验收上传 / 播放 / Live Photo / 移动端手势与真实电视遥控器；复测桌面 Edge 竖屏视频黑屏。
-2. 上传跨设备传输队列 / 断点恢复、细粒度限流；相似照片更多维度（模糊 / 连拍）与批量整理操作。
-3. Windows 托盘图标 / 系统服务化；PWA 离线 API 缓存策略增强；视频卡片静音预览；后台视觉继续收敛。
-4. 补充前端自动化 E2E（Playwright / Edge CDP 脚本固化）与更多交互 / 上传边界测试。
+1. 真机验收上传 / 播放 / Live Photo / 移动端手势与真实电视遥控器；复测桌面 Edge 竖屏视频黑屏；验证关闭控制台窗口后日志出现「已退出」。
+2. 观测项（本轮未做）：watcher 事件触发的增量扫描（目前仍是全量遍历但已去掉逐文件查询）；CSS 层叠体系收敛（本轮只确认拼接产物精确重复仅约 1.7KB，大扫除需独立评估视觉回归）；GET 级短期 SWR 缓存；详情页中图档位 / 预览预热。
+3. 上传跨设备传输队列 / 断点恢复、细粒度限流；相似照片更多维度（模糊 / 连拍）与批量整理操作；Windows 托盘图标 / 系统服务化。
+4. 补充前端自动化 E2E（Playwright / Edge CDP 脚本固化）与更多交互 / 上传边界测试；用户明确暂不接 CI。
 

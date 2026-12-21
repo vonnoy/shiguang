@@ -80,15 +80,16 @@ cp target/release/shiguang.exe ./shiguang.exe
 ### 后端与媒体
 
 - **原文件与预览分离**：原文件不可改（上传原字节落盘为 UUIDv7 + 原扩展名）；缩略图 `data/thumbs/`、代理 `data/proxies/`、实况 `data/live/`、回收站 `data/trash/`。HEIC / HEIF 代理 JPEG 最长边 2560；视频代理 v3：H.264 Main@4.0、30fps、≤1920×1080（`proxies/{id%256}/{id}.v3.mp4`，`&pv=3`）。
-- **扫描 / 媒体**：3 路有限并发扫描、跳过 `data/`/`web/`/隐藏/依赖目录；内容 SHA-256 + 照片 dHash（由缩略图计算）；缩略图缺失按需生成 + singleflight；`thumb/file/view/live` 支持 ETag / 304 + `private, max-age=86400`；代理并发 2、`-progress` 百分比、磁盘检查、失败冷却（`?force=1` 重试）、LRU 缓存上限；Live Photo（iOS 同名 / UUID 配对 + Android Motion Photo 提取）。
+- **扫描 / 媒体**：3 路有限并发扫描、跳过 `data/`/`web/`/隐藏/依赖目录；扫描开始一次载入 path → 媒体行索引；内容 SHA-256 + 照片 dHash（由缩略图计算），刚上传的文件直接复用上传时算好的 SHA-256（不重复整读）；缩略图缺失按需生成 + singleflight，视频缩略图优先取第 1 秒（失败回退第 0 帧）；`thumb/file/view/live` 支持 ETag / 304、`If-Range` + `private, max-age=86400`；代理并发 2、`-progress` 百分比、磁盘检查、失败冷却（`?force=1` 重试）、LRU 缓存上限；ffmpeg / ffprobe 全局并发预算（按 CPU 核数 1~4）；Live Photo（iOS 同名 / UUID 配对 + Android Motion Photo 提取）。
 - **上传**：multipart 流式写盘（`.part` → UUIDv7）、扩展名与魔数校验、4GB/文件、并发槽位、磁盘余量、单 IP 限流、总容量配额（预留防并发超卖）；安全上下文（HTTPS / localhost）≤128MB 走 `/api/upload/check` 秒传预检查；>4MB 分片上传（8MB/片、会话持久化、同指纹续传、单片重试、取消清理）；重复内容服务端复用已有文件。iOS 兼容（原生事件、透明 input、轮询兜底、录像不强制低清 capture）。
 - **搜索**：FTS5 trigram（≥3 字符），短词回退 LIKE。
-- **备份与恢复**：`.sgbackup` 归档（SQLite `VACUUM INTO` 快照 + data 根文件 + `tls/` + `trash/`，SHA-256 清单）；定时备份、保留份数；后台创建 / 列表 / 下载 / 删除 / 恢复 / 导入；恢复暂存 `data/restore-pending/`，下次启动前替换并保留 pre-restore 副本；`pre-*` 快照只保留最近 5 份。
+- **备份与恢复**：`.sgbackup` 归档（SQLite `VACUUM INTO` 快照 + data 根文件 + `tls/` + `trash/`，SHA-256 清单 + 数据库迁移版本）；定时备份、保留份数；后台创建 / 列表 / 下载 / 删除 / 恢复 / 导入；恢复暂存 `data/restore-pending/`，下次启动前替换并保留 pre-restore 副本；恢复时拒绝来自更新版本的备份（旧备份无版本字段仍兼容）；`pre-*` 快照只保留最近 5 份。
 - **相似照片 / 缺失**：后台重复内容分组与相似照片分组（dHash 汉明距离 ≤6）批量移入回收站；缺失文件扫描时按内容哈希自动重定位保原 id，或后台上传替换手动重定位。
 - **家庭互动**：评论、表情回应（按设备切换）、家庭片单；写接口按 IP 限流；隐藏媒体统一过滤（列表 / 详情 / 相邻 / 帖子 / 互动 / 片单 / 直链，后台会话可预览）；`POST /api/hide/restore` 撤销隐藏。
 - **部署模式**：`SHIGUANG_DEPLOY_MODE=public|intranet`（`.env` 修改后重启生效）。`public`（默认）对外部署：未配置 ≥8 位后台口令拒绝启动，后台与上传独立口令 + 12h 内存会话 Cookie（HttpOnly / SameSite=Lax / HTTPS 自动 Secure）、恒定时间比较、按 IP + 角色连续 5 次失败锁 60s、上传/写接口 IP 限流，默认只监听 `127.0.0.1`；可选 `SHIGUANG_VIEWER_PASSWORD` 开启浏览端访问口令（`/api/viewer/session|login|logout`，前端 `ViewerGate` 弹窗，后台 / 上传不受影响）；`intranet` 内网部署：后台、上传、触发扫描全部免口令，关闭 IP 限流，默认监听 `0.0.0.0`（`/api/admin/session` 返回 `open: true`，后台隐藏登录/退出），「不再显示这张」仍按设备生效（匿名请求不视作后台预览）。两种模式均：写接口同源校验（`Origin` / `Sec-Fetch-Site` 拒绝跨站写请求，防 CSRF）、可信反向代理头（`SHIGUANG_TRUST_PROXY` 下采信 `X-Forwarded-For` / `X-Forwarded-Proto`，HTTPS 响应带 HSTS）、安全响应头（nosniff / Referrer-Policy / X-Frame-Options / Permissions-Policy / CSP）。
 - **HTTP/3**：`src/tls.rs` 自签证书（主机名 / 出口 IP 变化自动重签）+ `SHIGUANG_TLS_CERT/KEY`；`src/http3.rs` h3 + quinn + rustls(ring)，同端口 TCP HTTPS + UDP HTTP/3（BBR、并发流 64/16、`max_incoming=256`、退出 CONNECTION_CLOSE），Alt-Svc。
-- **运维**：`tracing-appender` 按天滚动日志、JSON 日志、`X-Request-Id`；`/api/health`（目录路径仅 admin）；启动 `quick_check`、迁移前快照、退出 `PRAGMA optimize`、单实例文件锁、SQLite WAL + 性能 PRAGMA；`tools/check.ps1` 一键检查；`tools/install-autostart.ps1` 登录自启计划任务（需手动运行）。
+- **运维**：`tracing-appender` 按天滚动日志、JSON 日志、`X-Request-Id`；`/api/health`（目录路径仅 admin）；启动 `quick_check`、迁移前快照、运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint、退出 `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（SIGTERM / Ctrl+C / Windows 关闭控制台·注销·关机均走优雅退出）、单实例文件锁、SQLite WAL + 性能 PRAGMA；`tools/check.ps1` 一键检查；`tools/install-autostart.ps1` 登录自启计划任务（需手动运行）。
+- **静态资源交付**：嵌入资源零拷贝 + 基于内容的 ETag/304（Static 模式按 mtime+size）；HTML / JS / CSS / JSON 按 `Accept-Encoding` 自动 br / gzip 压缩；前端按 `react` / `motion` / `icons` / `vendor` 拆 chunk 便于长效缓存；`MediaCard` / `PostTile` / `HomeSections` memo 化，卡片操作菜单首次打开才挂载；年月归档数据在面板首次打开时才请求；首页聚合查询并行执行。
 - **视频播放器**：自研 `VideoPlayer`（详情 / 帖子 / 一起看 / TV 共用）：自绘控制条（进度悬停预览与拖动、倍速、音量、画中画、全屏横屏）、缓冲动画、加载 / 失败重试卡片、键盘快捷键（空格 / K、←→ 5s、↑↓ 音量、M 静音、F 全屏、P 画中画）、移动端单击显隐 / 双击快退快进 10s。
 - **返回保留位置**：时间轴 / 合集 / 自动合集 / 帖子 / 家庭片单按浏览器历史条目保存滚动位置；虚拟时间轴目标超出首屏加载范围时自动续拉分页后定位。
 - **缓存 / 设备**：媒体 URL 带 `?v={created_at}-{mtime}-{file_size}`；JSON API `no-store`；无账号，`X-Viewer-Id` 仅用于设备隐藏与家庭身份。前端路由懒加载、GET 并发去重、列表切换取消、`ErrorBoundary`、请求超时 / Abort、首页轮询隐藏暂停 + 指数退避。
@@ -134,7 +135,7 @@ tools/ffmpeg/     ffmpeg.exe / ffprobe.exe
 ## 测试与验证
 
 ```bash
-cargo test                            # 74 单测 + 23 集成测试
+cargo test                            # 85 单测 + 28 集成测试
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cd web && npm test && npm run build   # Vitest 20 项（6 个文件）+ tsc + Vite
@@ -155,7 +156,7 @@ cd web && npm test && npm run build   # Vitest 20 项（6 个文件）+ tsc + Vi
 - **备份**：`.sgbackup` 不包含原照片 / 上传目录 / 缩略图 / 代理（需另行备份媒体目录）。
 - **天气**：仅 TV 右上角显示，默认请求浏览器定位与 api.open-meteo.com，可在「外观与显示 / 更多」关闭自动天气；离线或拒绝定位时回退手动 / 默认显示。
 - **HTTPS / HTTP3**：默认自签证书需设备信任（或 `SHIGUANG_TLS_CERT/KEY` 换正式证书）；HTTP 8787 不自动跳转 HTTPS；UDP 端口需防火墙放行。
-- **桌面集成**：Windows 托盘图标 / 系统服务未做（提供登录自启计划任务脚本 `tools/install-autostart.ps1`，需手动运行）。
+- **桌面集成**：Windows 托盘图标 / 系统服务未做（提供登录自启计划任务脚本 `tools/install-autostart.ps1`，需手动运行）；关闭控制台窗口会触发优雅退出并缩短后台等待，但系统强制结束进程时仍只能依赖 SQLite WAL 自身恢复。
 
 ## Roadmap（后续）
 
