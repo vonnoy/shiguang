@@ -623,6 +623,7 @@ export function Timeline() {
             parsedDate={parsedDate}
             onJump={jumpTo}
             onClose={() => setArchiveOpen(false)}
+            onReset={parsedDate ? clearJump : undefined}
           />
         )}
 
