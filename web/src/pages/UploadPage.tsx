@@ -177,8 +177,8 @@ export function UploadPage() {
       window.dispatchEvent(new Event('shiguang:weather-pause'))
       pickerRef.current = { input, handled: false }
       if (pickerTimerRef.current !== null) window.clearTimeout(pickerTimerRef.current)
-      // 兜底轮询最长 60 秒：iOS 相册里的 HEIC/视频会在系统层静默转换，可能要等比较久
-      let left = 200
+      // 兜底轮询最长 180 秒：iOS 相册导出多个视频 / HEIC、或从 iCloud 下载原片可能比较久
+      let left = 600
       const tick = () => {
         pickerTimerRef.current = null
         const s = pickerRef.current

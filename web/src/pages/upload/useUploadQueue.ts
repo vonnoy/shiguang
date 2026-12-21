@@ -3,10 +3,8 @@ import { ApiError } from '../../api/client'
 import { discoverApi } from '../../api/discover'
 import { UploadError, uploadApi } from '../../api/upload'
 import type { ScanStatus, UploadResponse } from '../../api/types'
-import { sha256FileHex } from './sha256'
 import {
   CHUNK_THRESHOLD,
-  MAX_HASH_BYTES,
   UPLOAD_CONCURRENCY,
   buildUploadItems,
   uploadChunkedWithRetry,
@@ -17,7 +15,12 @@ import {
 } from './transfer'
 
 const THROTTLE_MS = 120
-/** ≤ 该大小用 WebCrypto 原生哈希（快，但要整块读入内存）；更大的文件改流式 JS 哈希，内存恒定 */
+/**
+ * 秒传预检查用的文件哈希：
+ * 只在安全上下文（HTTPS / localhost）且文件 ≤24MB 时用 WebCrypto 原生摘要（快、无感）。
+ * - 局域网 HTTP 没有 crypto.subtle：纯 JS 哈希视频会占住主线程、明显拖慢上传开始，直接跳过；
+ * - >24MB 的大视频：跳过预检查直接上传（服务端完成时仍会按内容哈希判重复用）
+ */
 const WEBCRYPTO_HASH_LIMIT = 24 * 1024 * 1024
 /** 预检查哈希的最长等待：超时就跳过秒传预检查直接上传，不能把队列卡在本地计算上 */
 const HASH_TIMEOUT_MS = 45_000
@@ -35,21 +38,12 @@ function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T
   })
 }
 
-/**
- * 计算文件 SHA-256（秒传预检查用）：
- * - ≤24MB 且安全上下文：WebCrypto 原生摘要（最快）
- * - 24MB ~ 128MB：分块流式 JS 哈希（sha256FileHex，每次只读 4MB，避免一次性把上百 MB 读进内存）
- * - >128MB 或失败：返回 null，跳过预检查直接上传（服务端仍会判重）
- */
 async function computeFileHash(file: File): Promise<string | null> {
   try {
-    if (file.size > MAX_HASH_BYTES) return null
-    if (window.isSecureContext && crypto?.subtle && file.size <= WEBCRYPTO_HASH_LIMIT) {
-      const buf = await file.arrayBuffer()
-      const digest = await crypto.subtle.digest('SHA-256', buf)
-      return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-    }
-    return await sha256FileHex(file)
+    if (!window.isSecureContext || !crypto?.subtle || file.size > WEBCRYPTO_HASH_LIMIT) return null
+    const buf = await file.arrayBuffer()
+    const digest = await crypto.subtle.digest('SHA-256', buf)
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
   } catch {
     return null
   }

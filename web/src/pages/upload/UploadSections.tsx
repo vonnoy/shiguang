@@ -198,9 +198,14 @@ export function UploadDropZone({
           className={`upload-picker-status ${pickerWaiting === 'timeout' ? 'is-timeout' : ''}`}
           role="status"
         >
-          {pickerWaiting === 'waiting'
-            ? '已打开系统选择器：选好照片/视频后点「添加」。若点了暂时没反应，请稍等几秒（iPhone 会在后台转换 HEIC/视频）…'
-            : '没有收到文件：可在 iPhone 相册选择器右上角「选项 → 格式」选「当前」再试，或用「拍照」「录像」/「文件」选取。'}
+          {pickerWaiting === 'waiting' && (
+            <span className="upload-picker-status__spinner" aria-hidden="true" />
+          )}
+          <span>
+            {pickerWaiting === 'waiting'
+              ? '已打开系统选择器：选好照片/视频后点「添加」。iPhone 导出多个视频 / HEIC、或从 iCloud 下载原片需要一点时间，请稍候，不要关闭页面…'
+              : '没有收到文件：可在 iPhone 相册选择器右上角「选项 → 格式」选「当前」再试，或用「拍照」「录像」/「文件」选取。'}
+          </span>
         </div>
       )}
       {isIOS && (

@@ -10790,3 +10790,27 @@ html[data-theme='light'] .upload-done__badge {
     flex-wrap: wrap;
   }
 }
+
+/* 上传页：系统选择器导出等待提示（带旋转指示） */
+.upload-picker-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.upload-picker-status__spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--o-border-strong);
+  border-top-color: var(--o-accent);
+  animation: upload-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload-picker-status__spinner {
+    animation: none;
+  }
+}
