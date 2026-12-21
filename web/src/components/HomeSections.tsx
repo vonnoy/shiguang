@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { Play, Quote, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { apiUrl } from '../api/client'
@@ -88,7 +88,7 @@ async function fetchDailyQuote(signal: AbortSignal): Promise<DailyQuote | null> 
   return (await fetchEnglishQuote(signal)) ?? (await fetchChineseQuote(signal))
 }
 
-export function HomeSections({ overview }: { overview: HomeOverview | null }) {
+export const HomeSections = memo(function HomeSections({ overview }: { overview: HomeOverview | null }) {
   const [dailyQuote, setDailyQuote] = useState<DailyQuote>(() => FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)])
   const [quoteLoading, setQuoteLoading] = useState(false)
 
@@ -375,4 +375,4 @@ export function HomeSections({ overview }: { overview: HomeOverview | null }) {
       )}
     </div>
   )
-}
+})

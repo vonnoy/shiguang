@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import { apiUrl } from '../api/client'
 import type { PostCard } from '../api/types'
@@ -7,7 +8,7 @@ import { formatTakenRange } from '../format'
  * 混合流里的帖子卡片：占两列宽的大卡片（横向：左封面、右文字面板）。
  * 封面 + 文楷标题 + 正文摘要 + "拍摄于 X 年 X 月" + 张数角标；精选帖左上角有"精选"标。
  */
-export function PostTile({ post }: { post: PostCard }) {
+export const PostTile = memo(function PostTile({ post }: { post: PostCard }) {
   const cover = post.cover?.thumb_url ? apiUrl(post.cover.thumb_url) : null
   const range = formatTakenRange(post.taken_from, post.taken_to)
   return (
@@ -19,7 +20,7 @@ export function PostTile({ post }: { post: PostCard }) {
     >
       <div className="post-tile__cover">
         {cover ? (
-          <img src={cover} alt="" loading="lazy" draggable={false} />
+          <img src={cover} alt="" loading="lazy" decoding="async" draggable={false} />
         ) : (
           <div className="media-card__placeholder">还没有封面</div>
         )}
@@ -37,4 +38,4 @@ export function PostTile({ post }: { post: PostCard }) {
       </div>
     </Link>
   )
-}
+})

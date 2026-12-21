@@ -63,7 +63,11 @@ async fn quota_reservation_prevents_concurrent_oversell() {
     let mut config = test_config(0);
     config.storage_quota_bytes = 100;
     let pool = pool().await;
-    let service = UploadService::new(Arc::new(config), MediaRepository::new(pool));
+    let service = UploadService::new(
+        Arc::new(config),
+        MediaRepository::new(pool),
+        crate::service::hash::new_known_hashes(),
+    );
     let first = service.reserve_quota(60).await;
     assert!(first.is_ok());
     // 预留 60 后剩余 40，第二个请求要 60 应被拒绝
@@ -81,7 +85,11 @@ async fn rate_limit_counts_per_ip() {
     let mut config = test_config(0);
     config.upload_rate_per_min = 2;
     let pool = pool().await;
-    let service = UploadService::new(Arc::new(config), MediaRepository::new(pool));
+    let service = UploadService::new(
+        Arc::new(config),
+        MediaRepository::new(pool),
+        crate::service::hash::new_known_hashes(),
+    );
     let ip1: std::net::IpAddr = "10.0.0.1".parse().unwrap();
     let ip2: std::net::IpAddr = "10.0.0.2".parse().unwrap();
     assert!(service.check_rate(Some(ip1)).is_ok());

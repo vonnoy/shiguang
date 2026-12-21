@@ -167,6 +167,7 @@ impl Services {
         ));
 
         // 扫描与后台任务
+        let known_hashes = crate::service::hash::new_known_hashes();
         let scanner = Arc::new(ScannerService::new(
             config.clone(),
             media_repo.clone(),
@@ -177,9 +178,14 @@ impl Services {
             ffmpeg,
             auto_tag.clone(),
             auto_collection.clone(),
+            known_hashes.clone(),
         ));
         let watcher = Arc::new(WatcherService::new(config.clone(), scanner.clone()));
-        let upload = Arc::new(UploadService::new(config.clone(), media_repo.clone()));
+        let upload = Arc::new(UploadService::new(
+            config.clone(),
+            media_repo.clone(),
+            known_hashes,
+        ));
         let backup = Arc::new(BackupService::new(config.clone(), pool.clone()));
         let interaction = Arc::new(InteractionService::new(
             interaction_repo,

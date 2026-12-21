@@ -77,10 +77,16 @@ pub struct UploadService {
     rate: Mutex<HashMap<IpAddr, RateWindow>>,
     /// 正在落盘中的预留字节（配额检查先占位，避免并发超限）
     quota_reserved: Mutex<u64>,
+    /// 与扫描服务共享的「已上传文件哈希」缓存：扫描入库时免去重复整读文件
+    known_hashes: crate::service::hash::KnownHashes,
 }
 
 impl UploadService {
-    pub fn new(config: Arc<Config>, media_repo: MediaRepository) -> Self {
+    pub fn new(
+        config: Arc<Config>,
+        media_repo: MediaRepository,
+        known_hashes: crate::service::hash::KnownHashes,
+    ) -> Self {
         let limit = config.upload_max_concurrency.max(1);
         Self {
             config,
@@ -90,6 +96,7 @@ impl UploadService {
             chunk_locks: Mutex::new(HashMap::new()),
             rate: Mutex::new(HashMap::new()),
             quota_reserved: Mutex::new(0),
+            known_hashes,
         }
     }
 

@@ -1,11 +1,13 @@
 //! 全量扫描循环与单文件入库（元数据解析、缩略图、感知哈希、实况检测）。
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 use super::ScannerService;
 use super::paths::{collect_media_files, kind_for, relative_path};
+use crate::models::MediaRow;
 use crate::repository::media::NewMedia;
 use crate::service::metadata;
 use crate::service::video::VideoMeta;
@@ -67,6 +69,17 @@ impl ScannerService {
             self.config.media_dir.display()
         );
 
+        // 已有记录一次性载入内存：扫描期间每个文件直接查 map，省掉 N 次 find_by_path 查询。
+        // 包含回收站里的行，避免同路径重新入库时撞 UNIQUE。
+        let existing_by_path: Arc<HashMap<String, MediaRow>> = Arc::new(
+            self.media_repo
+                .list_all_for_scan()
+                .await?
+                .into_iter()
+                .map(|row| (row.path.clone(), row))
+                .collect(),
+        );
+
         // 有限并发处理文件：元数据解析与缩略图生成多为 IO/解码等待，3 路并发明显提速。
         const SCAN_CONCURRENCY: usize = 3;
         let mut iter = files.iter().cloned();
@@ -80,9 +93,10 @@ impl ScannerService {
                     let mut st = self.status.lock().unwrap_or_else(|e| e.into_inner());
                     st.current = Some(rel.clone());
                 }
+                let existing = existing_by_path.get(&rel).cloned();
                 let service = Arc::clone(self);
                 set.spawn(async move {
-                    let outcome = service.process_file(&file, &rel).await;
+                    let outcome = service.process_file(&file, &rel, existing).await;
                     (rel, outcome)
                 });
             }
@@ -111,7 +125,12 @@ impl ScannerService {
         Ok(())
     }
 
-    async fn process_file(&self, file: &Path, rel: &str) -> anyhow::Result<Outcome> {
+    async fn process_file(
+        &self,
+        file: &Path,
+        rel: &str,
+        mut existing: Option<MediaRow>,
+    ) -> anyhow::Result<Outcome> {
         let kind = kind_for(file).ok_or_else(|| anyhow::anyhow!("不是媒体文件"))?;
         let fs_meta = tokio::fs::metadata(file).await?;
         let file_size = fs_meta.len() as i64;
@@ -121,8 +140,6 @@ impl ScannerService {
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
-
-        let mut existing = self.media_repo.find_by_path(rel).await?;
         // 断点续跑的关键判断：没变化、不在回收站、缩略图已就绪（视频还要已有编码信息）→ 跳过
         if let Some(row) = &existing {
             if row.deleted_at.is_none()
@@ -166,8 +183,16 @@ impl ScannerService {
             }
         }
 
-        // 1) 解析元数据（同时计算内容哈希）
-        let content_hash = compute_hash(file).await;
+        // 1) 解析元数据（同时计算内容哈希）。
+        // 刚上传的文件在落盘时已经算过 SHA-256：优先复用（大小一致才采信），避免大文件被整读两遍。
+        let content_hash = match crate::service::hash::take_known_hash(
+            &self.known_hashes,
+            rel,
+            file_size as u64,
+        ) {
+            Some(hash) => Some(hash),
+            None => compute_hash(file).await,
+        };
         let (new_media, orientation) = match kind {
             "photo" => {
                 let path = file.to_path_buf();

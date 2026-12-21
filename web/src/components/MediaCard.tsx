@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Bookmark,
@@ -44,7 +44,7 @@ interface MediaCardProps {
  * 媒体卡片：缩略图渐进加载 + 视频时长角标 + 帖子标记 + 多选圆点。
  * 桌面右键 / 触屏长按（480ms）弹出统一操作菜单：查看、加入片单、下载、不再显示、多选。
  */
-export function MediaCard({
+export const MediaCard = memo(function MediaCard({
   item,
   highlight = false,
   selectionMode = false,
@@ -61,6 +61,8 @@ export function MediaCard({
   const startRef = useRef<{ x: number; y: number } | null>(null)
   const [pressing, setPressing] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  // 操作菜单第一次打开时才挂载：列表里成百上千张卡片不必各自持有一个 Portal + AnimatePresence
+  const [menuMounted, setMenuMounted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [thumbState, setThumbState] = useState<'loading' | 'loaded' | 'error'>('loading')
 
@@ -79,6 +81,7 @@ export function MediaCard({
   const openMenu = () => {
     clearPress()
     suppressClickRef.current = true
+    setMenuMounted(true)
     setMenuOpen(true)
     try {
       navigator.vibrate?.(8)
@@ -229,6 +232,7 @@ export function MediaCard({
               src={thumb}
               alt=""
               loading="lazy"
+              decoding="async"
               draggable={false}
               onLoad={() => setThumbState('loaded')}
               onError={() => setThumbState('error')}
@@ -281,12 +285,14 @@ export function MediaCard({
         )}
       </Link>
 
-      <ActionSheet
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        title={item.kind === 'video' ? '视频操作' : '照片操作'}
-        items={menuItems}
-      />
+      {menuMounted && (
+        <ActionSheet
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          title={item.kind === 'video' ? '视频操作' : '照片操作'}
+          items={menuItems}
+        />
+      )}
     </>
   )
-}
+})

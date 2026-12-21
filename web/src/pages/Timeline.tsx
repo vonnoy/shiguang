@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -100,12 +100,22 @@ export function Timeline() {
   const [selecting, setSelecting] = useState(false)
   const { showToast } = useToast()
 
+  // 年月跳转面板的数据延迟到第一次打开时再拉（全表分组统计，不必在首屏就占用请求与数据库）
   useEffect(() => {
+    if (!archiveOpen || archive !== null) return
+    let cancelled = false
     discoverApi
       .archive()
-      .then(setArchive)
-      .catch(() => setArchive([]))
-  }, [])
+      .then((data) => {
+        if (!cancelled) setArchive(data)
+      })
+      .catch(() => {
+        if (!cancelled) setArchive([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [archiveOpen, archive])
 
   // 年月面板：Esc 关闭；全局按 "/" 或 ⌘K/Ctrl+K 打开搜索（输入框里不拦截）
   useEffect(() => {
@@ -322,18 +332,19 @@ export function Timeline() {
   }, [items])
 
   const selectionMode = selecting || selectedIds.size > 0
-  const enterSelect = (item: MediaItem) => {
+  // 稳定引用：配合 MediaCard 的 React.memo，翻页追加 / 多选变化时未受影响的卡片不重渲染
+  const enterSelect = useCallback((item: MediaItem) => {
     setSelecting(true)
     setSelectedIds((prev) => new Set(prev).add(item.id))
-  }
-  const toggleSelect = (item: MediaItem) => {
+  }, [])
+  const toggleSelect = useCallback((item: MediaItem) => {
     setSelectedIds((prev) => {
       const next = new Set(prev)
       if (next.has(item.id)) next.delete(item.id)
       else next.add(item.id)
       return next
     })
-  }
+  }, [])
   const exitSelect = () => {
     setSelecting(false)
     setSelectedIds(new Set())

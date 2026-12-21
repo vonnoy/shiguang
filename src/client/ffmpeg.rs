@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+use tokio::sync::Semaphore;
 
 use serde_json::Value;
 use thiserror::Error;
@@ -57,11 +58,22 @@ const PREVIEW_VIDEO_ARGS: &[&str] = &[
     "+faststart",
 ];
 
+/// 同时运行的外部媒体进程上限：按 CPU 核数自动取 1~4，避免扫描 / 转码 / 取帧同时拉起
+/// 过多 ffmpeg / ffprobe 把 CPU 和磁盘打满（低配机也不至于被拖垮）。
+fn media_process_budget() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .clamp(1, 4)
+}
+
 /// ffmpeg / ffprobe 客户端。
 #[derive(Clone)]
 pub struct FfmpegClient {
     ffmpeg: Option<PathBuf>,
     ffprobe: Option<PathBuf>,
+    /// 全局媒体进程并发预算：扫描 ffprobe、缩略图取帧、代理转码共享
+    budget: Arc<Semaphore>,
 }
 
 impl FfmpegClient {
@@ -69,11 +81,16 @@ impl FfmpegClient {
         Self {
             ffmpeg: config.ffmpeg.clone(),
             ffprobe: config.ffprobe.clone(),
+            budget: Arc::new(Semaphore::new(media_process_budget())),
         }
     }
 
     pub fn new(ffmpeg: Option<PathBuf>, ffprobe: Option<PathBuf>) -> Self {
-        Self { ffmpeg, ffprobe }
+        Self {
+            ffmpeg,
+            ffprobe,
+            budget: Arc::new(Semaphore::new(media_process_budget())),
+        }
     }
 
     pub fn has_ffmpeg(&self) -> bool {
@@ -129,6 +146,8 @@ impl FfmpegClient {
 
     async fn run_ffprobe(&self, args: &[&str], file: &Path, timeout: Duration) -> Option<Value> {
         let ffprobe = self.ffprobe.as_deref()?;
+        // 排队等待不计入探测超时
+        let _permit = self.budget.acquire().await.ok()?;
         let output = tokio::time::timeout(
             timeout,
             tokio::process::Command::new(ffprobe)
@@ -172,6 +191,7 @@ impl FfmpegClient {
     }
 
     /// 取一帧生成缩略图（视频首帧或 image crate 不支持的图片）；输出文件必须以 .jpg 结尾。
+    /// 优先取第 1 秒（很多手机视频开头是黑场 / 淡入），短视频取不到时回退到第 0 帧。
     pub async fn extract_thumbnail_frame(
         &self,
         src: &Path,
@@ -179,7 +199,33 @@ impl FfmpegClient {
         max_edge: u32,
     ) -> Result<(), FfmpegError> {
         let scale = format!("scale=w='min({max_edge},iw)':h=-2");
-        let mut args: Vec<OsString> = vec!["-y".into(), "-v".into(), "error".into(), "-i".into()];
+        match self
+            .extract_frame_at(src, out_jpeg, &scale, Some("1"))
+            .await
+        {
+            Ok(()) => Ok(()),
+            Err(FfmpegError::Unavailable) => Err(FfmpegError::Unavailable),
+            Err(_) => {
+                let _ = tokio::fs::remove_file(out_jpeg).await;
+                self.extract_frame_at(src, out_jpeg, &scale, None).await
+            }
+        }
+    }
+
+    async fn extract_frame_at(
+        &self,
+        src: &Path,
+        out_jpeg: &Path,
+        scale: &str,
+        seek_secs: Option<&str>,
+    ) -> Result<(), FfmpegError> {
+        let mut args: Vec<OsString> = vec!["-y".into(), "-v".into(), "error".into()];
+        if let Some(seek) = seek_secs {
+            // -ss 放在 -i 前：输入端快速定位，不必从头解码
+            args.push("-ss".into());
+            args.push(seek.into());
+        }
+        args.push("-i".into());
         args.push(src.into());
         args.extend(["-frames:v", "1", "-vf"].iter().map(OsString::from));
         args.push(scale.into());
@@ -188,6 +234,9 @@ impl FfmpegClient {
 
         let output = self.run_ffmpeg(&args, 30).await?;
         check_exit(&output)?;
+        if !out_jpeg.is_file() {
+            return Err(FfmpegError::NoOutput);
+        }
         Ok(())
     }
 
@@ -221,6 +270,8 @@ impl FfmpegClient {
         progress: Arc<dyn Fn(u8) + Send + Sync>,
     ) -> Result<(), FfmpegError> {
         let ffmpeg = self.ffmpeg.as_deref().ok_or(FfmpegError::Unavailable)?;
+        // 全局并发预算（长转码期间一直持有，直到进程退出）
+        let _permit = self.budget.acquire().await.ok();
         let mut args: Vec<OsString> = vec![
             "-y".into(),
             "-v".into(),
@@ -300,6 +351,8 @@ impl FfmpegClient {
         timeout_secs: u64,
     ) -> Result<std::process::Output, FfmpegError> {
         let ffmpeg = self.ffmpeg.as_deref().ok_or(FfmpegError::Unavailable)?;
+        // 排队等待不计入执行超时
+        let _permit = self.budget.acquire().await.ok();
         let output = tokio::time::timeout(
             Duration::from_secs(timeout_secs),
             tokio::process::Command::new(ffmpeg)

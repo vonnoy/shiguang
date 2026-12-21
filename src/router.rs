@@ -1,16 +1,20 @@
 //! 路由装配、前端静态资源托管、CORS、安全响应头与 HTTPS Alt-Svc。
 
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Instant, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use axum::Router;
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, State};
-use axum::http::{HeaderName, HeaderValue, Method, StatusCode, Uri, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use rust_embed::RustEmbed;
+use tower_http::compression::CompressionLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
@@ -35,22 +39,83 @@ pub enum WebAssets {
 }
 
 impl WebAssets {
-    fn load(&self, rel: &str) -> Option<(Vec<u8>, String)> {
+    /// 读取静态资源：返回（内容, Content-Type, ETag）。
+    /// 嵌入模式直接借用编译进二进制的 `&'static [u8]`（零拷贝），ETag 按内容惰性计算并缓存；
+    /// 目录模式每次读盘（改前端无需重启），ETag 用文件大小 + 修改时间。
+    fn load(&self, rel: &str) -> Option<(Bytes, String, String)> {
         match self {
             WebAssets::Embedded => {
-                EmbeddedAssets::get(rel).map(|file| (file.data.to_vec(), content_type(rel)))
+                let file = EmbeddedAssets::get(rel)?;
+                let ctype = content_type(rel);
+                let (data, etag) = match file.data {
+                    Cow::Borrowed(bytes) => (Bytes::from_static(bytes), embedded_etag(rel, bytes)),
+                    Cow::Owned(bytes) => {
+                        let etag = content_etag(&bytes);
+                        (Bytes::from(bytes), etag)
+                    }
+                };
+                Some((data, ctype, etag))
             }
             WebAssets::Dir(dir) => {
                 let full = dir.join(rel);
-                if !full.is_file() {
+                let meta = std::fs::metadata(&full).ok()?;
+                if !meta.is_file() {
                     return None;
                 }
-                std::fs::read(&full)
+                let modified = meta
+                    .modified()
                     .ok()
-                    .map(|data| (data, content_type(rel)))
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let etag = format!("\"{:x}-{:x}\"", meta.len(), modified);
+                let data = std::fs::read(&full).ok()?;
+                Some((Bytes::from(data), content_type(rel), etag))
             }
         }
     }
+}
+
+/// 按内容计算静态资源 ETag（FNV-1a 64：非加密用途，只为 304 协商，计算很快）。
+fn content_etag(data: &[u8]) -> String {
+    const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+    let mut hash = FNV_OFFSET;
+    for &b in data {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(FNV_PRIME);
+    }
+    format!("\"{:x}-{:x}\"", data.len(), hash)
+}
+
+/// 嵌入资源 ETag 缓存：同一资源只算一次（release 嵌入内容在进程生命周期内不变）。
+fn embedded_etag(rel: &str, data: &'static [u8]) -> String {
+    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(map) = cache.lock()
+        && let Some(etag) = map.get(rel)
+    {
+        return etag.clone();
+    }
+    let etag = content_etag(data);
+    if let Ok(mut map) = cache.lock() {
+        map.insert(rel.to_string(), etag.clone());
+    }
+    etag
+}
+
+/// 判断 If-None-Match 是否命中当前 ETag（支持逗号列表、W/ 弱校验和 *）。
+fn etag_matches(headers: &HeaderMap, etag: &str) -> bool {
+    let Some(raw) = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+    else {
+        return false;
+    };
+    raw.split(',').any(|part| {
+        let tag = part.trim();
+        tag == "*" || tag == etag || tag.strip_prefix("W/").map(str::trim) == Some(etag)
+    })
 }
 
 fn content_type(rel: &str) -> String {
@@ -71,6 +136,9 @@ pub fn build_router(state: AppState) -> Result<Router> {
         .nest("/api", api::router(state.clone()))
         .fallback(static_handler)
         .layer(TraceLayer::new_for_http())
+        // 文本类响应（HTML/JS/CSS/JSON）按 Accept-Encoding 自动 gzip / brotli 压缩；
+        // 图片 / 视频等二进制类型由默认判定自动跳过，不会二次压缩或破坏 Range 流。
+        .layer(CompressionLayer::new())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             request_context,
@@ -209,7 +277,7 @@ async fn security_headers(req: axum::extract::Request, next: Next) -> Response {
 }
 
 /// 兜底 handler：托管前端资源 + SPA 路由回退。
-async fn static_handler(State(state): State<AppState>, uri: Uri) -> Response {
+async fn static_handler(State(state): State<AppState>, headers: HeaderMap, uri: Uri) -> Response {
     let raw = uri.path().trim_start_matches('/');
     let rel = if raw.is_empty() { "index.html" } else { raw };
 
@@ -218,7 +286,7 @@ async fn static_handler(State(state): State<AppState>, uri: Uri) -> Response {
         return (StatusCode::NOT_FOUND, "not found").into_response();
     }
 
-    if let Some(resp) = serve_file(&state.web, rel) {
+    if let Some(resp) = serve_file(&state.web, rel, &headers) {
         return resp;
     }
 
@@ -226,26 +294,36 @@ async fn static_handler(State(state): State<AppState>, uri: Uri) -> Response {
     // 带扩展名但找不到的（/missing.js）正常 404，不把 HTML 当 JS 返回。
     let last = rel.rsplit('/').next().unwrap_or("");
     if !last.contains('.')
-        && let Some(resp) = serve_file(&state.web, "index.html")
+        && let Some(resp) = serve_file(&state.web, "index.html", &headers)
     {
         return resp;
     }
     (StatusCode::NOT_FOUND, "not found").into_response()
 }
 
-fn serve_file(web: &WebAssets, rel: &str) -> Option<Response> {
-    let (data, ctype) = web.load(rel)?;
+fn serve_file(web: &WebAssets, rel: &str, req_headers: &HeaderMap) -> Option<Response> {
+    let (data, ctype, etag) = web.load(rel)?;
     // Vite 产物 assets/ 带内容哈希 → 可以长缓存；index.html 每次回源，保证发版后马上拿到新资源
     let cache = if rel.starts_with("assets/") {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"
     };
+    // 条件请求命中：304 不带 body，省掉重复传输
+    if etag_matches(req_headers, &etag) {
+        return Response::builder()
+            .status(StatusCode::NOT_MODIFIED)
+            .header(header::CACHE_CONTROL, cache)
+            .header(header::ETAG, etag)
+            .body(Body::empty())
+            .ok();
+    }
     Some(
         Response::builder()
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, ctype)
             .header(header::CACHE_CONTROL, cache)
+            .header(header::ETAG, etag)
             .body(Body::from(data))
             .unwrap_or_else(|_| {
                 (StatusCode::INTERNAL_SERVER_ERROR, "build response failed").into_response()

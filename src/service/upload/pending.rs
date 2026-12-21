@@ -66,7 +66,7 @@ impl UploadService {
         Ok(None)
     }
 
-    /// 记录刚落盘文件的内容哈希（秒传/重复检测用）。
+    /// 记录刚落盘文件的内容哈希（秒传/重复检测用），并交给扫描器复用，避免入库时重复哈希。
     pub fn register_hash(&self, hash: &str, target: &UploadTarget, size: u64) {
         let mut pending = self
             .pending_hashes
@@ -83,5 +83,7 @@ impl UploadService {
                 size,
             },
         );
+        drop(pending);
+        crate::service::hash::remember_known_hash(&self.known_hashes, &target.rel_path, size, hash);
     }
 }

@@ -252,6 +252,13 @@ impl MediaRepository {
         .await
     }
 
+    /// 扫描开始时一次性取回全部媒体行（包含回收站），用于在内存里建 path → 行 索引，
+    /// 避免逐个文件执行 `find_by_path` 查询。
+    pub async fn list_all_for_scan(&self) -> sqlx::Result<Vec<MediaRow>> {
+        let sql = format!("SELECT {COLUMNS} FROM media");
+        query_as::<_, MediaRow>(&sql).fetch_all(&self.pool).await
+    }
+
     /// 详情页左右箭头切换的相邻可见媒体（按时间轴倒序：prev 更新、next 更旧）。
     /// 排除回收站、Live 伴生视频和该设备隐藏的媒体；按 (taken_at, id) 稳定排序。
     pub async fn neighbors(

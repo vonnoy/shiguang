@@ -63,6 +63,8 @@ pub struct ScannerService {
     pending_scan: Arc<AtomicBool>,
     /// Live Photo 内容标识 UUID 缓存：(相对路径, mtime, 大小) → UUID 列表
     uuid_cache: Mutex<HashMap<(String, i64, i64), Vec<String>>>,
+    /// 与上传服务共享的「已上传文件哈希」缓存：刚上传的文件入库时免去重复整读哈希
+    known_hashes: crate::service::hash::KnownHashes,
 }
 
 impl ScannerService {
@@ -77,6 +79,7 @@ impl ScannerService {
         ffmpeg: Arc<FfmpegClient>,
         auto_tag_service: Arc<AutoTagService>,
         auto_collection_service: Arc<AutoCollectionService>,
+        known_hashes: crate::service::hash::KnownHashes,
     ) -> Self {
         Self {
             config,
@@ -91,6 +94,7 @@ impl ScannerService {
             status: Arc::new(Mutex::new(ScanStatus::default())),
             pending_scan: Arc::new(AtomicBool::new(false)),
             uuid_cache: Mutex::new(HashMap::new()),
+            known_hashes,
         }
     }
 

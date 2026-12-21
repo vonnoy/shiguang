@@ -151,11 +151,15 @@ async fn main() -> anyhow::Result<()> {
         background_handles.push(handle);
     }
 
+    let (shutdown_kind_tx, mut shutdown_kind_rx) = tokio::sync::oneshot::channel();
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown_signal())
+    .with_graceful_shutdown(async move {
+        let kind = shutdown_signal().await;
+        let _ = shutdown_kind_tx.send(kind);
+    })
     .await?;
     if let Some(tx) = h3_shutdown {
         let _ = tx.send(());
@@ -164,8 +168,17 @@ async fn main() -> anyhow::Result<()> {
     for handle in &background_handles {
         handle.abort();
     }
+    let shutdown_kind = shutdown_kind_rx
+        .try_recv()
+        .unwrap_or(ShutdownKind::Graceful);
     tracing::info!("收到退出信号，等待后台任务收尾…");
-    wait_background_idle(&state, Duration::from_secs(5)).await;
+    // 关闭控制台窗口时系统只给几秒宽限：缩短等待后台任务的时间，把时间留给 WAL 收尾
+    let idle_wait = if shutdown_kind == ShutdownKind::ConsoleClose {
+        Duration::from_millis(800)
+    } else {
+        Duration::from_secs(5)
+    };
+    wait_background_idle(&state, idle_wait).await;
     repository::db::optimize(&state.pool).await;
     repository::db::checkpoint(&state.pool).await;
     tracing::info!("已退出");
@@ -369,7 +382,15 @@ fn init_tracing() -> Option<tracing_appender::non_blocking::WorkerGuard> {
     None
 }
 
-async fn shutdown_signal() {
+/// 退出原因：Windows 控制台关闭 / 注销 / 关机留给进程收尾的时间很短，
+/// 后台任务等待窗口要相应缩短，保证 WAL checkpoint 能跑完。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ShutdownKind {
+    Graceful,
+    ConsoleClose,
+}
+
+async fn shutdown_signal() -> ShutdownKind {
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
@@ -384,10 +405,30 @@ async fn shutdown_signal() {
                 let _ = tokio::signal::ctrl_c().await;
             }
         }
+        ShutdownKind::Graceful
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_close, ctrl_logoff, ctrl_shutdown};
+        let (mut close, mut shutdown, mut logoff) =
+            match (ctrl_close(), ctrl_shutdown(), ctrl_logoff()) {
+                (Ok(c), Ok(s), Ok(l)) => (c, s, l),
+                _ => {
+                    let _ = tokio::signal::ctrl_c().await;
+                    return ShutdownKind::Graceful;
+                }
+            };
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => ShutdownKind::Graceful,
+            _ = close.recv() => ShutdownKind::ConsoleClose,
+            _ = shutdown.recv() => ShutdownKind::ConsoleClose,
+            _ = logoff.recv() => ShutdownKind::ConsoleClose,
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = tokio::signal::ctrl_c().await;
+        ShutdownKind::Graceful
     }
 }
 
