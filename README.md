@@ -120,11 +120,12 @@ docker compose up -d --build
         ▼
 ┌──────────────────── shiguang.exe（Rust · axum）────────────────────┐
 │ main.rs::run       启动步骤编排：日志 → 配置 → 实例锁 → 数据库 → 服务 │
-│ router.rs          压缩 / 追踪 / 安全头 / 静态资源(ETag+304) / SPA    │
+│ http/router.rs     压缩 / 追踪 / 安全头 / 静态资源(ETag+304) / SPA    │
 │ api/               handler：参数 → service → 统一信封 {code,message,data} │
 │ service/           认证 / 扫描 / 上传 / 代理 / 备份 / 互动 / 打标…    │
 │ repository/        所有 SQL（SQLite WAL + FTS5）                      │
 │ client/ffmpeg.rs   ffmpeg / ffprobe 子进程封装（全局并发预算）        │
+│ core/ · http/ · utils/   配置·状态·错误 / 路由·HTTPS·代理IP / Range·耗时追踪 │
 └─────────────────────────────────────────────────────────────────────┘
         │                                   │
         ▼                                   ▼

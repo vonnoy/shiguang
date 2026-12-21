@@ -93,11 +93,11 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 **阅读顺序**：
 
 1. `src/main.rs`（约 470 行）：`#[tokio::main]` 只调用 `run()`；`run()` 按步骤编排 `init_tracing → init_crypto → load_config → prepare_data_dir → apply_pending_backup → open_database → build_state → build_app → bind_http → start_extra_servers → serve → shutdown_gracefully`，每个初始化 / 收尾（日志、配置、实例锁与目录检查、待恢复备份、数据库连接 / 完整性检查 / 迁移、服务装配与启动期后台任务、路由、监听、HTTPS/HTTP3 + 备份调度 + 数据库周期维护、优雅退出）都封装成独立函数；退出时 `wait_background_idle` → `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（Windows 控制台关闭 / 注销 / 关机事件也会触发，缩短后台等待窗口）。
-2. `src/config.rs`（约 500 行）：所有环境变量集中在这里。注意 `SHIGUANG_DEPLOY_MODE`（intranet/public）和 public 模式下的口令校验、内网模式把限流归零；`find_tool` 如何找 ffmpeg；`SHIGUANG_SLOW_STEP_MS` / `SHIGUANG_SLOW_REQUEST_MS` 控制慢步骤 / 慢请求告警阈值。
-3. `src/state.rs`：Composition Root。`Services::new` 按依赖顺序手动 new 出 repo → 工具 → service，是理解整张依赖图最快的地方。
-4. `src/router.rs`：`build_router` 挂 `api::router`、SPA fallback、`TraceLayer`、`CompressionLayer`（br/gzip）、`request_context`（X-Request-Id + 请求耗时日志 + `timing::scope_request` 任务局部追踪上下文）、`security_headers`（CSP 等）、CORS 可选层（带凭据）；`WebAssets` 用 `rust-embed` 在 release 内嵌 `web/dist`，嵌入资源零拷贝 + 内容 ETag/304（static 模式按 mtime+size）。
-5. `src/error.rs` 与 `src/api/response.rs`：统一错误 `AppError` → HTTP 状态 + 5 位业务码 + `{code,message,data:null}`；成功 `{code:0,message:"ok",data}`。
-6. `src/timing.rs`（约 60 行）：请求链路耗时追踪——`scope_request` 用 `tokio::task_local!` 把 `request_id` 与慢步骤阈值带进后续 async 调用，`Step` 在 Drop 时记录 `step / elapsed_ms / request_id`（默认 debug；超过阈值 warn）。
+2. `src/core/config.rs`（约 500 行）：所有环境变量集中在这里。注意 `SHIGUANG_DEPLOY_MODE`（intranet/public）和 public 模式下的口令校验、内网模式把限流归零；`find_tool` 如何找 ffmpeg；`SHIGUANG_SLOW_STEP_MS` / `SHIGUANG_SLOW_REQUEST_MS` 控制慢步骤 / 慢请求告警阈值。
+3. `src/core/state.rs`：Composition Root。`Services::new` 按依赖顺序手动 new 出 repo → 工具 → service，是理解整张依赖图最快的地方。
+4. `src/http/router.rs`：`build_router` 挂 `api::router`、SPA fallback、`TraceLayer`、`CompressionLayer`（br/gzip）、`request_context`（X-Request-Id + 请求耗时日志 + `timing::scope_request` 任务局部追踪上下文）、`security_headers`（CSP 等）、CORS 可选层（带凭据）；`WebAssets` 用 `rust-embed` 在 release 内嵌 `web/dist`，嵌入资源零拷贝 + 内容 ETag/304（static 模式按 mtime+size）。
+5. `src/core/error.rs` 与 `src/api/response.rs`：统一错误 `AppError` → HTTP 状态 + 5 位业务码 + `{code,message,data:null}`；成功 `{code:0,message:"ok",data}`。
+6. `src/utils/timing.rs`（约 60 行）：请求链路耗时追踪——`scope_request` 用 `tokio::task_local!` 把 `request_id` 与慢步骤阈值带进后续 async 调用，`Step` 在 Drop 时记录 `step / elapsed_ms / request_id`（默认 debug；超过阈值 warn）。
 
 **要掌握的知识点**：
 
@@ -159,7 +159,7 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 4. **显示代理**：`src/service/proxy/mod.rs`、`cache.rs`（HEIC/HEIF、非浏览器兼容视频、以及**最长边 > 2560 的大图** → 浏览器显示代理：大图/HEIC 输出 2560px JPEG（普通大图走 image crate + EXIF 方向，不依赖 ffmpeg；GIF 保留原样），视频输出 v3 H.264 MP4；失败冷却 `force=1`；LRU 按缓存上限清理；并发限制 + `FfmpegClient` 全局并发预算）。
 5. **Live Photo**：`src/service/live/`（iOS 配对伴生行 + Android Motion Photo 提取）。
 6. **上传**：`src/api/upload.rs`（multipart 逐 `field.chunk()` 流式落盘，**不整块读内存**；魔数校验；SHA-256；重复内容复用；配额预留 `QuotaReservation` 的 Drop 释放）→ `src/service/upload/`（`mod.rs` 并发信号量 + 限流 + 配额，`chunk.rs` 8MB 分片会话持久化到 `data/upload-sessions/`、偏移校验、断点续传，`paths.rs` 路径穿越/魔数，`files.rs` 临时文件，`pending.rs` 秒传哈希）。
-7. **文件服务**：`src/api/media.rs` 的 `thumb/file/view/live/prepare` + `src/stream.rs`（RFC 9110 Range 单段解析）+ `tokio_util::ReaderStream` 流式发送 + ETag / 304 + `If-Range`（版本不一致退回 200 完整内容）+ 206 / 416。
+7. **文件服务**：`src/api/media.rs` 的 `thumb/file/view/live/prepare` + `src/utils/stream.rs`（RFC 9110 Range 单段解析）+ `tokio_util::ReaderStream` 流式发送 + ETag / 304 + `If-Range`（版本不一致退回 200 完整内容）+ 206 / 416。
 8. **自动整理**：`src/service/auto_tag/`（GPS 地点 + 同天事件聚类）、`auto_collection.rs`、`similar.rs`（dHash 汉明距离）、`search.rs`。
 
 **要掌握的知识点**：
@@ -171,7 +171,7 @@ powershell -File tools/check.ps1           # fmt + clippy + cargo test + npm tes
 - 并发控制：`tokio::sync::Semaphore`、`Mutex`、`DashMap`?（本项目用 `Mutex<HashMap>` + 清理策略）；
 - 大文件上传为什么必须流式（`field.chunk()`），分片续传的 offset 一致性与原子改名；
 - 前端上传为什么必须有超时 / 停滞看门狗（XHR 30s、单片 45s、complete 5 分钟）与「重新 init 对齐服务端偏移」的续传策略——没有超时的请求会永久挂起整个 worker；
-- 请求链路耗时追踪：`src/timing.rs` 的 `Step` 守卫与 `shiguang::timing` 日志目标。
+- 请求链路耗时追踪：`src/utils/timing.rs` 的 `Step` 守卫与 `shiguang::timing` 日志目标。
 
 **自测**：
 
@@ -236,7 +236,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 ### 第 7 站：网络、安全与部署
 
-**读什么**：`src/service/auth.rs`、`src/api/admin/mod.rs`（`require_admin` 中间件 + `login/logout/session`）、`src/api/upload.rs`（`require_upload`）、`src/api/scan.rs`、`src/router.rs`（安全头、CORS、压缩、请求耗时日志）、`src/timing.rs`（请求链路耗时追踪）、`src/tls.rs`（自签证书生成 + SAN 含主机名 / 局域网 IP，IP 变化重签）、`src/http3.rs`（h3 + quinn 把同一个 axum Router 适配到 QUIC，`H3RequestBody` 把 RecvStream 适配成 `http_body::Body`）、`src/config.rs`（部署模式）。
+**读什么**：`src/service/auth.rs`、`src/api/admin/mod.rs`（`require_admin` 中间件 + `login/logout/session`）、`src/api/upload.rs`（`require_upload`）、`src/api/scan.rs`、`src/http/router.rs`（安全头、CORS、压缩、请求耗时日志）、`src/utils/timing.rs`（请求链路耗时追踪）、`src/http/tls.rs`（自签证书生成 + SAN 含主机名 / 局域网 IP，IP 变化重签）、`src/http/http3.rs`（h3 + quinn 把同一个 axum Router 适配到 QUIC，`H3RequestBody` 把 RecvStream 适配成 `http_body::Body`）、`src/core/config.rs`（部署模式）。
 
 **要掌握的知识点**：
 
@@ -249,7 +249,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 - 路径安全：上传相对路径规范化（拒绝绝对路径 / `..` / 隐藏目录 / data 目录）、静态资源目录穿越防护、备份归档 `safe_archive_path`；
 - CORS 仅同源默认关闭；配置 `SHIGUANG_CORS_ALLOW_ORIGIN` 后启用 `allow_credentials` + 显式请求头白名单，前端以 `VITE_API_BASE` 构建时使用 `credentials: 'include'`（仍推荐同域反向代理）；
 - TLS：`rcgen` 自签 + `axum-server` rustls + `quinn` QUIC；HTTP/3 通过 HTTPS 响应的 `Alt-Svc: h3=":port"` 升级；
-- 反向代理：`SHIGUANG_TRUST_PROXY` 白名单内的对端才采信 `X-Forwarded-For` / `X-Forwarded-Proto`（`src/client_ip.rs`），用于真实 IP 限流、Secure Cookie、HSTS；
+- 反向代理：`SHIGUANG_TRUST_PROXY` 白名单内的对端才采信 `X-Forwarded-For` / `X-Forwarded-Proto`（`src/http/client_ip.rs`），用于真实 IP 限流、Secure Cookie、HSTS；
 - 请求链路追踪：`request_context` 中间件为每个请求生成/透传 `X-Request-Id`，并用 `timing::scope_request` 注入任务局部上下文；所有 `pub async fn`（api handler / service / repository）在函数入口有一个 `timing::Step` 守卫，Drop 时按 `request_id` 记录 `step` 与 `elapsed_ms`；步骤 ≥ `SHIGUANG_SLOW_STEP_MS`（默认 100ms）或请求 ≥ `SHIGUANG_SLOW_REQUEST_MS`（默认 500ms）时以 `warn` 写入默认日志。
 
 **自测**：
@@ -299,11 +299,12 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 | 想改什么 | 先看这里 |
 | --- | --- |
-| 环境变量 / 部署模式 / 口令校验 | `src/config.rs`、`.env.example` |
-| 启动顺序 / 后台任务 / HTTPS 启动 | `src/main.rs` |
-| 路由表 / 统一响应 / 错误码 | `src/router.rs`、`src/api/mod.rs`、`src/api/response.rs`、`src/error.rs` |
-| 服务装配（新增 Service 从这里接） | `src/state.rs` |
-| 媒体列表 / 详情 / 缩略图 / 原文件 / Range | `src/api/media.rs`、`src/service/media.rs`、`src/repository/media/`、`src/stream.rs` |
+| 环境变量 / 部署模式 / 口令校验 | `src/core/config.rs`、`.env.example` |
+| 启动顺序 / 后台任务 / HTTPS 启动 | `src/main.rs`（`run()` 步骤编排） |
+| 路由表 / 统一响应 / 错误码 | `src/http/router.rs`、`src/api/mod.rs`、`src/api/response.rs`、`src/core/error.rs` |
+| 模块分组 | `src/core/`（config / error / state）、`src/http/`（router / http3 / tls / client_ip）、`src/utils/`（stream / timing）；`lib.rs` 做了旧路径 re-export |
+| 服务装配（新增 Service 从这里接） | `src/core/state.rs` |
+| 媒体列表 / 详情 / 缩略图 / 原文件 / Range | `src/api/media.rs`、`src/service/media.rs`、`src/repository/media/`、`src/utils/stream.rs` |
 | 上传（流式 / 分片 / 秒传 / 配额） | `src/api/upload.rs`、`src/service/upload/` |
 | 扫描 / 监听 / 跳过规则 | `src/service/scanner/`、`src/service/watcher.rs` |
 | 缩略图 / 代理 / 活图 | `src/service/thumbnail.rs`、`src/service/proxy/`、`src/service/live/`、`src/client/ffmpeg.rs` |
@@ -311,7 +312,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 后台各页面接口 | `src/api/admin/{tags,auto_tag,collections,posts,data}.rs` |
 | 数据库结构 / 查询 | `migrations/`、`src/repository/` |
 | 备份 / 恢复 | `src/service/backup/{mod,archive,restore}.rs` |
-| TLS / HTTP3 | `src/tls.rs`、`src/http3.rs` |
+| TLS / HTTP3 | `src/http/tls.rs`、`src/http/http3.rs` |
 | 首页时间轴 | `web/src/pages/Timeline.tsx`、`pages/timeline/`、`components/HomeSections.tsx`、`hooks/useInfiniteMedia.ts` |
 | 详情页 / 手势 / 视频播放器 | `web/src/pages/MediaDetail.tsx`、`pages/mediaDetail/`、`components/video/` |
 | 上传页 | `web/src/pages/UploadPage.tsx`、`pages/upload/` |
@@ -338,7 +339,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 - **CSS 权重 / 加载顺序**：`orbit.css` 最后加载；新增浅色覆盖时先查是否已有规则命中 `.topbar` 这类宽选择器（详情页顶栏的 bug 就是这么来的）。
 - **测试 Config 字面量**：`Config` 每加一个字段，要同步改 `tests/api/common.rs`、`src/service/backup/restore.rs`、`src/service/proxy/tests.rs`（2 处）、`src/service/upload/tests.rs`。
-- **公开枚举 / 结构体字段**：`DeployMode` 等放进 `src/config.rs` 后记得在 `tests/api/common.rs` 的 re-export 里补。
+- **公开枚举 / 结构体字段**：`DeployMode` 等放进 `src/core/config.rs` 后记得在 `tests/api/common.rs` 的 re-export 里补。
 - **迁移不可修改**：线上库已经跑过 0001~0012，只能加 0013。
 - **Windows 路径**：跳过规则用规范路径比较；本地测试故意放 `web/` 启动会触发自动回退上级目录逻辑。
 - **exe 被占用**：运行中的 `shiguang.exe` 锁文件，发布构建用 `CARGO_TARGET_DIR=target2`，不要直接杀用户进程。
@@ -366,24 +367,24 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 > 按「先安全、再可靠、再体验、再工程、最后产品」排序。工作量：S≈半天内，M≈1~3 天，L≈一周以上。每条都给了可定位的文件，适合当阅读后的实战题目。部署层面的操作细节见 `DEPLOYMENT.md`。
 >
-> **2026-12-21 第三批已落地**：优化 / 界面 / 修复轮——#8 CORS 补齐（`allow_credentials` + 显式请求头 + 前端 `VITE_API_BASE` 时 `credentials: include`）、#10 CSP `connect-src` 收敛到同源 + 三个实际外部服务、#14 备份清单 `schema_version` 校验（恢复拒绝更新版本备份）、#16 Windows 控制台关闭 / 注销 / 关机触发优雅退出（托盘 / 服务仍未做）、#19 运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint（后台体积展示未做）、#28 `If-Range`、#29 视频缩略图优先第 1 秒（失败回退第 0 帧）、#30 `FfmpegClient` 全局并发预算（CPU 核数 1~4）、#31 前端上传超时 / 停滞看门狗 + 重试失败项（服务端单片大小校验未做）、#33 `useDialogFocus` 弹层焦点管理、#35 图片 `decoding=async`（比例占位未做）、#37 路由级 `ErrorBoundary`、#39 >2560px 照片 2560px 显示代理（更小响应式档位未做）、#42 前端拆 chunk + br/gzip + 静态资源 ETag/304、#46 `Config::for_test`（部分测试仍用结构体字面量）；另新增 git 仓库、`src/timing.rs` 请求链路耗时追踪、发布 thin LTO。表中对应条目注明「已落地 / 部分落地」，剩余未做项保留作练习。
+> **2026-12-21 第三批已落地**：优化 / 界面 / 修复轮——#8 CORS 补齐（`allow_credentials` + 显式请求头 + 前端 `VITE_API_BASE` 时 `credentials: include`）、#10 CSP `connect-src` 收敛到同源 + 三个实际外部服务、#14 备份清单 `schema_version` 校验（恢复拒绝更新版本备份）、#16 Windows 控制台关闭 / 注销 / 关机触发优雅退出（托盘 / 服务仍未做）、#19 运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint（后台体积展示未做）、#28 `If-Range`、#29 视频缩略图优先第 1 秒（失败回退第 0 帧）、#30 `FfmpegClient` 全局并发预算（CPU 核数 1~4）、#31 前端上传超时 / 停滞看门狗 + 重试失败项（服务端单片大小校验未做）、#33 `useDialogFocus` 弹层焦点管理、#35 图片 `decoding=async`（比例占位未做）、#37 路由级 `ErrorBoundary`、#39 >2560px 照片 2560px 显示代理（更小响应式档位未做）、#42 前端拆 chunk + br/gzip + 静态资源 ETag/304、#46 `Config::for_test`（部分测试仍用结构体字面量）；另新增 git 仓库、`src/utils/timing.rs` 请求链路耗时追踪、发布 thin LTO。表中对应条目注明「已落地 / 部分落地」，剩余未做项保留作练习。
 >
-> **2026-12-19 第二批已落地**：#2 `SHIGUANG_BIND`（public 默认 127.0.0.1）、#3/#4 `SHIGUANG_TRUST_PROXY` + `src/client_ip.rs`（可信代理头、Secure Cookie、真实 IP）、#5 写接口 `Origin`/`Sec-Fetch-Site` 同源校验（`AppError::Forbidden` 40301）、#1 可选访客口令 `SHIGUANG_VIEWER_PASSWORD`（`Role::Viewer` + `/api/viewer/*` + 前端 `ViewerGate`）、#10 HTTPS HSTS、#15 日志保留 `SHIGUANG_LOG_KEEP_DAYS`、#16 SIGTERM 优雅退出 + WAL checkpoint、#23 图片解码宽高/内存上限 + 解码并发限制、#24 透明图白底合成、#46 `Config::for_test`、Docker 多阶段构建/Compose/Caddy 叠加层（`Dockerfile`、`docker-compose*.yml`、`deploy/`）。以下清单保留其余未做项与原始建议供继续练习。
+> **2026-12-19 第二批已落地**：#2 `SHIGUANG_BIND`（public 默认 127.0.0.1）、#3/#4 `SHIGUANG_TRUST_PROXY` + `src/http/client_ip.rs`（可信代理头、Secure Cookie、真实 IP）、#5 写接口 `Origin`/`Sec-Fetch-Site` 同源校验（`AppError::Forbidden` 40301）、#1 可选访客口令 `SHIGUANG_VIEWER_PASSWORD`（`Role::Viewer` + `/api/viewer/*` + 前端 `ViewerGate`）、#10 HTTPS HSTS、#15 日志保留 `SHIGUANG_LOG_KEEP_DAYS`、#16 SIGTERM 优雅退出 + WAL checkpoint、#23 图片解码宽高/内存上限 + 解码并发限制、#24 透明图白底合成、#46 `Config::for_test`、Docker 多阶段构建/Compose/Caddy 叠加层（`Dockerfile`、`docker-compose*.yml`、`deploy/`）。以下清单保留其余未做项与原始建议供继续练习。
 
 ### 8.1 P0 · 对外部署（public）必须优先考虑的项
 
 | # | 问题 | 位置 / 现状 | 建议 | 量 |
 | --- | --- | --- | --- | --- |
 | 1 | **（已落地：可选开启）浏览端完全开放**：时间轴、详情、原图 / 视频下载、评论、隐藏对任何能访问端口的人开放，只有后台 / 上传 / 扫描受保护 | `src/api/mod.rs` 浏览者路由、`src/api/media.rs` | 增加访客口令（新角色 `Viewer`，中间件拦截 `/api/*` 浏览者接口与静态页；登录页 + 前端 401 处理），或明确依赖反向代理层鉴权 | L |
-| 2 | **（已落地）明文 HTTP 0.0.0.0:8787 与口令 / Cookie 明文传输** | `src/config.rs::bind_addr`、`src/main.rs` | 新增 `SHIGUANG_BIND`（public 默认只绑 `127.0.0.1`），并给 public 模式启动日志加显著警告；可提供「public 模式必须显式开启 HTTP」选项 | S |
-| 3 | **（已落地）反向代理下 Secure Cookie 缺失**：`HttpsRequest` 只在直连 HTTPS 路由注入 | `src/router.rs:20-22,101-118`、`src/api/admin/mod.rs::login` | 加 `SHIGUANG_TRUST_PROXY`（可信代理 IP 列表），当请求来自可信代理且 `X-Forwarded-Proto: https` 时视为 HTTPS | S |
+| 2 | **（已落地）明文 HTTP 0.0.0.0:8787 与口令 / Cookie 明文传输** | `src/core/config.rs::bind_addr`、`src/main.rs` | 新增 `SHIGUANG_BIND`（public 默认只绑 `127.0.0.1`），并给 public 模式启动日志加显著警告；可提供「public 模式必须显式开启 HTTP」选项 | S |
+| 3 | **（已落地）反向代理下 Secure Cookie 缺失**：`HttpsRequest` 只在直连 HTTPS 路由注入 | `src/http/router.rs:20-22,101-118`、`src/api/admin/mod.rs::login` | 加 `SHIGUANG_TRUST_PROXY`（可信代理 IP 列表），当请求来自可信代理且 `X-Forwarded-Proto: https` 时视为 HTTPS | S |
 | 4 | **（已落地）反向代理下真实 IP 丢失**：限流 / 登录锁定取 `ConnectInfo`，代理后全是代理 IP | `src/api/mod.rs::write_rate_limit`、`src/service/auth.rs::login_from`、`src/api/upload.rs` | 同上：仅当对端是可信代理时解析 `X-Forwarded-For` 最右可信地址，统一封装 `client_ip(req)` | S |
 | 5 | **（已落地）跨站请求伪造（CSRF）面**：内网免密模式下，恶意网页可用简单表单 POST 打 `/api/upload`（multipart）或 `/api/family/picks/{id}`（无体 POST），不需要预检 | `src/api/mod.rs` 写路由、`src/api/upload.rs`、`src/api/interactions.rs` | 对所有非 GET/HEAD 的 `/api/*` 校验 `Origin` / `Sec-Fetch-Site`（或要求自定义头 `X-Requested-With`），同源或可信代理来源才放行；双提交 token 也可以 | S |
-| 6 | **DNS Rebinding / Host 头未校验**：内网免密时，攻击者域名解析到局域网 IP 后浏览器会当作同源 | `src/router.rs` | 校验 `Host` 只允许配置的主机名 / IP 列表（可先用宽松默认），或内网模式仅依赖 LAN 隔离但文档明确提示（注：写接口同源校验已落地，缩小了影响面） | M |
+| 6 | **DNS Rebinding / Host 头未校验**：内网免密时，攻击者域名解析到局域网 IP 后浏览器会当作同源 | `src/http/router.rs` | 校验 `Host` 只允许配置的主机名 / IP 列表（可先用宽松默认），或内网模式仅依赖 LAN 隔离但文档明确提示（注：写接口同源校验已落地，缩小了影响面） | M |
 | 7 | **EXIF 隐私与原图下载**：详情 / 原图 / 下载会暴露拍摄位置 GPS 与完整元数据 | `src/service/metadata.rs`、`src/api/media.rs`、详情信息面板 | public 模式可配置隐藏 GPS 字段 / 默认关闭原图下载，或提供后台按媒体批量清除元数据的导出 | M |
-| 8 | **（已落地）CORS 跨域模式半成品**：`CorsLayer` 未开 `allow_credentials(true)`，前端 `credentials: 'same-origin'`，跨域部署下 Cookie 会话不生效 | `src/router.rs:76-96`、`web/src/api/client.ts:107` | 要么补齐（`allow_credentials` + 前端 `include` + 明确 Origin 白名单），要么移除该环境变量避免误用 | S |
+| 8 | **（已落地）CORS 跨域模式半成品**：`CorsLayer` 未开 `allow_credentials(true)`，前端 `credentials: 'same-origin'`，跨域部署下 Cookie 会话不生效 | `src/http/router.rs:76-96`、`web/src/api/client.ts:107` | 要么补齐（`allow_credentials` + 前端 `include` + 明确 Origin 白名单），要么移除该环境变量避免误用 | S |
 | 9 | **登录与会话加固**：会话只在内存（重启全掉线，已文档化）；无「退出所有设备」；口令强度只校验长度；错误锁定内存可被重启重置 | `src/service/auth.rs` | 增加会话持久化可选开关 / 口令强度提示；后台加「注销全部会话」；锁定按用户名 / 全局滑动窗口；HTTPS 强制时才算真正安全 | M |
-| 10 | **（已落地：HSTS + connect-src 收敛；style-src 仍 unsafe-inline）CSP / 安全响应头可再收紧**：CSP `connect-src` 放开 `http: https: ws: wss:`，`style-src 'unsafe-inline'`；HTTPS 无 HSTS；`/api/health` 暴露版本与管理开关状态 | `src/router.rs:151-180`、`src/api/mod.rs:128-146` | HTTPS 路由加 `Strict-Transport-Security`；`connect-src` 收敛到 `'self'` + 天气域名（若开启）；health 可只返回最小字段或按模式裁剪 | S |
+| 10 | **（已落地：HSTS + connect-src 收敛；style-src 仍 unsafe-inline）CSP / 安全响应头可再收紧**：CSP `connect-src` 放开 `http: https: ws: wss:`，`style-src 'unsafe-inline'`；HTTPS 无 HSTS；`/api/health` 暴露版本与管理开关状态 | `src/http/router.rs:151-180`、`src/api/mod.rs:128-146` | HTTPS 路由加 `Strict-Transport-Security`；`connect-src` 收敛到 `'self'` + 天气域名（若开启）；health 可只返回最小字段或按模式裁剪 | S |
 | 11 | **天气定位外发**：TV 天气会把浏览器定位发给 `api.open-meteo.com` | `web/src/hooks/useCurrentWeather.ts`、`weatherProvider.ts` | 已有开关（默认自动定位），可补首次使用提示 / 默认手动城市；文档注明隐私影响 | S |
 
 ### 8.2 P1 · 数据可靠性与运维
@@ -411,7 +412,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 25 | **EXIF 时间按服务器本地时区解释**：拍摄地跨时区照片时间会偏；无时区信息 | `src/service/metadata.rs:153-155` | 文档说明；可考虑“只按墙上时间”或按文件 / 设备时区配置；导出展示时标注来源 | S |
 | 26 | **视频兼容边界**：HDR / 10-bit HEVC / 高码率、竖屏 Edge 黑屏待复测；代理固定规格 v3 | `src/service/proxy/mod.rs`、`src/service/video.rs` | 按设备能力提供多档代理（低码率 / HDR 映射）；视频代理排队可显示总进度；旧版本代理清理策略 | M |
 | 27 | **视频首播等待转码**：按需生成，无预生成策略 | `src/service/proxy/`、`scanner` | 可在扫描后后台低优先级预生成热门 / 最近上传视频代理，或按访问频率预热 | M |
-| 28 | **（部分落地：已支持 If-Range；end<start 仍按 RFC 忽略 Range 返回 200）Range 细节**：多段 Range 直接回 200（RFC 允许忽略）；`bytes=50-10` 这类 end<start 返回 200 而非 416 | `src/stream.rs:17-18,56-58` | 若要严格 RFC：end<start 返回 416；多段可维持忽略；补 `If-Range` / 条件请求用例 | S |
+| 28 | **（部分落地：已支持 If-Range；end<start 仍按 RFC 忽略 Range 返回 200）Range 细节**：多段 Range 直接回 200（RFC 允许忽略）；`bytes=50-10` 这类 end<start 返回 200 而非 416 | `src/utils/stream.rs:17-18,56-58` | 若要严格 RFC：end<start 返回 416；多段可维持忽略；补 `If-Range` / 条件请求用例 | S |
 | 29 | **（已落地：视频先取第 1 秒再回退第 0 帧）缩略图黑帧 / 动图**：视频取第 0 秒可能是黑帧；GIF 只取首帧；Live Photo 视频帧未特殊处理 | `src/service/thumbnail.rs`、`ffmpeg.rs` | 视频缩略图取 1 秒或可读帧（`thumbnail` filter）；GIF 保留首帧即可但可加标识 | S |
 | 30 | **（已落地：FfmpegClient 全局预算 1~4；图片解码另有 4 路信号量）并发资源无全局上限**：缩略图 / 代理 / 扫描各自并发控制，缺少统一 CPU/内存预算 | `proxy`（并发 2）、`scanner`、`thumbnail` | 统一 `Semaphore` 或按 CPU 核数配置并发；低配机器可设环境变量调低 | M |
 | 31 | **（部分落地：前端超时 / 看门狗 / 重试失败项已做；服务端单片大小校验未做）上传细节**：分片大小未校验「单片 ≤ CHUNK_SIZE」（body 上限是 2×CHUNK_SIZE）；异常中断留下的 `upload-sessions/*.json` 清理依赖 24h 逻辑，可加过期清理 | `src/api/upload.rs`、`src/service/upload/chunk.rs`、`mod.rs::cleanup_stale_partials` | 校验单片大小、补会话过期清理与测试；上传页显示剩余配额 | S |
@@ -624,7 +625,7 @@ POST /api/admin/login {password}
 | 回收站（Trash） | 软删除：`deleted_at` 标记 + 原文件移到 `data/trash/`，默认保留 30 天 |
 | 代理（Proxy） | HEIC / HEVC / 非浏览器兼容视频 / 最长边 >2560 大图的浏览器显示派生版本（2560px JPEG / H.264 MP4），原文件不变 |
 | 秒传 / 预检查哈希 | 上传前在浏览器算 SHA-256 调 `/api/upload/check` 命中已有内容则免传；仅在安全上下文（HTTPS/localhost）且 ≤24MB 时启用 WebCrypto |
-| 耗时追踪（timing） | `src/timing.rs` + `shiguang::timing` 日志目标：每个 API 请求与 handler/service/repository 各步骤的 `elapsed_ms`，按 `request_id` 关联 |
+| 耗时追踪（timing） | `src/utils/timing.rs` + `shiguang::timing` 日志目标：每个 API 请求与 handler/service/repository 各步骤的 `elapsed_ms`，按 `request_id` 关联 |
 | Live Photo / 伴生视频 | iOS 实况照片的配对视频行或 Android Motion Photo 提取出的视频 |
 | 缩略图 / dHash | 480px JPEG 缩略图 / 感知哈希，后者用于相似照片分组（汉明距离 ≤ 6） |
 | 自动合集 | 按标签 / 时间地点自动生成的合集（`auto_collections`），可固定或忽略 |
