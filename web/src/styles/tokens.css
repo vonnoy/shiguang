@@ -1,0 +1,83 @@
+/* 拾光 · 星轨设计系统（Orbit Design Tokens）
+ * 深空影院（dark）/ 晨光画廊（light）双主题；完整主题覆盖在 orbit.css 末尾加载。 */
+:root {
+  /* 语义色 */
+  --o-bg: #06080d;
+  --o-bg-2: #0b1018;
+  --o-surface: rgba(255, 255, 255, 0.06);
+  --o-surface-2: rgba(255, 255, 255, 0.1);
+  --o-surface-solid: #111722;
+  --o-border: rgba(255, 255, 255, 0.1);
+  --o-border-strong: rgba(255, 255, 255, 0.18);
+  --o-text: #f5f2ec;
+  --o-text-2: rgba(245, 242, 236, 0.7);
+  --o-text-3: rgba(245, 242, 236, 0.48);
+  --o-accent: #f2b84b;
+  --o-accent-strong: #ffd685;
+  --o-accent-ink: #24180a;
+  --o-accent-soft: rgba(242, 184, 75, 0.16);
+  --o-glow: rgba(242, 184, 75, 0.22);
+  --o-danger: #ff6b6b;
+  --o-danger-soft: rgba(255, 107, 107, 0.14);
+  --o-success: #4cd38a;
+  --o-blur: 22px;
+  --o-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.28);
+  --o-shadow-md: 0 14px 38px rgba(0, 0, 0, 0.4);
+  --o-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55);
+
+  /* 圆角 / 间距 / 字体阶梯 */
+  --o-r-sm: 10px;
+  --o-r-md: 16px;
+  --o-r-lg: 24px;
+  --o-r-xl: 30px;
+  --o-r-pill: 999px;
+  --o-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC',
+    'Microsoft YaHei', sans-serif;
+  --o-font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC',
+    'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --o-text-display: 2rem;
+  --o-text-title: 1.5rem;
+  --o-text-headline: 1.1875rem;
+  --o-text-body: 1rem;
+  --o-text-callout: 0.9375rem;
+  --o-text-caption: 0.8125rem;
+  --o-text-micro: 0.6875rem;
+
+  /* 动效 */
+  --o-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --o-dur-fast: 150ms;
+  --o-dur-base: 220ms;
+  --o-dur-slow: 320ms;
+
+  /* 兼容旧变量（原雨夜窗边 token 的兜底值） */
+  --sg-bg: #06080d;
+  --sg-bg-elevated: #0b1018;
+  --sg-surface: rgba(255, 255, 255, 0.06);
+  --sg-surface-strong: rgba(255, 255, 255, 0.12);
+  --sg-border: rgba(255, 255, 255, 0.1);
+  --sg-border-strong: rgba(255, 255, 255, 0.2);
+  --sg-text: #f5f2ec;
+  --sg-text-secondary: rgba(245, 242, 236, 0.7);
+  --sg-text-muted: rgba(245, 242, 236, 0.48);
+  --sg-accent: #f2b84b;
+  --sg-accent-strong: #ffd685;
+  --sg-accent-soft: rgba(242, 184, 75, 0.16);
+  --sg-danger: #ff6b6b;
+  --sg-danger-soft: rgba(255, 107, 107, 0.14);
+  --sg-success: #4cd38a;
+  --sg-radius-sm: 10px;
+  --sg-radius-md: 16px;
+  --sg-radius-lg: 24px;
+  --sg-radius-pill: 999px;
+  --sg-blur: 22px;
+  --sg-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.28);
+  --sg-shadow-md: 0 14px 38px rgba(0, 0, 0, 0.4);
+  --sg-space-1: 4px;
+  --sg-space-2: 8px;
+  --sg-space-3: 12px;
+  --sg-space-4: 16px;
+  --sg-space-5: 24px;
+  --sg-space-6: 32px;
+  --sg-font-sans: var(--o-font);
+  --sg-transition: 160ms ease;
+}

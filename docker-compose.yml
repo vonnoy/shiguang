@@ -1,0 +1,63 @@
+# 拾光 Docker Compose 编排
+#
+# 使用步骤（在项目根目录）：
+#   1. 准备 .env（至少设置 SHIGUANG_DEPLOY_MODE 与对应口令，见 DEPLOYMENT.md）
+#   2. 准备媒体目录与数据目录：mkdir photos data
+#   3. docker compose up -d --build
+#   4. 浏览器打开 http://127.0.0.1:8787/（后台 /admin，上传 /upload）
+#
+# 说明：
+# - 镜像内置 Linux ffmpeg，扫描 / 缩略图 / 视频转码开箱即用；无需挂载 Windows 的 tools/ffmpeg。
+# - 容器内必须监听 0.0.0.0（环境变量里已固定），端口是否对外由 ports 决定：
+#     "127.0.0.1:8787:8787" 仅本机 / 本机反向代理可访问（推荐，配合 Caddy/Nginx）
+#     "8787:8787"           局域网设备直接访问（此时应使用 SHIGUANG_DEPLOY_MODE=intranet）
+# - 上传的文件写入 /media/uploads/日期/；数据库、缩略图、代理、备份、TLS 在 /data。
+# - 如使用 docker-compose.caddy.yml 反向代理，再叠加 -f docker-compose.caddy.yml，
+#   并取消下方 SHIGUANG_TRUST_PROXY 的注释（信任 Docker 网桥内的代理转发头）。
+
+services:
+  shiguang:
+    build:
+      context: .
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-alpine}
+        RUST_IMAGE: ${RUST_IMAGE:-rust:1.100-bookworm}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+        CARGO_MIRROR: ${CARGO_MIRROR:-https://mirrors.ustc.edu.cn/crates.io-index/}
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-http://mirrors.ustc.edu.cn}
+    image: shiguang:latest
+    container_name: shiguang
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # 以下路径 / 监听项固定为容器内路径与地址（覆盖 .env 里的本机路径）
+      SHIGUANG_MEDIA_DIR: /media
+      SHIGUANG_DATA_DIR: /data
+      SHIGUANG_PORT: "8787"
+      SHIGUANG_HTTPS_PORT: "0"
+      SHIGUANG_BIND: 0.0.0.0
+      # 容器使用内嵌前端；清空本机 .env 里可能存在的 web 静态目录设置
+      SHIGUANG_WEB_MODE: embed
+      SHIGUANG_WEB_DIR: ""
+      # SHIGUANG_VIEWER_PASSWORD / SHIGUANG_ADMIN_PASSWORD / SHIGUANG_DEPLOY_MODE 等从 .env 读取
+      # 放在反向代理后面时取消注释（Docker 默认网桥网段；只用本机代理可写 127.0.0.1）
+      # SHIGUANG_TRUST_PROXY: 172.16.0.0/12
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./photos:/media
+      - ./data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3

@@ -1,0 +1,13 @@
+/target
+/target2
+/data
+/uploads
+/tools/ffmpeg
+/web/node_modules
+/web/dist
+/web/data
+/web/uploads
+.env
+/sample-media
+/shiguang.exe
+*.log

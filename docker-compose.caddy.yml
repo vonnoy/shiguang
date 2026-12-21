@@ -1,0 +1,37 @@
+# 可选叠加层：在 shiguang 前面加一个 Caddy 反向代理（自动 HTTPS）
+#
+# 用法：
+#   SHIGUANG_DOMAIN=photos.example.com docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+#
+# 说明：
+# - Caddy 需要 80/TCP、443/TCP、443/UDP 对公网放行（DNS 提前解析到本机），证书自动申请/续期
+# - shiguang 端口仍只绑定 127.0.0.1，由 Caddy 通过内部网络访问 shiguang:8787
+# - 打开 SHIGUANG_TRUST_PROXY 后，后端才采信 Docker 网桥里 Caddy 的 X-Forwarded-For / X-Forwarded-Proto
+# - 记得在 .env 设置 SHIGUANG_DEPLOY_MODE=public、SHIGUANG_ADMIN_PASSWORD（≥8 位）以及可选的 SHIGUANG_VIEWER_PASSWORD
+
+services:
+  shiguang:
+    environment:
+      SHIGUANG_TRUST_PROXY: 172.16.0.0/12
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: shiguang-caddy
+    restart: unless-stopped
+    depends_on:
+      shiguang:
+        condition: service_healthy
+    environment:
+      SHIGUANG_DOMAIN: ${SHIGUANG_DOMAIN:-photos.example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

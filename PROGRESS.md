@@ -1,0 +1,49 @@
+# 拾光（shiguang）进度 & 续接提示
+
+> 最后更新：2026-12-17。新 session 先读本文件与 `README.md`，再按需查看源码；功能清单、环境变量、API 摘要与已知限制以 `README.md` 为准，本文件只记录状态、约定、验证与变更要点。
+
+## 当前状态
+
+- 根目录 `shiguang.exe` 为最新 release 构建；`web/dist` 为最新前端构建产物；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`、`npm test`、`npm run build` 全通过。
+- **后端**：分层 `api → service → repository`，`models/` 按领域拆模块；`service` 下 scanner / upload / post / auto_tag / backup / proxy / live 与 `api/admin/`、`repository/media/`、`tests/api/` 均已模块化。SQLite WAL + 迁移 `0001~0012`（0012 为性能索引 + 互动孤儿清理触发器），启动 `quick_check`、迁移前快照、退出 `PRAGMA optimize`、单实例锁。安全、上传、备份、代理、搜索、互动、HTTP/3 等见 README。
+- **前端**：React 19 + TS + Vite 8 + `lucide-react` + `motion`；`styles/orbit.css` 最后加载，承载「星轨 Orbit」双主题、液态毛玻璃（浅色更强高模糊 / 高饱和 / 通透白 + 高光描边）、时段感知渐变背景 + 胶片颗粒、Apple 浅色细节与各页面最终覆盖。`theme.tsx` 写入 `data-theme / data-theme-mode / data-text-size / data-daypart`。页面与组件拆分：`VideoPlayer`（hooks/impl/types）、`UploadPage`（transfer/sha256/useUploadQueue/UploadSections）、`MediaDetail`（usePhotoGestures/parts）、`TvPage`（tv/TvControls/useTvInput）、`Timeline`（layout/ArchivePanel）、`DisplaySettings`（Content 复用给移动端更多抽屉）、`components/ui/{Sheet,ActionSheet,Toast}`。
+- **界面要点**：深空影院（dark）/ Apple 浅色（light）三态主题 + 大字模式；顶栏（桌面完整工具 + 4 档网格密度菜单，手机仅品牌 + 搜索 + 更多抽屉）；手机底部 4 等分 Tab；首页网络中英文语录 + Hero + 内容架；搜索命令面板 / 年月跳转浮层；详情当前图片毛玻璃背景 + 照片圆角与收小的边缘发光 + 桌面侧栏 / 手机操作条 + 移动端视频左右滑动切换；TV 全屏 contain、AnimatePresence 交叉过渡、悬浮自动隐藏毛玻璃控制栏；一起看同款影院风格；家庭页片单 + 动态；上传页 App 式暂存宫格；后台 macOS 系统设置风格（零模糊 / 动画）。
+
+## 约定（不要改）
+
+- 架构：`api`（不写 SQL）→ `service` → `repository`；新查询带 `visible_media_condition`（`deleted_at IS NULL AND live_companion_of IS NULL`）。
+- 技术：Rust edition 2024 / 1.100.1；axum 0.8 显式 features；tokio full；React 19 + TS + Vite；依赖只用 USTC / npmmirror；无外部 CDN；无 Python；ffmpeg 在 `tools/ffmpeg/`。
+- 界面：浏览者端不出现标签 / 整理概念；原文件不可改（上传原字节落盘；缩略图 `data/thumbs/`、代理 `data/proxies/`、实况 `data/live/`、回收站 `data/trash/`）。已发布迁移不可修改。
+- 数据目录：`data/`、`uploads/` 是用户真实数据，**不要删**；`web/data`、`web/uploads` 为旧误启动备份（未确认归属，保留由用户手动处理）。
+- 构建 / 验证：结论必须实跑，未验证单列；临时文件放项目外（`%TEMP%`）并清理；前端改动先 `cd web && npm run build`；release 从项目根构建并复制根目录（占用时 `CARGO_TARGET_DIR=target2`，不杀用户进程）；每轮更新 `README.md` + `PROGRESS.md`（保持精简，不堆叠重复 changelog）。
+
+## 验证记录
+
+- **后端（2026-12-17）**：`cargo test` 74 单测 + 23 集成测试通过；`cargo clippy --all-targets -- -D warnings` 通过；`cargo fmt --check` 通过。
+- **前端（2026-12-17）**：Vitest 6 个文件 20 项通过（sha256 / 上传传输 / 天气开关 / 网格密度布局等）；`npm run build` 通过；`dist` 含 `manifest.webmanifest` / `sw.js` 且注入版本指纹。
+- **无头 Edge CDP 验证**（临时数据副本 + `target/debug/shiguang.exe`，端口 8799 / 9223，验证后停止进程并清理 `%TEMP%`）：
+  - 桌面 / 手机、深 / 浅主题：首页、搜索、年月跳转、详情（照片 / 视频 / 实况）、家庭、上传口令门、后台、TV、一起看、更多抽屉、网格密度菜单（1440px 下 10 / 8 / 6 / 5 列）；
+  - TV：控制栏毛玻璃计算样式（`rgba(12,17,27,.44)` + `blur(30px) saturate(1.8)`）、浅色主题下保持深色高对比、图片 / 视频铺满视口、交叉过渡无全屏模糊滤镜；
+  - 移动端：视频左右滑动切换（CDP 触摸事件 58 ↔ 57）、旧悬浮切换按钮已移除、顶栏仅保留靠右的搜索 + 更多；
+  - 浅色液态毛玻璃与时段背景：`data-daypart`、背景渐变 / 颗粒计算样式与截图核对。
+- **未验证 / 待真机**：真实 iPhone Safari 相册多选 / 录像 / 全屏旋转 / Live Photo；Android / 电视 / 遥控器 / Safari / Firefox；桌面 Edge 竖屏视频黑屏复测；HEIF EXIF/GPS 与非标准 Motion Photo；10 万级性能基准（用户明确排除）。
+
+## 变更要点（2026-12-17）
+
+- **后端拆分与优化**：models / service / api/admin / repository.media / tests/api 模块化；新增写接口限流、按 IP+角色登录锁定、代理失败冷却与 `?force=1` 重试、配额预留、分片清理、备份哈希复核与 pre-* 仅留 5 份、扫描 UUID 头尾缓存、相似照片分桶、索引迁移 0012、PRAGMA 调优、隐藏过滤统一（含 `POST /api/hide/restore`、`GET /api/family/activity`）、`/api/scan` 权限收紧、`/api/health` 隐藏目录；前端 Vitest 与上传节流 / 取消 / PWA 版本指纹。
+- **界面重构「星轨 Orbit」**：双主题 + 大字模式、新 Logo / PWA 图标、桌面顶栏与手机 4 Tab、Hero / 内容架 / 长按 ActionSheet / 多选批量操作 / 隐藏撤销、详情毛玻璃背景 + 侧栏 / 手机操作条、家庭双段、上传暂存宫格、后台 macOS 风格；删除全部天气背景（天气仅保留 TV 右上角）。
+- **后续修复与打磨**：
+  - 详情 / TV / 一起看：当前图片毛玻璃背景、照片圆角 + 小幅边缘发光（无 1px 亮边）、TV 去盒子全屏铺满 + 透明视频无黑边 + Ken Burns + AnimatePresence 过渡（去掉全屏模糊滤镜修复网格闪烁）、TV 玻璃控制栏与浅色下按钮可见、一起看全屏影院化、卡片悬停移除旧 tvOS 白描边。
+  - 首页 / 工具：网络随机中英文语录、网格密度 4 档菜单（超紧凑 / 紧凑 / 舒适 / 宽松）、搜索命令面板、年月跳转浮层、上传页移动端宫格布局修复与 WebCrypto 秒传预检查恢复、移动端视频滑动切换（移除遮挡按钮与文字提示）、移动端顶栏精简为品牌 + 搜索 + 更多抽屉。
+  - 视觉：深空渐变 + 时段感知配色 + 胶片颗粒背景（`?daypart=` 可预览）；Apple 浅色细节打磨（中性灰底、纯色蓝按钮、iOS 分段 / 开关绿、卡片 / 表单 / 家庭 / 上传 / 详情）；浅色液态毛玻璃增强（高模糊 / 高饱和 / 通透白 / 高光描边，覆盖玻璃类与顶栏 / Dock / 抽屉 / 弹层 / 详情面板按钮）；后台保持零模糊以保证速度。
+- **2026-12-19 浅色详情顶栏**：浅色模式详情页（照片 / 视频预览）顶栏不再套用顶栏毛玻璃底（透明无模糊 / 无描边 / 无阴影），与深色一致只保留悬浮返回与操作按钮；普通顶栏仍保持浅色液态毛玻璃。
+- **2026-12-19 部署模式切换**：新增 `SHIGUANG_DEPLOY_MODE=public|intranet`（默认 public）。intranet：后台/上传/触发扫描免口令、关闭 IP 限流、后台页显示「内网免密」且无退出登录；仍保留按设备隐藏过滤（匿名请求不算后台凭据）。public：强制 `SHIGUANG_ADMIN_PASSWORD` ≥8 位否则启动失败；两种模式均补充集成测试（25 项）。新增 `LEARNING.md` 项目学习路线与源码导读、`DEPLOYMENT.md` 部署运维手册（模式切换、反向代理示例、备份恢复 SOP、故障排查、上线安全检查、全面审阅清单见 `LEARNING.md` 第 8 节）。
+- **2026-12-19 安全加固与 Docker**：`SHIGUANG_BIND`（public 默认 127.0.0.1 / intranet 0.0.0.0）；`SHIGUANG_TRUST_PROXY` + `src/client_ip.rs`（可信代理下 X-Forwarded-For 真实 IP、X-Forwarded-Proto 识别 HTTPS → Secure Cookie + HSTS）；写接口同源校验（Origin / Sec-Fetch-Site，跨站 403 / 40301）；可选浏览端口令 `SHIGUANG_VIEWER_PASSWORD`（Role::Viewer、`/api/viewer/session|login|logout`、前端 ViewerGate，admin/upload 独立）；`SHIGUANG_LOG_KEEP_DAYS` 旧日志清理；SIGTERM 优雅退出 + 退出时 `wal_checkpoint(TRUNCATE)`；缩略图解码宽高 20k / 内存 256MB 上限 + 4 路并发信号量、透明图合成白底；`Config::for_test`；Dockerfile / docker-compose.yml / docker-compose.caddy.yml / deploy/{Caddyfile,nginx.conf.example}（内置 ffmpeg，非 root）；修复队列测试受并发扫描 id 顺序影响的偶发失败。集成测试 28 项 + 新增单测。
+
+## 下一步建议
+
+1. 真机验收上传 / 播放 / Live Photo / 移动端手势与真实电视遥控器；复测桌面 Edge 竖屏视频黑屏。
+2. 上传跨设备传输队列 / 断点恢复、细粒度限流；相似照片更多维度（模糊 / 连拍）与批量整理操作。
+3. Windows 托盘图标 / 系统服务化；PWA 离线 API 缓存策略增强；视频卡片静音预览；后台视觉继续收敛。
+4. 补充前端自动化 E2E（Playwright / Edge CDP 脚本固化）与更多交互 / 上传边界测试。
+

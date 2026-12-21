@@ -1,0 +1,27 @@
+//! 业务层：扫描、元数据解析、缩略图、时间轴分页。接口层只调这里，不直接写 SQL。
+
+pub mod auth;
+pub mod auto_collection;
+pub mod auto_tag;
+pub mod backup;
+pub mod collection;
+pub mod hash;
+pub mod hidden;
+pub mod home;
+pub mod interaction;
+pub mod live;
+pub mod media;
+pub mod metadata;
+pub mod post;
+pub mod proxy;
+pub mod rate_limit;
+pub mod scanner;
+pub mod search;
+pub mod similar;
+pub mod tag;
+pub mod thumbnail;
+pub mod trash;
+pub mod tv;
+pub mod upload;
+pub mod video;
+pub mod watcher;

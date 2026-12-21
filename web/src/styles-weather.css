@@ -1,0 +1,260 @@
+/* ==========================================================================
+ * 天气切换器（可折叠展开）+ 纯光晕鼠标光晕
+ * ========================================================================== */
+
+/* ---------- 天气切换器：收起 = 一枚胶囊；展开向左侧滑出四个选项 ---------- */
+.weather-switch {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.weather-options {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(28, 28, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(12px) scale(0.96);
+  transform-origin: right center;
+  pointer-events: none;
+  transition:
+    max-width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+    padding 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.24s ease,
+    transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.2s ease;
+}
+
+.weather-switch.is-open .weather-options {
+  max-width: 340px;
+  padding: 4px;
+  border-color: rgba(255, 255, 255, 0.1);
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.weather-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(28, 28, 32, 0.72);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  color: #f5f5f7;
+  font-family: var(--font-ui, system-ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.15s ease;
+}
+
+.weather-toggle:hover {
+  background: rgba(52, 52, 58, 0.82);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.weather-toggle:active {
+  transform: scale(0.95);
+}
+
+.weather-toggle__icon,
+.weather-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.weather-toggle__chev {
+  opacity: 0.55;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.weather-switch.is-open .weather-toggle__chev {
+  transform: rotate(180deg);
+}
+
+.weather-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(235, 235, 245, 0.58);
+  font-family: var(--font-ui, system-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.15s ease;
+}
+
+.weather-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.weather-btn.is-active {
+  background: #f5f5f7;
+  color: #0a0a0c;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
+.weather-btn:active {
+  transform: scale(0.94);
+}
+
+/* 手机：悬浮在底部 Tab 栏上方，收起只显示当前天气图标，展开为四个圆形图标按钮 */
+@media (max-width: 768px) {
+  .weather-switch {
+    right: 14px;
+    bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+    gap: 6px;
+  }
+
+  .weather-toggle {
+    height: 42px;
+    padding: 0 11px;
+    gap: 0;
+  }
+
+  .weather-toggle__label,
+  .weather-toggle__chev {
+    display: none;
+  }
+
+  .weather-options {
+    gap: 2px;
+  }
+
+  .weather-switch.is-open .weather-options {
+    max-width: 240px;
+  }
+
+  .weather-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .weather-btn__label {
+    display: none;
+  }
+
+  .weather-btn__icon {
+    display: inline-flex;
+  }
+
+  /* 覆盖旧版「手机隐藏 .weather-btn span」规则：图标必须显示，文字隐藏 */
+  .weather-switch .weather-toggle__icon,
+  .weather-switch .weather-btn__icon {
+    display: inline-flex !important;
+  }
+
+  .weather-switch .weather-toggle__label,
+  .weather-switch .weather-toggle__chev,
+  .weather-switch .weather-btn__label {
+    display: none !important;
+  }
+}
+
+/* ---------- 鼠标光晕：只保留柔和暖色光晕（没有中心亮点） ---------- */
+.cursor-halo,
+.cursor-core {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 9990;
+  opacity: 0;
+  border-radius: 50%;
+  will-change: transform;
+  mix-blend-mode: screen;
+  transition: opacity 0.32s ease;
+}
+
+.cursor-halo::before,
+.cursor-core::before {
+  display: none !important;
+}
+
+.cursor-halo {
+  width: 160px;
+  height: 160px;
+  margin: -80px 0 0 -80px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 214, 150, 0.26) 0%,
+    rgba(255, 190, 120, 0.16) 26%,
+    rgba(255, 180, 110, 0.07) 52%,
+    rgba(255, 180, 110, 0.02) 66%,
+    rgba(255, 180, 110, 0) 74%
+  );
+  filter: blur(8px);
+  transition:
+    opacity 0.32s ease,
+    scale 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.cursor-core {
+  display: none !important;
+}
+
+html.cursor-glow-on .cursor-halo {
+  opacity: 1;
+}
+
+html.cursor-glow-hot .cursor-halo {
+  scale: 1.16;
+}
+
+html.cursor-glow-down .cursor-halo {
+  scale: 0.86;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .cursor-halo,
+  .cursor-core {
+    display: none;
+  }
+}

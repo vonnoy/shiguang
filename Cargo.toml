@@ -1,0 +1,94 @@
+[package]
+name = "shiguang"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+description = "拾光 — 家庭回忆流（本地单二进制服务）"
+publish = false
+
+[lib]
+name = "shiguang"
+path = "src/lib.rs"
+
+[[bin]]
+name = "shiguang"
+path = "src/main.rs"
+
+[dependencies]
+# --- Web 框架 ---
+# 默认特性已含: form / http1 / json / matched-path / original-uri / query / tokio / tower-log / tracing
+# 这里额外显式写出用到的特性；macros 提供 #[debug_handler] 等调试宏
+axum = { version = "0.8", features = [
+    "http1",
+    "http2",
+    "json",
+    "query",
+    "matched-path",
+    "original-uri",
+    "tokio",
+    "tower-log",
+    "tracing",
+    "macros",
+    "multipart",
+] }
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io"] } # ReaderStream：流式发送大文件/视频
+tower-http = { version = "0.6", features = ["cors", "trace"] } # CORS 预留 + 请求日志
+
+# --- 数据库 ---
+# 只用运行时 sqlx::query* / query_as，不用 query! 编译期检查宏，所以编译不需要 DATABASE_URL。
+# macros 特性是为了 sqlx::migrate! 宏能读取 migrations/ 目录。
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "chrono", "macros", "migrate"] }
+
+# --- 序列化 / 时间 ---
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+
+# --- 媒体处理 ---
+# HEIC/HEIF 不在 image crate 支持范围内，走 ffmpeg 兜底
+image = { version = "0.25", default-features = false, features = [
+    "jpeg",
+    "png",
+    "gif",
+    "webp",
+    "bmp",
+    "tiff",
+] }
+kamadak-exif = "0.6" # EXIF 拍摄时间 / 方向（库名是 exif）
+mime_guess = "2"
+
+# --- 扫描 ---
+walkdir = "2"
+notify = "8" # 文件监听：媒体目录有新文件时自动触发增量扫描（阶段二新入库横幅）
+
+# --- 静态托管 ---
+# 把 web/dist 构建产物嵌进二进制：单个 exe 拷到任何媒体目录都能跑
+rust-embed = "8"
+
+# --- 基础设施 ---
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-appender = "0.2"
+dotenvy = "0.15"
+h3 = "0.0.9"
+h3-quinn = "0.0.12"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+bytes = "1.12.2"
+http-body = "1.1.0"
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] } # HTTP/3 适配器里 oneshot 调用 axum Router
+uuid = { version = "1.29.3", features = ["v4", "v7"] }
+sha2 = "0.10"
+quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring", "log"] }
+axum-server = { version = "0.9.2", features = ["tls-rustls-ring"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 2

@@ -1,0 +1,324 @@
+//! ffmpeg / ffprobe 客户端：所有外部媒体工具进程调用都集中在这里。
+//!
+//! 路径来自 `Config`；对外提供元数据探测、照片解码、取帧缩略图、预览视频转码四类操作。
+//! 超时 / 启动失败 / 非零退出码统一返回 typed 的 `FfmpegError`。
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+
+use serde_json::Value;
+use thiserror::Error;
+
+use crate::config::Config;
+use crate::service::video::{VideoMeta, parse_probe_json};
+
+/// ffmpeg 进程调用错误。
+#[derive(Debug, Error)]
+pub enum FfmpegError {
+    #[error("没有可用的 ffmpeg")]
+    Unavailable,
+    #[error("ffmpeg 执行超时（{0} 秒）")]
+    Timeout(u64),
+    #[error("启动 ffmpeg 失败：{0}")]
+    Spawn(#[from] std::io::Error),
+    #[error("ffmpeg 退出码 {code:?}：{stderr}")]
+    Exit { code: Option<i32>, stderr: String },
+    #[error("ffmpeg 没有产出文件")]
+    NoOutput,
+}
+
+/// 预览视频转码参数（v3 代理规格）：H.264 Main@4.0 / 30fps / 宽≤1920 高≤1080 / AAC / faststart。
+/// 部分桌面硬件解码器对竖屏高分辨率或 High@4.2 会黑屏但有声音，所以保守取 Main@4.0。
+const PREVIEW_VIDEO_ARGS: &[&str] = &[
+    "-c:v",
+    "libx264",
+    "-profile:v",
+    "main",
+    "-level",
+    "4.0",
+    "-preset",
+    "faster",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-vf",
+    "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "128k",
+    "-movflags",
+    "+faststart",
+];
+
+/// ffmpeg / ffprobe 客户端。
+#[derive(Clone)]
+pub struct FfmpegClient {
+    ffmpeg: Option<PathBuf>,
+    ffprobe: Option<PathBuf>,
+}
+
+impl FfmpegClient {
+    pub fn from_config(config: &Config) -> Self {
+        Self {
+            ffmpeg: config.ffmpeg.clone(),
+            ffprobe: config.ffprobe.clone(),
+        }
+    }
+
+    pub fn new(ffmpeg: Option<PathBuf>, ffprobe: Option<PathBuf>) -> Self {
+        Self { ffmpeg, ffprobe }
+    }
+
+    pub fn has_ffmpeg(&self) -> bool {
+        self.ffmpeg.is_some()
+    }
+
+    pub fn has_ffprobe(&self) -> bool {
+        self.ffprobe.is_some()
+    }
+
+    // ---------- ffprobe ----------
+
+    /// 读取视频元数据（时长、宽高、编码、拍摄时间、容器 location 标签）。
+    /// 失败返回 None，上层用文件 mtime 兜底。
+    pub async fn probe(&self, file: &Path) -> Option<VideoMeta> {
+        let json = self
+            .run_ffprobe(
+                &[
+                    "-v",
+                    "error",
+                    "-print_format",
+                    "json",
+                    "-show_format",
+                    "-show_streams",
+                ],
+                file,
+                Duration::from_secs(20),
+            )
+            .await?;
+        Some(parse_probe_json(&json))
+    }
+
+    /// 读取 HEIC Tile Grid 的完整尺寸（`-show_stream_groups`），失败返回 None。
+    pub async fn probe_stream_group_size(&self, file: &Path) -> Option<(i64, i64)> {
+        let json = self
+            .run_ffprobe(
+                &[
+                    "-v",
+                    "error",
+                    "-print_format",
+                    "json",
+                    "-show_stream_groups",
+                ],
+                file,
+                Duration::from_secs(10),
+            )
+            .await?;
+        let comp = json.pointer("/stream_groups/0/components/0")?;
+        let w = comp.get("width").and_then(|v| v.as_i64())?;
+        let h = comp.get("height").and_then(|v| v.as_i64())?;
+        (w > 0 && h > 0).then_some((w, h))
+    }
+
+    async fn run_ffprobe(&self, args: &[&str], file: &Path, timeout: Duration) -> Option<Value> {
+        let ffprobe = self.ffprobe.as_deref()?;
+        let output = tokio::time::timeout(
+            timeout,
+            tokio::process::Command::new(ffprobe)
+                .args(args)
+                .arg(file)
+                .kill_on_drop(true)
+                .output(),
+        )
+        .await
+        .ok()?
+        .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        serde_json::from_slice(&output.stdout).ok()
+    }
+
+    // ---------- ffmpeg ----------
+
+    /// 把照片（如 HEIC）解码成一张完整 JPEG；不传 `-vf`（HEIC tile grid 在 ffmpeg 内部需要复杂滤镜图）。
+    pub async fn decode_photo_to_jpeg(
+        &self,
+        src: &Path,
+        out_jpeg: &Path,
+    ) -> Result<(), FfmpegError> {
+        let mut args: Vec<OsString> = vec!["-y".into(), "-v".into(), "error".into(), "-i".into()];
+        args.push(src.into());
+        args.extend(
+            ["-frames:v", "1", "-q:v", "2", "-update", "1"]
+                .iter()
+                .map(OsString::from),
+        );
+        args.push(out_jpeg.into());
+
+        let output = self.run_ffmpeg(&args, 60).await?;
+        check_exit(&output)?;
+        if !out_jpeg.is_file() {
+            return Err(FfmpegError::NoOutput);
+        }
+        Ok(())
+    }
+
+    /// 取一帧生成缩略图（视频首帧或 image crate 不支持的图片）；输出文件必须以 .jpg 结尾。
+    pub async fn extract_thumbnail_frame(
+        &self,
+        src: &Path,
+        out_jpeg: &Path,
+        max_edge: u32,
+    ) -> Result<(), FfmpegError> {
+        let scale = format!("scale=w='min({max_edge},iw)':h=-2");
+        let mut args: Vec<OsString> = vec!["-y".into(), "-v".into(), "error".into(), "-i".into()];
+        args.push(src.into());
+        args.extend(["-frames:v", "1", "-vf"].iter().map(OsString::from));
+        args.push(scale.into());
+        args.extend(["-q:v", "4", "-update", "1"].iter().map(OsString::from));
+        args.push(out_jpeg.into());
+
+        let output = self.run_ffmpeg(&args, 30).await?;
+        check_exit(&output)?;
+        Ok(())
+    }
+
+    /// 转码浏览器预览 MP4，直接写到 `out`（临时文件与原子改名由调用方负责）。
+    pub async fn transcode_preview_video(
+        &self,
+        src: &Path,
+        out: &Path,
+        timeout_secs: u64,
+    ) -> Result<(), FfmpegError> {
+        let mut args: Vec<OsString> = vec!["-y".into(), "-v".into(), "error".into(), "-i".into()];
+        args.push(src.into());
+        args.extend(PREVIEW_VIDEO_ARGS.iter().map(OsString::from));
+        args.push(out.into());
+
+        let output = self.run_ffmpeg(&args, timeout_secs).await?;
+        check_exit(&output)?;
+        if !out.is_file() {
+            return Err(FfmpegError::NoOutput);
+        }
+        Ok(())
+    }
+
+    /// 转码预览 MP4，并通过回调持续上报 0..=100 的进度百分比（-progress pipe:1）。
+    pub async fn transcode_preview_video_progress(
+        &self,
+        src: &Path,
+        out: &Path,
+        timeout_secs: u64,
+        duration_ms: Option<i64>,
+        progress: Arc<dyn Fn(u8) + Send + Sync>,
+    ) -> Result<(), FfmpegError> {
+        let ffmpeg = self.ffmpeg.as_deref().ok_or(FfmpegError::Unavailable)?;
+        let mut args: Vec<OsString> = vec![
+            "-y".into(),
+            "-v".into(),
+            "error".into(),
+            "-i".into(),
+            src.into(),
+            "-progress".into(),
+            "pipe:1".into(),
+            "-nostats".into(),
+        ];
+        args.extend(PREVIEW_VIDEO_ARGS.iter().map(OsString::from));
+        args.push(out.into());
+
+        let mut child = tokio::process::Command::new(ffmpeg)
+            .args(&args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()?;
+        let stdout = child.stdout.take();
+        let stderr = child.stderr.take();
+        let total_us = duration_ms.filter(|d| *d > 0).map(|d| d as f64 * 1000.0);
+        let progress_cb = progress.clone();
+        let out_task = tokio::spawn(async move {
+            let Some(stdout) = stdout else { return };
+            let mut lines = BufReader::new(stdout).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let Some((key, val)) = line.split_once('=') else {
+                    continue;
+                };
+                if !matches!(key.trim(), "out_time_us" | "out_time_ms") {
+                    continue;
+                }
+                let Ok(us) = val.trim().parse::<f64>() else {
+                    continue;
+                };
+                if let Some(total) = total_us {
+                    let pct = ((us / total) * 100.0).clamp(0.0, 100.0) as u8;
+                    progress_cb(pct);
+                }
+            }
+        });
+        let err_task = tokio::spawn(async move {
+            let mut buf = String::new();
+            if let Some(mut stderr) = stderr {
+                let _ = stderr.read_to_string(&mut buf).await;
+            }
+            buf
+        });
+
+        let status =
+            match tokio::time::timeout(Duration::from_secs(timeout_secs), child.wait()).await {
+                Ok(res) => res?,
+                Err(_) => {
+                    let _ = child.kill().await;
+                    return Err(FfmpegError::Timeout(timeout_secs));
+                }
+            };
+        let _ = out_task.await;
+        let stderr = err_task.await.unwrap_or_default();
+        if !status.success() {
+            return Err(FfmpegError::Exit {
+                code: status.code(),
+                stderr: stderr.trim().to_string(),
+            });
+        }
+        if !out.is_file() {
+            return Err(FfmpegError::NoOutput);
+        }
+        progress(100);
+        Ok(())
+    }
+
+    async fn run_ffmpeg(
+        &self,
+        args: &[OsString],
+        timeout_secs: u64,
+    ) -> Result<std::process::Output, FfmpegError> {
+        let ffmpeg = self.ffmpeg.as_deref().ok_or(FfmpegError::Unavailable)?;
+        let output = tokio::time::timeout(
+            Duration::from_secs(timeout_secs),
+            tokio::process::Command::new(ffmpeg)
+                .args(args)
+                .kill_on_drop(true)
+                .output(),
+        )
+        .await
+        .map_err(|_| FfmpegError::Timeout(timeout_secs))??;
+        Ok(output)
+    }
+}
+
+fn check_exit(output: &std::process::Output) -> Result<(), FfmpegError> {
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(FfmpegError::Exit {
+        code: output.status.code(),
+        stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+    })
+}

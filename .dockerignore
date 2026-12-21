@@ -1,0 +1,23 @@
+# 构建上下文只保留构建所需文件（Dockerfile 多阶段构建会自己 npm ci / npm run build）
+target
+target2
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+data
+uploads
+photos
+web/node_modules
+web/dist
+web/data
+web/uploads
+tools
+shiguang.exe
+*.db
+*.db-wal
+*.db-shm
+*.sgbackup
+*.log
+PLAN.md
