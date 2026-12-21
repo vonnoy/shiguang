@@ -38,6 +38,13 @@ async fn cors_is_off_by_default_and_on_when_configured() {
             .unwrap(),
         "http://viewer.example.com"
     );
+    // 允许跨域请求携带 Cookie 会话
+    assert_eq!(
+        headers[header::ACCESS_CONTROL_ALLOW_CREDENTIALS]
+            .to_str()
+            .unwrap(),
+        "true"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -94,6 +94,7 @@ export function ViewImage({ item, className = '', alt = '', loading, draggable }
         src={src}
         alt={alt}
         loading={loading}
+        decoding="async"
         draggable={draggable}
         onLoad={() => setStatus('loaded')}
         onError={() => setStatus('error')}

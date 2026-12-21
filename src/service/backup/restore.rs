@@ -24,7 +24,21 @@ async fn validate_pending_db(path: &PathBuf) -> anyhow::Result<()> {
         .fetch_all(&mut conn)
         .await
         .context("校验待恢复数据库失败")?;
+    // 跨版本保护：待恢复库的迁移版本不能高于当前程序内置的最高版本
+    let pending_version: Option<i64> =
+        sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
+            .fetch_one(&mut conn)
+            .await
+            .ok();
     let _ = conn.close().await;
+    let supported = super::latest_migration_version();
+    if let Some(version) = pending_version
+        && version > supported
+    {
+        anyhow::bail!(
+            "待恢复数据库来自更新版本的拾光（数据库版本 {version}，当前程序最高支持 {supported}），请先升级程序"
+        );
+    }
     if rows.len() != 1 || rows[0] != "ok" {
         anyhow::bail!("待恢复数据库完整性检查未通过");
     }

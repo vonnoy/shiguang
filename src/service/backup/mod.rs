@@ -40,6 +40,20 @@ pub(super) struct Manifest {
     pub(super) version: u32,
     pub(super) created_at: i64,
     pub(super) files: Vec<Entry>,
+    /// 备份时数据库已应用到的最新迁移版本（0 = 空库）。
+    /// 旧版本备份没有该字段（None）→ 恢复时跳过版本校验，保持向后兼容。
+    #[serde(default)]
+    pub(super) schema_version: Option<i64>,
+}
+
+/// 当前程序内置迁移的最高版本号。
+pub(super) fn latest_migration_version() -> i64 {
+    sqlx::migrate!("./migrations")
+        .migrations
+        .iter()
+        .map(|m| m.version)
+        .max()
+        .unwrap_or(0)
 }
 
 /// 备份服务：在线快照、归档读写、保留策略与待恢复文件的启动应用。
@@ -214,12 +228,7 @@ impl BackupService {
 
 /// 有尚未执行的迁移且数据库已有数据时，先做一份 SQLite 快照备份。
 pub async fn backup_before_migration(config: &Config, pool: &SqlitePool) -> Result<(), AppError> {
-    let latest = sqlx::migrate!("./migrations")
-        .migrations
-        .iter()
-        .map(|m| m.version)
-        .max()
-        .unwrap_or(0);
+    let latest = latest_migration_version();
     let applied: Option<i64> = sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
         .fetch_one(pool)
         .await

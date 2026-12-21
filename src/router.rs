@@ -15,7 +15,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use rust_embed::RustEmbed;
 use tower_http::compression::CompressionLayer;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::api;
@@ -154,6 +154,9 @@ pub fn build_router(state: AppState) -> Result<Router> {
                 .with_context(|| format!("SHIGUANG_CORS_ALLOW_ORIGIN 不是合法 Origin：{origin}"))?;
             let cors = CorsLayer::new()
                 .allow_origin(hv)
+                // 跨域部署时前端用 credentials: 'include' 携带会话 Cookie（配合前端 client.ts）。
+                // tower-http 要求 allow_credentials(true) 时不能配通配 Any，所以显式列出用到的请求头。
+                .allow_credentials(true)
                 .allow_methods([
                     Method::GET,
                     Method::POST,
@@ -161,7 +164,19 @@ pub fn build_router(state: AppState) -> Result<Router> {
                     Method::PATCH,
                     Method::DELETE,
                 ])
-                .allow_headers(Any);
+                .allow_headers([
+                    header::ACCEPT,
+                    header::AUTHORIZATION,
+                    header::CONTENT_TYPE,
+                    header::IF_NONE_MATCH,
+                    header::IF_RANGE,
+                    header::RANGE,
+                    HeaderName::from_static("x-admin-password"),
+                    HeaderName::from_static("x-request-id"),
+                    HeaderName::from_static("x-upload-password"),
+                    HeaderName::from_static("x-viewer-id"),
+                    HeaderName::from_static("x-viewer-password"),
+                ]);
             app.layer(cors)
         }
         None => app,
@@ -267,10 +282,12 @@ async fn security_headers(req: axum::extract::Request, next: Next) -> Response {
     headers.insert(
         HeaderName::from_static("content-security-policy"),
         HeaderValue::from_static(
+            // connect-src 只放行同源与前端用到的三个外部服务（每日语录、TV 天气），
+            // 不再放开任意 http/https/ws 地址，降低脚本注入后的外传面。
             "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; \
              style-src 'self' 'unsafe-inline'; script-src 'self'; \
-             connect-src 'self' http: https: ws: wss:; font-src 'self' data:; \
-             object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+             connect-src 'self' https://v1.hitokoto.cn https://dummyjson.com https://api.open-meteo.com; \
+             font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
         ),
     );
     resp

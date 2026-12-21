@@ -349,9 +349,17 @@ async fn serve_file(
     }
 
     let range_header = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
+    // If-Range：只有客户端手里的版本仍与当前 ETag 一致时才按 Range 返回 206；
+    // 不一致（文件已更新 / 代理重新生成）则退回 200 返回完整内容，避免拼出损坏的断点续传结果。
+    let if_range_matches = headers
+        .get(header::IF_RANGE)
+        .and_then(|v| v.to_str().ok())
+        .is_none_or(|v| v.trim() == etag);
     let range = match range_header {
-        Some(h) => stream::parse_range(h, len).map_err(|_| AppError::RangeNotSatisfiable(len))?,
-        None => None,
+        Some(h) if if_range_matches => {
+            stream::parse_range(h, len).map_err(|_| AppError::RangeNotSatisfiable(len))?
+        }
+        _ => None,
     };
 
     match range {

@@ -65,3 +65,22 @@ pub async fn checkpoint(pool: &SqlitePool) {
         tracing::debug!("PRAGMA wal_checkpoint 失败：{err}");
     }
 }
+
+/// 长时间运行时的周期性轻度维护：每 12 小时刷新一次查询规划器统计（PRAGMA optimize），
+/// 并做一次 PASSIVE WAL checkpoint（不阻塞读写）。进程退出时仍会做完整维护。
+pub fn spawn_maintenance(pool: SqlitePool) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(12 * 3600));
+        interval.tick().await; // 跳过启动时的立即 tick
+        loop {
+            interval.tick().await;
+            optimize(&pool).await;
+            if let Err(err) = sqlx::query("PRAGMA wal_checkpoint(PASSIVE)")
+                .execute(&pool)
+                .await
+            {
+                tracing::debug!("定期 WAL checkpoint 失败：{err}");
+            }
+        }
+    })
+}

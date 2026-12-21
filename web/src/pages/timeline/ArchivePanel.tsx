@@ -1,5 +1,6 @@
 import { CalendarDays } from 'lucide-react'
 import { CloseButton } from '../../components/IconButtons'
+import { useDialogFocus } from '../../components/ui/useDialogFocus'
 import type { ArchiveYear } from '../../api/types'
 
 interface Props {
@@ -11,9 +12,18 @@ interface Props {
 
 /** 顶部“按年月跳转”浮层：12 个月格，有内容的月份可点。 */
 export function ArchivePanel({ archive, parsedDate, onJump, onClose }: Props) {
+  const panelRef = useDialogFocus<HTMLDivElement>(true)
   return (
     <div className="archive-mask" onClick={() => onClose()}>
-      <div className="archive-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="按年月跳转">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="archive-panel"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="按年月跳转"
+      >
         <div className="archive-panel__head">
           <div className="archive-panel__title">
             <span className="archive-panel__icon" aria-hidden="true">

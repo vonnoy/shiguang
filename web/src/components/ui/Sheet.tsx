@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
+import { useDialogFocus } from './useDialogFocus'
 
 interface SheetProps {
   open: boolean
@@ -32,6 +33,7 @@ export function Sheet({
   className = '',
   showClose = true,
 }: SheetProps) {
+  const panelRef = useDialogFocus<HTMLDivElement>(open)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -59,6 +61,8 @@ export function Sheet({
             onClick={onClose}
           />
           <motion.div
+            ref={panelRef}
+            tabIndex={-1}
             className={`sheet-panel glass ${className}`}
             role="dialog"
             aria-modal="true"

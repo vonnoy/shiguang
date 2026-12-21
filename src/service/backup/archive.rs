@@ -41,10 +41,19 @@ impl BackupService {
                 sha256: hash,
             });
         }
+        // 记录当前数据库的迁移版本：恢复时若备份来自更新版本的程序，直接拒绝，避免旧程序打开新库
+        let schema_version =
+            sqlx::query_scalar::<_, Option<i64>>("SELECT MAX(version) FROM _sqlx_migrations")
+                .fetch_one(&self.pool)
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or(0);
         let manifest = Manifest {
             version: 1,
             created_at,
             files: entries,
+            schema_version: Some(schema_version),
         };
         let manifest_json = serde_json::to_vec(&manifest)
             .map_err(|e| AppError::Internal(anyhow::anyhow!("序列化备份清单失败：{e}")))?;
@@ -230,6 +239,14 @@ pub(super) fn extract_archive(archive: &Path, pending: &Path) -> anyhow::Result<
     if manifest.version != 1 {
         bail!("不支持的备份版本：{}", manifest.version);
     }
+    let supported = super::latest_migration_version();
+    if let Some(schema_version) = manifest.schema_version
+        && schema_version > supported
+    {
+        bail!(
+            "备份来自更新版本的拾光（数据库版本 {schema_version}，当前程序最高支持 {supported}），请先升级程序再恢复"
+        );
+    }
     if !manifest.files.iter().any(|f| f.path == "shiguang.db") {
         bail!("备份里缺少数据库文件");
     }
@@ -303,5 +320,43 @@ mod tests {
         assert!(!safe_archive_path("proxies/a.jpg"));
         assert!(!safe_archive_path("shiguang.db-wal"));
         assert!(!safe_archive_path("tls/../x"));
+    }
+
+    fn write_header_archive(path: &Path, manifest: &Manifest) {
+        let json = serde_json::to_vec(manifest).unwrap();
+        let mut file = File::create(path).unwrap();
+        file.write_all(MAGIC).unwrap();
+        file.write_all(&(json.len() as u32).to_le_bytes()).unwrap();
+        file.write_all(&json).unwrap();
+    }
+
+    #[test]
+    fn legacy_manifest_without_schema_version_still_parses() {
+        let raw = r#"{"version":1,"created_at":1,"files":[]}"#;
+        let manifest: Manifest = serde_json::from_str(raw).unwrap();
+        assert_eq!(manifest.schema_version, None);
+    }
+
+    #[test]
+    fn rejects_backup_from_newer_schema_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("future.sgbackup");
+        let manifest = Manifest {
+            version: 1,
+            created_at: 0,
+            files: vec![Entry {
+                path: "shiguang.db".into(),
+                size: 0,
+                sha256: "0".repeat(64),
+            }],
+            schema_version: Some(super::super::latest_migration_version() + 1),
+        };
+        write_header_archive(&archive, &manifest);
+        let pending = dir.path().join("pending");
+        let err = extract_archive(&archive, &pending).unwrap_err();
+        assert!(
+            format!("{err:#}").contains("更新版本"),
+            "unexpected error: {err:#}"
+        );
     }
 }

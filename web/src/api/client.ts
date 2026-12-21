@@ -104,7 +104,8 @@ export async function apiRequest<T>(path: string, opts: ApiRequestOptions = {}):
       headers,
       // 列表/详情始终回源，避免手机浏览器把旧 JSON 缓存下来导致与电脑看到的不一致
       cache: 'no-store',
-      credentials: 'same-origin',
+      // 同源部署用 same-origin；跨域部署（VITE_API_BASE 指向后端）需要 include 才能带上会话 Cookie
+      credentials: API_BASE ? 'include' : 'same-origin',
       body:
         opts.rawBody !== undefined
           ? opts.rawBody

@@ -150,6 +150,7 @@ async fn main() -> anyhow::Result<()> {
     if let Some(handle) = state.services.backup.spawn_scheduler() {
         background_handles.push(handle);
     }
+    background_handles.push(repository::db::spawn_maintenance(state.pool.clone()));
 
     let (shutdown_kind_tx, mut shutdown_kind_rx) = tokio::sync::oneshot::channel();
     axum::serve(

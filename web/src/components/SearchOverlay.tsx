@@ -4,6 +4,7 @@ import { ChevronRight, FileText, History, Image as ImageIcon, Search, X } from '
 import { apiUrl } from '../api/client'
 import { discoverApi } from '../api/discover'
 import { CloseButton } from './IconButtons'
+import { useDialogFocus } from './ui/useDialogFocus'
 import type { SearchResponse } from '../api/types'
 
 const RECENT_KEY = 'shiguang.recent_searches'
@@ -40,6 +41,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   const [loading, setLoading] = useState(false)
   const [recent, setRecent] = useState<string[]>(() => loadRecent())
   const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useDialogFocus<HTMLDivElement>(open)
 
   useEffect(() => {
     if (!open) return
@@ -105,7 +107,15 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <div className="search-mask" onClick={onClose}>
-      <div className="search-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="搜索">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="search-panel"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="搜索"
+      >
         <div className="search-panel__bar">
           <span className="search-panel__icon" aria-hidden="true">
             <Search size={20} strokeWidth={1.9} />

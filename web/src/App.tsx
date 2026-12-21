@@ -1,9 +1,10 @@
-import { Suspense, lazy } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { Suspense, lazy, type ReactNode } from 'react'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Timeline } from './pages/Timeline'
 import { CollectionPage } from './pages/CollectionPage'
 import { AutoCollectionPage } from './pages/AutoCollectionPage'
 import { PostPage } from './pages/PostPage'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { HideProvider } from './components/HideProvider'
 import { MobileTabBar } from './components/MobileTabBar'
 import { ViewerGate } from './components/ViewerGate'
@@ -19,6 +20,12 @@ const FamilyPage = lazy(() =>
   import('./pages/FamilyPage').then((m) => ({ default: m.FamilyPage })),
 )
 
+/** 路由级错误边界：按路径重置，某一页渲染出错时导航到其它页面即可恢复，不必整页刷新。 */
+function RouteBoundary({ children }: { children: ReactNode }) {
+  const location = useLocation()
+  return <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
+}
+
 /** 普通浏览者界面外壳：隐藏/提示上下文 + 手机底部导航（/tv 电视模式不走这里） */
 function MainShell() {
   return (
@@ -28,23 +35,25 @@ function MainShell() {
           跳到主要内容
         </a>
         <HideProvider>
-          <Suspense fallback={null}>
-            <Routes>
-              <Route path="/" element={<Timeline />} />
-              <Route path="/media/:id" element={<MediaDetailPage />} />
-              {/* 浏览者看到的是"合集"小专题；dimension 只是路由里用来区分同名标签的键 */}
-              <Route path="/collections/:dimension/:value" element={<CollectionPage />} />
-              <Route path="/auto-collections/:id" element={<AutoCollectionPage />} />
-              <Route path="/posts/:id" element={<PostPage />} />
-              {/* 整理者后台：隐藏路由，前台不放链接 */}
-              <Route path="/admin" element={<AdminPage />} />
-              {/* 多端上传（手机相册/相机、电脑文件/文件夹、拖拽） */}
-              <Route path="/upload" element={<UploadPage />} />
-              {/* 家庭：家庭片单 + 家庭动态 */}
-              <Route path="/family" element={<FamilyPage />} />
-              <Route path="*" element={<Timeline />} />
-            </Routes>
-          </Suspense>
+          <RouteBoundary>
+            <Suspense fallback={null}>
+              <Routes>
+                <Route path="/" element={<Timeline />} />
+                <Route path="/media/:id" element={<MediaDetailPage />} />
+                {/* 浏览者看到的是"合集"小专题；dimension 只是路由里用来区分同名标签的键 */}
+                <Route path="/collections/:dimension/:value" element={<CollectionPage />} />
+                <Route path="/auto-collections/:id" element={<AutoCollectionPage />} />
+                <Route path="/posts/:id" element={<PostPage />} />
+                {/* 整理者后台：隐藏路由，前台不放链接 */}
+                <Route path="/admin" element={<AdminPage />} />
+                {/* 多端上传（手机相册/相机、电脑文件/文件夹、拖拽） */}
+                <Route path="/upload" element={<UploadPage />} />
+                {/* 家庭：家庭片单 + 家庭动态 */}
+                <Route path="/family" element={<FamilyPage />} />
+                <Route path="*" element={<Timeline />} />
+              </Routes>
+            </Suspense>
+          </RouteBoundary>
         </HideProvider>
         <MobileTabBar />
       </div>
