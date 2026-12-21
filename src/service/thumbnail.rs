@@ -202,8 +202,15 @@ fn decode_limits() -> image::Limits {
     limits
 }
 
-/// 照片缩略图（阻塞）。先按 EXIF 方向转正，再等比缩小，统一存成 JPEG。
-fn make_photo_thumb(src: &Path, orientation: u16, out: &Path) -> Result<(), String> {
+/// 解码 → 按 EXIF 方向转正 → 等比缩到最长边 max_edge → 写成 JPEG（阻塞）。
+/// 缩略图与「大图显示代理」共用此流程；小图不放大，避免糊。
+pub fn make_display_jpeg(
+    src: &Path,
+    out: &Path,
+    orientation: u16,
+    max_edge: u32,
+    quality: u8,
+) -> Result<(), String> {
     let mut reader = image::ImageReader::open(src)
         .map_err(|e| e.to_string())?
         .with_guessed_format() // 按文件头魔数判断格式，不信任扩展名
@@ -214,12 +221,17 @@ fn make_photo_thumb(src: &Path, orientation: u16, out: &Path) -> Result<(), Stri
         img.apply_orientation(o);
     }
     let (w, h) = (img.width(), img.height());
-    let thumb = if w.max(h) > THUMB_MAX_EDGE {
-        img.thumbnail(THUMB_MAX_EDGE, THUMB_MAX_EDGE)
+    let resized = if w.max(h) > max_edge {
+        img.thumbnail(max_edge, max_edge)
     } else {
-        img // 小图不放大，避免糊
+        img
     };
-    encode_jpeg_atomic(&thumb, out, JPEG_QUALITY)
+    encode_jpeg_atomic(&resized, out, quality)
+}
+
+/// 照片缩略图（阻塞）。先按 EXIF 方向转正，再等比缩小，统一存成 JPEG。
+fn make_photo_thumb(src: &Path, orientation: u16, out: &Path) -> Result<(), String> {
+    make_display_jpeg(src, out, orientation, THUMB_MAX_EDGE, JPEG_QUALITY)
 }
 
 fn encode_jpeg_atomic(img: &DynamicImage, out: &Path, quality: u8) -> Result<(), String> {

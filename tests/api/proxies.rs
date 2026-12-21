@@ -167,3 +167,61 @@ async fn phase7_proxy_heic_hevc_and_live_photo_pairing() {
         "feed 不应出现 Live 伴生视频: {feed_media:?}"
     );
 }
+
+/// 大尺寸照片（最长边 > 2560）生成 2560px JPEG 显示代理：
+/// 避免电视 / 机顶盒 GPU 把超限原图拆成多块纹理时出现黑色网格 / 黑线闪烁；
+/// 小图不受影响，仍然直接返回原图。
+#[tokio::test(flavor = "multi_thread")]
+async fn oversized_photo_gets_bounded_display_proxy() {
+    let tmp = TempDir::new().unwrap();
+    let config = test_config(tmp.path());
+    let media = config.media_dir.clone();
+    write_jpeg(&media.join("big.jpg"), 3000, 2000, [120, 80, 40]);
+    write_jpeg(&media.join("small.jpg"), 800, 600, [120, 80, 40]);
+
+    let state = setup(config).await;
+    let app = router::build_router(state.clone()).unwrap();
+    assert!(state.services.scanner.try_start());
+    let st = wait_scan(&state).await;
+    assert_eq!(st.added, 2, "两张照片都应入库（不依赖 ffmpeg）");
+
+    let ids = media_ids_by_path(&app).await;
+    let big_id = ids["big.jpg"];
+    let small_id = ids["small.jpg"];
+
+    // 小图不需要代理
+    let small = get_json(&app, &format!("/api/media/{small_id}")).await;
+    assert_eq!(small["view_state"], "ready");
+
+    // 大图：先 pending，/view 返回 202；生成完成后返回 2560px JPEG 代理
+    let big = get_json(&app, &format!("/api/media/{big_id}")).await;
+    assert_eq!(
+        big["view_state"], "pending",
+        "超过 2560 的大图应标记为需要生成显示代理: {big}"
+    );
+    assert!(big["view_url"].as_str().unwrap().contains("pv=3"));
+    let (status, _, _) = request(&app, "GET", &format!("/api/media/{big_id}/view"), &[]).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+
+    wait_proxy_ready(&app, big_id).await;
+    let (status, headers, body) =
+        request(&app, "GET", &format!("/api/media/{big_id}/view"), &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers[header::CONTENT_TYPE], "image/jpeg");
+    assert_eq!(&body[..2], &[0xFF, 0xD8]);
+    let decoded = image::load_from_memory(&body).unwrap();
+    assert_eq!(decoded.width().max(decoded.height()), 2560);
+    assert_eq!(decoded.width(), 2560);
+    assert!(
+        (1706..=1707).contains(&decoded.height()),
+        "等比缩放高度应约 1707，实际 {}",
+        decoded.height()
+    );
+
+    // 原文件仍可通过 /file 取回完整原图（3000×2000）
+    let (status, _, original) =
+        request(&app, "GET", &format!("/api/media/{big_id}/file"), &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    let orig = image::load_from_memory(&original).unwrap();
+    assert_eq!((orig.width(), orig.height()), (3000, 2000));
+}

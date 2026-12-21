@@ -81,7 +81,7 @@ cp target/release/shiguang.exe ./shiguang.exe
 
 ### 后端与媒体
 
-- **原文件与预览分离**：原文件不可改（上传原字节落盘为 UUIDv7 + 原扩展名）；缩略图 `data/thumbs/`、代理 `data/proxies/`、实况 `data/live/`、回收站 `data/trash/`。HEIC / HEIF 代理 JPEG 最长边 2560；视频代理 v3：H.264 Main@4.0、30fps、≤1920×1080（`proxies/{id%256}/{id}.v3.mp4`，`&pv=3`）。
+- **原文件与预览分离**：原文件不可改（上传原字节落盘为 UUIDv7 + 原扩展名）；缩略图 `data/thumbs/`、代理 `data/proxies/`、实况 `data/live/`、回收站 `data/trash/`。HEIC / HEIF 与最长边 > 2560 的大图代理 JPEG 最长边 2560（<= 2560 的小图直接返回原图，GIF 保持原样；大图代理用 image crate 解码并应用 EXIF 方向，原文件仍可通过 `/file` 下载）；视频代理 v3：H.264 Main@4.0、30fps、≤1920×1080（`proxies/{id%256}/{id}.v3.mp4`，`&pv=3`）。
 - **扫描 / 媒体**：3 路有限并发扫描、跳过 `data/`/`web/`/隐藏/依赖目录；扫描开始一次载入 path → 媒体行索引；内容 SHA-256 + 照片 dHash（由缩略图计算），刚上传的文件直接复用上传时算好的 SHA-256（不重复整读）；缩略图缺失按需生成 + singleflight，视频缩略图优先取第 1 秒（失败回退第 0 帧）；`thumb/file/view/live` 支持 ETag / 304、`If-Range` + `private, max-age=86400`；代理并发 2、`-progress` 百分比、磁盘检查、失败冷却（`?force=1` 重试）、LRU 缓存上限；ffmpeg / ffprobe 全局并发预算（按 CPU 核数 1~4）；Live Photo（iOS 同名 / UUID 配对 + Android Motion Photo 提取）。
 - **上传**：multipart 流式写盘（`.part` → UUIDv7）、扩展名与魔数校验、4GB/文件、并发槽位、磁盘余量、单 IP 限流、总容量配额（预留防并发超卖）；安全上下文（HTTPS / localhost）≤128MB 走 `/api/upload/check` 秒传预检查；>4MB 分片上传（8MB/片、会话持久化、同指纹续传、单片重试、取消清理）；重复内容服务端复用已有文件。iOS 兼容（原生事件、透明 input、轮询兜底、录像不强制低清 capture）。
 - **搜索**：FTS5 trigram（≥3 字符），短词回退 LIKE。
@@ -92,7 +92,7 @@ cp target/release/shiguang.exe ./shiguang.exe
 - **HTTP/3**：`src/tls.rs` 自签证书（主机名 / 出口 IP 变化自动重签）+ `SHIGUANG_TLS_CERT/KEY`；`src/http3.rs` h3 + quinn + rustls(ring)，同端口 TCP HTTPS + UDP HTTP/3（BBR、并发流 64/16、`max_incoming=256`、退出 CONNECTION_CLOSE），Alt-Svc。
 - **运维**：`tracing-appender` 按天滚动日志、JSON 日志、`X-Request-Id`；`/api/health`（目录路径仅 admin）；启动 `quick_check`、迁移前快照、运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint、退出 `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（SIGTERM / Ctrl+C / Windows 关闭控制台·注销·关机均走优雅退出）、单实例文件锁、SQLite WAL + 性能 PRAGMA；`tools/check.ps1` 一键检查；`tools/install-autostart.ps1` 登录自启计划任务（需手动运行）。
 - **静态资源交付**：嵌入资源零拷贝 + 基于内容的 ETag/304（Static 模式按 mtime+size）；HTML / JS / CSS / JSON 按 `Accept-Encoding` 自动 br / gzip 压缩；前端按 `react` / `motion` / `icons` / `vendor` 拆 chunk 便于长效缓存；`MediaCard` / `PostTile` / `HomeSections` memo 化，卡片操作菜单首次打开才挂载；年月归档数据在面板首次打开时才请求；首页聚合查询并行执行。
-- **电视模式**：`/tv` 全屏轮播（那年今日 / 精选 / 合集混合或单一来源）；照片默认缓慢缩放，>6MP 大图自动改为纯透明度过渡避免电视 GPU 掉瓦片（黑色网格闪烁），视频播完或 60 秒自动翻页，遥控键位 ←→ 切换、空格暂停、1-4 切来源、M 静音、F 全屏、Esc 退出。
+- **电视模式**：`/tv` 全屏轮播（那年今日 / 精选 / 合集混合或单一来源）；照片缓慢缩放（Ken Burns，大图经 2560px 显示代理避免电视 GPU 超大纹理拆块产生黑线闪烁），视频播完或 60 秒自动翻页，遥控键位 ←→ 切换、空格暂停、1-4 切来源、M 静音、F 全屏、Esc 退出。
 - **视频播放器**：自研 `VideoPlayer`（详情 / 帖子 / 一起看 / TV 共用）：自绘控制条（进度悬停预览与拖动、倍速、音量、画中画、全屏横屏）、缓冲动画、加载 / 失败重试卡片、键盘快捷键（空格 / K、←→ 5s、↑↓ 音量、M 静音、F 全屏、P 画中画）、移动端单击显隐 / 双击快退快进 10s。
 - **返回保留位置**：时间轴 / 合集 / 自动合集 / 帖子 / 家庭片单按浏览器历史条目保存滚动位置；虚拟时间轴目标超出首屏加载范围时自动续拉分页后定位。
 - **缓存 / 设备**：媒体 URL 带 `?v={created_at}-{mtime}-{file_size}`；JSON API `no-store`；无账号，`X-Viewer-Id` 仅用于设备隐藏与家庭身份。前端路由懒加载、GET 并发去重、列表切换取消、`ErrorBoundary`、请求超时 / Abort、首页轮询隐藏暂停 + 指数退避。
@@ -138,7 +138,7 @@ tools/ffmpeg/     ffmpeg.exe / ffprobe.exe
 ## 测试与验证
 
 ```bash
-cargo test                            # 85 单测 + 28 集成测试
+cargo test                            # 85 单测 + 29 集成测试
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cd web && npm test && npm run build   # Vitest 20 项（6 个文件）+ tsc + Vite

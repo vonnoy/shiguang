@@ -31,6 +31,23 @@ pub fn needs_photo_proxy(path: &str) -> bool {
     PHOTO_PROXY_EXTS.contains(&ext_lower(path).as_str())
 }
 
+/// 照片显示代理的最长边（像素）：与 HEIC 代理规格一致。
+pub const PHOTO_PROXY_MAX_EDGE: u32 = 2560;
+
+/// 照片是否属于「大图」：最长边超过显示代理上限（GIF 动图除外，保留原样）。
+/// 不少电视 / 机顶盒的 GPU 最大纹理边长是 4096，手机原图（4032×3024、3213×5712 等）
+/// 会被浏览器拆成多块纹理再合成，低端 GPU 上会出现黑色网格 / 黑线闪烁。
+/// 统一按 2560px JPEG 显示（原文件仍可通过 /file 下载）即可避开该问题，也大幅降低解码内存。
+pub fn photo_needs_scaled_proxy(row: &MediaRow) -> bool {
+    if ext_lower(&row.path) == "gif" {
+        return false;
+    }
+    match (row.width, row.height) {
+        (Some(w), Some(h)) => w > 0 && h > 0 && w.max(h) > PHOTO_PROXY_MAX_EDGE as i64,
+        _ => false,
+    }
+}
+
 /// 视频是否浏览器可直接播放（保守判断：识别不到编码时按"可以"处理，不折腾老库）。
 pub fn video_is_browser_safe(
     path: &str,
@@ -66,7 +83,7 @@ pub fn preview_dimensions_ok(width: Option<i64>, height: Option<i64>) -> bool {
 /// 这张媒体是否需要（或已经有）显示代理。
 pub fn needs_proxy(row: &MediaRow) -> bool {
     if row.kind == "photo" {
-        needs_photo_proxy(&row.path)
+        needs_photo_proxy(&row.path) || photo_needs_scaled_proxy(row)
     } else {
         if !video_is_browser_safe(
             &row.path,
@@ -303,7 +320,9 @@ impl ProxyService {
     }
 
     async fn generate(&self, row: &MediaRow) -> anyhow::Result<String> {
-        if !self.ffmpeg.has_ffmpeg() {
+        // 视频与 HEIC 需要 ffmpeg；普通大图用 image crate 缩放即可，没有 ffmpeg 也能生成
+        let needs_ffmpeg = row.kind == "video" || needs_photo_proxy(&row.path);
+        if needs_ffmpeg && !self.ffmpeg.has_ffmpeg() {
             anyhow::bail!("没有可用的 ffmpeg");
         }
         let _permit = match self.semaphore.clone().try_acquire_owned() {
@@ -359,28 +378,51 @@ impl ProxyService {
             return Ok(rel);
         }
 
-        // HEIC 必须分两步：先不带滤镜解码（tile grid 需要复杂滤镜图），再缩放。
         self.set_progress(row.id, 30);
-        let full = out.with_extension("full.jpg");
         let tmp = out.with_extension("tmp.jpg");
-        let _ = tokio::fs::remove_file(&full).await;
         let _ = tokio::fs::remove_file(&tmp).await;
-        if let Err(e) = self.ffmpeg.decode_photo_to_jpeg(&src, &full).await {
+        if needs_photo_proxy(&row.path) {
+            // HEIC 必须分两步：先不带滤镜解码（tile grid 需要复杂滤镜图），再缩放。
+            let full = out.with_extension("full.jpg");
             let _ = tokio::fs::remove_file(&full).await;
-            return Err(anyhow::Error::new(e).context("解码照片失败"));
-        }
-        let full_owned = full.clone();
-        let tmp_owned = tmp.clone();
-        let resized = tokio::task::spawn_blocking(move || {
-            thumbnail::resize_file_to_jpeg(&full_owned, &tmp_owned, 2560, 86)
-        })
-        .await
-        .context("缩放照片任务异常");
-        let _ = tokio::fs::remove_file(&full).await;
-        let resized = resized?;
-        if let Err(e) = resized {
-            let _ = tokio::fs::remove_file(&tmp).await;
-            anyhow::bail!("{e}");
+            if let Err(e) = self.ffmpeg.decode_photo_to_jpeg(&src, &full).await {
+                let _ = tokio::fs::remove_file(&full).await;
+                return Err(anyhow::Error::new(e).context("解码照片失败"));
+            }
+            let full_owned = full.clone();
+            let tmp_owned = tmp.clone();
+            let resized = tokio::task::spawn_blocking(move || {
+                thumbnail::resize_file_to_jpeg(&full_owned, &tmp_owned, PHOTO_PROXY_MAX_EDGE, 86)
+            })
+            .await
+            .context("缩放照片任务异常");
+            let _ = tokio::fs::remove_file(&full).await;
+            let resized = resized?;
+            if let Err(e) = resized {
+                let _ = tokio::fs::remove_file(&tmp).await;
+                anyhow::bail!("{e}");
+            }
+        } else {
+            // 普通大图（JPEG / PNG / WebP…）：image crate 直接解码 → 按 EXIF 方向转正 → 缩到 2560
+            let src_owned = src.clone();
+            let tmp_owned = tmp.clone();
+            let resized = tokio::task::spawn_blocking(move || {
+                let orientation = crate::service::metadata::read_photo_meta(&src_owned).orientation;
+                thumbnail::make_display_jpeg(
+                    &src_owned,
+                    &tmp_owned,
+                    orientation,
+                    PHOTO_PROXY_MAX_EDGE,
+                    86,
+                )
+            })
+            .await
+            .context("缩放照片任务异常");
+            let resized = resized?;
+            if let Err(e) = resized {
+                let _ = tokio::fs::remove_file(&tmp).await;
+                anyhow::bail!("{e}");
+            }
         }
         self.set_progress(row.id, 90);
         if !tmp.is_file() {
