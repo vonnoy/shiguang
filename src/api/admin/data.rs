@@ -20,6 +20,7 @@ use crate::models::{
 use crate::state::AppState;
 
 pub(super) async fn list_hidden(State(state): State<AppState>) -> ApiResult<Vec<HiddenGroup>> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::list_hidden");
     Ok(ApiResponse::ok(state.services.hidden.admin_list().await?))
 }
 
@@ -27,6 +28,7 @@ pub(super) async fn restore_hidden(
     State(state): State<AppState>,
     Path((viewer_id, media_id)): Path<(String, i64)>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::restore_hidden");
     state
         .services
         .hidden
@@ -39,12 +41,14 @@ pub(super) async fn delete_media(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::delete_media");
     // 改为移入回收站（软删，默认 30 天内可恢复）
     state.services.trash.admin_trash(id).await?;
     Ok(ApiResponse::ok(()))
 }
 
 pub(super) async fn list_trash(State(state): State<AppState>) -> ApiResult<Vec<TrashItem>> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::list_trash");
     Ok(ApiResponse::ok(state.services.trash.list_trash().await?))
 }
 
@@ -52,6 +56,7 @@ pub(super) async fn restore_trash(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::restore_trash");
     state.services.trash.restore_trash(id).await?;
     Ok(ApiResponse::ok(()))
 }
@@ -60,22 +65,26 @@ pub(super) async fn purge_trash(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::purge_trash");
     state.services.trash.purge_trash(id).await?;
     Ok(ApiResponse::ok(()))
 }
 
 pub(super) async fn empty_trash(State(state): State<AppState>) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::empty_trash");
     let purged = state.services.trash.empty_trash().await?;
     Ok(ApiResponse::ok(json!({ "purged": purged })))
 }
 
 pub(super) async fn health(State(state): State<AppState>) -> ApiResult<HealthOverview> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::health");
     Ok(ApiResponse::ok(state.services.trash.health().await?))
 }
 
 pub(super) async fn list_duplicates(
     State(state): State<AppState>,
 ) -> ApiResult<Vec<DuplicateGroup>> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::list_duplicates");
     Ok(ApiResponse::ok(
         state.services.media.duplicate_groups().await?,
     ))
@@ -90,6 +99,7 @@ pub(super) async fn list_similar(
     State(state): State<AppState>,
     Query(q): Query<SimilarQuery>,
 ) -> ApiResult<Vec<SimilarGroup>> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::list_similar");
     let threshold = q.threshold.unwrap_or(6).clamp(1, 20);
     Ok(ApiResponse::ok(
         state.services.similar.groups(threshold).await?,
@@ -104,6 +114,7 @@ pub(super) async fn batch_trash(
     State(state): State<AppState>,
     Json(body): Json<BatchTrashBody>,
 ) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::batch_trash");
     if body.ids.is_empty() || body.ids.len() > 500 {
         return Err(AppError::BadRequest(
             "ids 数量必须在 1~500 之间".to_string(),
@@ -119,6 +130,7 @@ pub(super) async fn relocate_missing(
     Path(id): Path<i64>,
     mut multipart: Multipart,
 ) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::relocate_missing");
     let row = state.services.media.get_any_visible(id).await?;
     let old_rel = row.path.clone();
     if old_rel.is_empty()
@@ -220,10 +232,12 @@ pub(super) async fn relocate_missing(
 }
 
 pub(super) async fn list_backups(State(state): State<AppState>) -> ApiResult<Vec<BackupFileInfo>> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::list_backups");
     Ok(ApiResponse::ok(state.services.backup.list_backups().await?))
 }
 
 pub(super) async fn create_backup(State(state): State<AppState>) -> ApiResult<BackupFileInfo> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::create_backup");
     Ok(ApiResponse::created(
         state.services.backup.create_backup().await?,
     ))
@@ -233,6 +247,7 @@ pub(super) async fn delete_backup(
     State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::delete_backup");
     state.services.backup.delete_backup(&name).await?;
     Ok(ApiResponse::ok(()))
 }
@@ -241,6 +256,7 @@ pub(super) async fn restore_backup(
     State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::restore_backup");
     state
         .services
         .backup
@@ -256,6 +272,7 @@ pub(super) async fn download_backup(
     State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::download_backup");
     let path = state.services.backup.backup_path(&name)?;
     let file = tokio::fs::File::open(&path).await?;
     let len = file.metadata().await?.len();
@@ -272,6 +289,7 @@ pub(super) async fn download_backup(
 
 /// 导入客户端上传的备份文件（原始二进制请求体），校验后暂存到待恢复目录。
 pub(super) async fn import_backup(State(state): State<AppState>, body: Body) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::import_backup");
     const MAX_IMPORT_BYTES: u64 = 8 * 1024 * 1024 * 1024;
     let backups = state.config.backups_dir();
     tokio::fs::create_dir_all(&backups).await?;
@@ -320,6 +338,7 @@ pub(super) async fn import_backup(State(state): State<AppState>, body: Body) -> 
 }
 
 pub(super) async fn list_missing(State(state): State<AppState>) -> ApiResult<Vec<MissingItem>> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::list_missing");
     Ok(ApiResponse::ok(state.services.trash.list_missing().await?))
 }
 
@@ -327,6 +346,7 @@ pub(super) async fn remove_missing(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::data::remove_missing");
     state.services.trash.remove_missing_record(id).await?;
     Ok(ApiResponse::ok(()))
 }

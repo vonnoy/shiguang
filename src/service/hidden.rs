@@ -48,6 +48,7 @@ impl HiddenService {
 
     /// 浏览者隐藏一张媒体（同一张再次隐藏会更新原因）。
     pub async fn hide(&self, viewer_raw: &str, req: HideRequest) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::hidden::hide");
         let viewer = validate_viewer_id(viewer_raw)?;
         if !REASONS.contains(&req.reason.as_str()) {
             return Err(AppError::BadRequest(format!(
@@ -73,6 +74,7 @@ impl HiddenService {
 
     /// 后台：被隐藏列表，按原因分组（只返回有记录的原因组）。
     pub async fn admin_list(&self) -> Result<Vec<HiddenGroup>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::hidden::admin_list");
         let rows = self.hidden_repo.list_all().await?;
         if rows.is_empty() {
             return Ok(Vec::new());
@@ -116,6 +118,7 @@ impl HiddenService {
 
     /// 后台：恢复某台设备对某张媒体的隐藏（删掉那条隐藏记录）。
     pub async fn admin_restore(&self, viewer_id: &str, media_id: i64) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::hidden::admin_restore");
         if !self.hidden_repo.restore(viewer_id, media_id).await? {
             return Err(AppError::NotFound);
         }
@@ -127,6 +130,7 @@ impl HiddenService {
 impl HiddenService {
     /// 撤销本设备对某张媒体的隐藏（幂等：本来就没隐藏也返回成功）。
     pub async fn unhide(&self, viewer_raw: &str, media_id: i64) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::hidden::unhide");
         let viewer = validate_viewer_id(viewer_raw)?;
         self.hidden_repo.restore(&viewer, media_id).await?;
         tracing::info!(viewer = %viewer, media_id, "浏览者撤销隐藏了一张媒体");

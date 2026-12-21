@@ -43,6 +43,7 @@ impl CollectionRepository {
         &self,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<CollectionAgg>> {
+        let _timing_step = crate::timing::Step::new("repository::collection::list_aggregates");
         let mut sql = String::from(
             "SELECT t.id AS tag_id, t.dimension AS dimension, t.value AS value, \
                     COUNT(m.id) AS count, MAX(m.taken_at) AS latest_taken_at \
@@ -66,6 +67,7 @@ impl CollectionRepository {
 
     /// 标签名 FTS 命中的 tag id 列表。
     pub async fn fts_tag_ids(&self, match_query: &str) -> sqlx::Result<Vec<i64>> {
+        let _timing_step = crate::timing::Step::new("repository::collection::fts_tag_ids");
         query_scalar("SELECT rowid FROM tag_fts WHERE tag_fts MATCH ?")
             .bind(match_query)
             .fetch_all(&self.pool)
@@ -77,6 +79,8 @@ impl CollectionRepository {
         &self,
         match_query: &str,
     ) -> sqlx::Result<Vec<(String, String)>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::collection::fts_collection_meta_keys");
         query_as(
             "SELECT dimension, value FROM collection_meta_fts WHERE collection_meta_fts MATCH ?",
         )
@@ -90,6 +94,7 @@ impl CollectionRepository {
         dimension: &str,
         value: &str,
     ) -> sqlx::Result<Option<CollectionMetaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::collection::get_meta");
         query_as::<_, CollectionMetaRow>(
             "SELECT dimension, value, description, pinned_media_ids_json, updated_at \
              FROM collection_meta WHERE dimension = ? AND value = ?",
@@ -107,6 +112,7 @@ impl CollectionRepository {
         description: &str,
         pinned_media_ids_json: &str,
     ) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::collection::upsert_meta");
         sqlx::query(
             "INSERT INTO collection_meta (dimension, value, description, pinned_media_ids_json, updated_at) \
              VALUES (?, ?, ?, ?, ?) \
@@ -126,6 +132,7 @@ impl CollectionRepository {
     }
 
     pub async fn delete_meta(&self, dimension: &str, value: &str) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::collection::delete_meta");
         sqlx::query("DELETE FROM collection_meta WHERE dimension = ? AND value = ?")
             .bind(dimension)
             .bind(value)
@@ -139,6 +146,7 @@ impl CollectionRepository {
         tag_id: i64,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<i64> {
+        let _timing_step = crate::timing::Step::new("repository::collection::count_tag_media");
         let mut sql = String::from(
             "SELECT COUNT(*) FROM media_tag mt JOIN media m ON m.id = mt.media_id \
              WHERE mt.tag_id = ? AND m.deleted_at IS NULL AND m.live_companion_of IS NULL",
@@ -160,6 +168,7 @@ impl CollectionRepository {
         tag_id: i64,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::collection::newest_media_for_tag");
         let mut sql = format!(
             "SELECT {COLUMNS} FROM media m JOIN media_tag mt ON mt.media_id = m.id \
              WHERE mt.tag_id = ? AND m.deleted_at IS NULL AND m.live_companion_of IS NULL"
@@ -178,6 +187,7 @@ impl CollectionRepository {
 
     /// 按 id 批量取媒体行（顺序不保证，调用方自己重排）。
     pub async fn list_media_by_ids(&self, ids: &[i64]) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::collection::list_media_by_ids");
         if ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -201,6 +211,7 @@ impl CollectionRepository {
         ids: &[i64],
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<i64>> {
+        let _timing_step = crate::timing::Step::new("repository::collection::filter_ids_in_tag");
         if ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -227,6 +238,7 @@ impl CollectionRepository {
     }
 
     pub async fn tag_contains_media(&self, tag_id: i64, media_id: i64) -> sqlx::Result<bool> {
+        let _timing_step = crate::timing::Step::new("repository::collection::tag_contains_media");
         let n: i64 = query_scalar(
             "SELECT COUNT(*) FROM media_tag WHERE tag_id = ? AND media_id = ? \
              AND media_id IN (SELECT id FROM media WHERE deleted_at IS NULL AND live_companion_of IS NULL)",
@@ -247,6 +259,8 @@ impl CollectionRepository {
         desc: bool,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::collection::list_media_page_for_tag");
         let (cursor_cond, order) = if desc {
             (
                 "(?2 IS NULL OR m.taken_at < ?2 OR (m.taken_at = ?2 AND m.id < ?3))",
@@ -293,6 +307,7 @@ pub struct TagMediaRow {
 impl CollectionRepository {
     /// 全部合集的 collection_meta（一次查询）。
     pub async fn list_all_meta(&self) -> sqlx::Result<Vec<CollectionMetaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::collection::list_all_meta");
         query_as::<_, CollectionMetaRow>(
             "SELECT dimension, value, description, pinned_media_ids_json, updated_at \
              FROM collection_meta",
@@ -307,6 +322,8 @@ impl CollectionRepository {
         tag_ids: &[i64],
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<TagMediaRow>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::collection::newest_media_for_tags");
         if tag_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -349,6 +366,8 @@ impl CollectionRepository {
         media_ids: &[i64],
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<(i64, i64)>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::collection::valid_tag_media_pairs");
         if tag_ids.is_empty() || media_ids.is_empty() {
             return Ok(Vec::new());
         }

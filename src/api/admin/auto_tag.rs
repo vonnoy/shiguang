@@ -14,10 +14,12 @@ use crate::models::{
 use crate::state::AppState;
 
 pub(super) async fn auto_tag_status(State(state): State<AppState>) -> ApiResult<AutoTagOverview> {
+    let _timing_step = crate::timing::Step::new("api::admin::auto_tag::auto_tag_status");
     Ok(ApiResponse::ok(state.services.auto_tag.overview()))
 }
 
 pub(super) async fn start_auto_tag(State(state): State<AppState>) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::admin::auto_tag::start_auto_tag");
     let started = state.services.auto_tag.try_start("manual");
     let code = if started {
         StatusCode::ACCEPTED
@@ -33,6 +35,7 @@ pub(super) async fn start_auto_tag(State(state): State<AppState>) -> ApiResult<V
 pub(super) async fn clear_auto_tags(
     State(state): State<AppState>,
 ) -> ApiResult<ClearAutoTagsResponse> {
+    let _timing_step = crate::timing::Step::new("api::admin::auto_tag::clear_auto_tags");
     Ok(ApiResponse::ok(
         state.services.auto_tag.clear_auto_tags().await?,
     ))
@@ -41,6 +44,7 @@ pub(super) async fn clear_auto_tags(
 pub(super) async fn place_candidates(
     State(state): State<AppState>,
 ) -> ApiResult<Vec<PlaceCandidate>> {
+    let _timing_step = crate::timing::Step::new("api::admin::auto_tag::place_candidates");
     Ok(ApiResponse::ok(
         state.services.auto_tag.place_candidates().await?,
     ))
@@ -56,6 +60,7 @@ pub(super) async fn save_places(
     State(state): State<AppState>,
     Json(req): Json<SavePlacesRequest>,
 ) -> ApiResult<SavePlacesResponse> {
+    let _timing_step = crate::timing::Step::new("api::admin::auto_tag::save_places");
     let auto_tag = state.services.auto_tag.clone();
     let places = auto_tag
         .save_places(req.places)

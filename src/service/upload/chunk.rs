@@ -27,6 +27,7 @@ struct ChunkSession {
 
 impl UploadService {
     async fn load_session(&self, id: &str) -> Option<ChunkSession> {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::load_session");
         if !id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') || id.len() > 64 {
             return None;
         }
@@ -36,6 +37,7 @@ impl UploadService {
     }
 
     async fn save_session(&self, session: &ChunkSession) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::save_session");
         let dir = self.sessions_dir();
         tokio::fs::create_dir_all(&dir).await?;
         let path = dir.join(format!("{}.json", session.id));
@@ -52,6 +54,7 @@ impl UploadService {
     }
 
     async fn delete_session(&self, id: &str) {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::delete_session");
         let _ = tokio::fs::remove_file(self.sessions_dir().join(format!("{id}.json"))).await;
     }
 
@@ -78,6 +81,7 @@ impl UploadService {
         size: u64,
         hash: Option<&str>,
     ) -> Option<ChunkSession> {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::find_resumable");
         let dir = self.sessions_dir();
         let Ok(mut rd) = tokio::fs::read_dir(&dir).await else {
             return None;
@@ -128,6 +132,7 @@ impl UploadService {
         fingerprint: &str,
         hash: Option<&str>,
     ) -> Result<ChunkInitResponse, AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::init_chunk");
         if size == 0 {
             return Err(AppError::BadRequest("空文件（0 字节）".to_string()));
         }
@@ -174,6 +179,7 @@ impl UploadService {
 
     /// 追加一片数据；必须从当前偏移连续写入，返回写入后的新偏移。
     pub async fn append_chunk(&self, id: &str, offset: u64, data: &[u8]) -> Result<u64, AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::append_chunk");
         let lock = self.session_lock(id);
         let _guard = lock.lock().await;
         let Some(mut session) = self.load_session(id).await else {
@@ -210,12 +216,15 @@ impl UploadService {
 
     /// 完成分片上传：校验大小/魔数/哈希、复用重复内容并原子落盘。
     pub async fn complete_chunk(&self, id: &str) -> Result<ChunkComplete, AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::complete_chunk");
         let result = self.complete_chunk_locked(id).await;
         self.drop_session_lock(id);
         result
     }
 
     async fn complete_chunk_locked(&self, id: &str) -> Result<ChunkComplete, AppError> {
+        let _timing_step =
+            crate::timing::Step::new("service::upload::chunk::complete_chunk_locked");
         let lock = self.session_lock(id);
         let _guard = lock.lock().await;
         let Some(session) = self.load_session(id).await else {
@@ -309,12 +318,14 @@ impl UploadService {
 
     /// 取消分片上传：删除临时文件与会话。
     pub async fn cancel_chunk(&self, id: &str) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::cancel_chunk");
         let result = self.cancel_chunk_locked(id).await;
         self.drop_session_lock(id);
         result
     }
 
     async fn cancel_chunk_locked(&self, id: &str) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::chunk::cancel_chunk_locked");
         let lock = self.session_lock(id);
         let _guard = lock.lock().await;
         let Some(session) = self.load_session(id).await else {

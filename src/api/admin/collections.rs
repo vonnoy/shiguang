@@ -14,6 +14,7 @@ pub(super) async fn admin_collection(
     State(state): State<AppState>,
     Path((dimension, value)): Path<(String, String)>,
 ) -> ApiResult<AdminCollectionDetail> {
+    let _timing_step = crate::timing::Step::new("api::admin::collections::admin_collection");
     Ok(ApiResponse::ok(
         state
             .services
@@ -28,6 +29,7 @@ pub(super) async fn update_collection(
     Path((dimension, value)): Path<(String, String)>,
     Json(req): Json<UpdateCollectionRequest>,
 ) -> ApiResult<AdminCollectionDetail> {
+    let _timing_step = crate::timing::Step::new("api::admin::collections::update_collection");
     Ok(ApiResponse::ok(
         state
             .services
@@ -39,6 +41,7 @@ pub(super) async fn update_collection(
 pub(super) async fn list_auto_collections(
     State(state): State<AppState>,
 ) -> ApiResult<Vec<AdminAutoCollection>> {
+    let _timing_step = crate::timing::Step::new("api::admin::collections::list_auto_collections");
     Ok(ApiResponse::ok(
         state
             .services
@@ -53,6 +56,7 @@ pub(super) async fn pin_auto_collection(
     Path(id): Path<i64>,
     Json(body): Json<FlagBody>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::collections::pin_auto_collection");
     state
         .services
         .auto_collection
@@ -66,6 +70,7 @@ pub(super) async fn ignore_auto_collection(
     Path(id): Path<i64>,
     Json(body): Json<FlagBody>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::collections::ignore_auto_collection");
     state
         .services
         .auto_collection

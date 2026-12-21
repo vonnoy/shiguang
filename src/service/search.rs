@@ -45,6 +45,7 @@ impl SearchService {
         viewer: Option<&str>,
         now: i64,
     ) -> Result<SearchResponse, AppError> {
+        let _timing_step = crate::timing::Step::new("service::search::search");
         let q = raw_q.trim();
         if q.is_empty() {
             return Ok(SearchResponse {

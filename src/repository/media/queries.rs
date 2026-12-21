@@ -21,6 +21,7 @@ impl MediaRepository {
         desc: bool,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::list_page");
         let mut sql = format!(
             "SELECT {COLUMNS} FROM media WHERE {}",
             visible_media_condition("")
@@ -58,6 +59,7 @@ impl MediaRepository {
     }
 
     pub async fn count(&self) -> sqlx::Result<i64> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::count");
         query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM media WHERE deleted_at IS NULL AND live_companion_of IS NULL",
         )
@@ -74,6 +76,7 @@ impl MediaRepository {
         limit: i64,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::list_stream");
         let mut sql = format!("SELECT {COLUMNS} FROM media");
         let mut binds: Vec<SqlBind> = Vec::new();
         let mut where_parts: Vec<String> = vec![visible_media_condition("")];
@@ -114,6 +117,8 @@ impl MediaRepository {
         limit: i64,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::media::queries::list_by_local_day");
         let mut sql = format!(
             "SELECT {COLUMNS} FROM media WHERE deleted_at IS NULL AND live_companion_of IS NULL \
              AND taken_local_md = ? AND taken_local_year = ?"
@@ -132,6 +137,7 @@ impl MediaRepository {
 
     /// 最新一条媒体（按拍摄时间），"今天没有内容时退到最近一天"用。
     pub async fn latest(&self, exclude_viewer: Option<&str>) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::latest");
         let mut sql = format!(
             "SELECT {COLUMNS} FROM media WHERE {}",
             visible_media_condition("")
@@ -156,6 +162,8 @@ impl MediaRepository {
         max_years: i64,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<(i64, i64)>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::media::queries::on_this_day_years");
         let mut sql = String::from(
             "SELECT taken_local_year, COUNT(*) FROM media \
              WHERE deleted_at IS NULL AND live_companion_of IS NULL \
@@ -182,6 +190,8 @@ impl MediaRepository {
         end: i64,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<String>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::media::queries::paths_created_between");
         let mut sql = String::from(
             "SELECT path FROM media WHERE deleted_at IS NULL AND live_companion_of IS NULL \
              AND created_at >= ? AND created_at < ?",
@@ -200,6 +210,7 @@ impl MediaRepository {
     /// 真删数据库里的媒体行（起正常情况下走软删/回收站；保留给工具/测试用），返回被删的行。
     /// post_media / hidden_media 由外键级联删除；post.cover_media_id 置 NULL。
     pub async fn delete_returning(&self, id: i64) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::delete_returning");
         let sql = format!("DELETE FROM media WHERE id = ? RETURNING {COLUMNS}");
         query_as::<_, MediaRow>(&sql)
             .bind(id)
@@ -209,6 +220,7 @@ impl MediaRepository {
 
     /// 找一张照片的 Live Photo 伴生视频（未删除；正常列表里被排除，只给详情页"实况"用）。
     pub async fn live_companion(&self, photo_id: i64) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::live_companion");
         let sql = format!(
             "SELECT {COLUMNS} FROM media WHERE live_companion_of = ? AND deleted_at IS NULL \
              ORDER BY id ASC LIMIT 1"
@@ -223,6 +235,7 @@ impl MediaRepository {
         &self,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<ArchiveCountRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::archive_counts");
         let mut sql = String::from(
             "SELECT taken_local_year AS year, substr(taken_local_md, 1, 2) AS month, COUNT(*) AS count \
              FROM media \
@@ -245,6 +258,7 @@ impl MediaRepository {
     }
 
     pub async fn list_scan_paths(&self) -> sqlx::Result<Vec<ScanPathRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::list_scan_paths");
         query_as::<_, ScanPathRow>(
             "SELECT id, path, missing_at FROM media WHERE deleted_at IS NULL",
         )
@@ -255,6 +269,8 @@ impl MediaRepository {
     /// 扫描开始时一次性取回全部媒体行（包含回收站），用于在内存里建 path → 行 索引，
     /// 避免逐个文件执行 `find_by_path` 查询。
     pub async fn list_all_for_scan(&self) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::media::queries::list_all_for_scan");
         let sql = format!("SELECT {COLUMNS} FROM media");
         query_as::<_, MediaRow>(&sql).fetch_all(&self.pool).await
     }
@@ -266,6 +282,7 @@ impl MediaRepository {
         row: &MediaRow,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<(Option<MediaRow>, Option<MediaRow>)> {
+        let _timing_step = crate::timing::Step::new("repository::media::queries::neighbors");
         let hidden = if exclude_viewer.is_some() {
             format!(" AND {}", not_hidden_condition("id"))
         } else {
@@ -301,6 +318,8 @@ impl MediaRepository {
         &self,
         bare_web_dirs: bool,
     ) -> sqlx::Result<Vec<IndexedSkippedRow>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::media::queries::list_indexed_with_skipped_dirs");
         let mut sql = String::from(
             "SELECT id, path, thumb_path, proxy_path FROM media \
              WHERE lower(path) LIKE 'web/dist/%' OR lower(path) LIKE 'web/public/%' \

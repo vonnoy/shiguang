@@ -13,6 +13,7 @@ use crate::config::Config;
 
 /// 用 SQLite 只读打开待恢复数据库并做 quick_check，确认文件可正常使用。
 async fn validate_pending_db(path: &PathBuf) -> anyhow::Result<()> {
+    let _timing_step = crate::timing::Step::new("service::backup::restore::validate_pending_db");
     let opts = SqliteConnectOptions::new()
         .filename(path)
         .read_only(true)
@@ -47,6 +48,7 @@ async fn validate_pending_db(path: &PathBuf) -> anyhow::Result<()> {
 
 /// 启动时应用待恢复的备份（在连接数据库之前调用）。返回是否执行了恢复。
 pub async fn apply_pending_restore(config: &Config) -> anyhow::Result<bool> {
+    let _timing_step = crate::timing::Step::new("service::backup::restore::apply_pending_restore");
     let pending = config.data_dir.join(RESTORE_DIR);
     if !pending.join("shiguang.db").is_file() {
         if pending.exists() {
@@ -198,6 +200,8 @@ mod tests {
             upload_rate_per_min: 0,
             write_rate_per_min: 60,
             proxy_fail_cooldown_secs: 300,
+            slow_step_ms: 100,
+            slow_request_ms: 500,
             cors_allow_origin: None,
             web_mode: WebMode::Embed,
             web_dir: Some(root.join("web")),

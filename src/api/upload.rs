@@ -80,6 +80,7 @@ async fn require_upload(
 }
 
 async fn session_status(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::upload::session_status");
     let required = state.services.auth.upload_required();
     let authenticated = !required || state.services.auth.is_authenticated(Role::Upload, &headers);
     Ok(ApiResponse::ok(json!({
@@ -98,6 +99,7 @@ async fn login(
     client: Option<Extension<ClientInfo>>,
     Json(body): Json<PasswordBody>,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::upload::login");
     if !state.services.auth.upload_required() {
         return Ok(ApiResponse::ok(json!({ "ok": true })).into_response());
     }
@@ -118,6 +120,7 @@ async fn logout(
     client: Option<Extension<ClientInfo>>,
     headers: HeaderMap,
 ) -> Response {
+    let _timing_step = crate::timing::Step::new("api::upload::logout");
     let https = client.map(|Extension(c)| c.https).unwrap_or(false);
     state.services.auth.logout(Role::Upload, &headers);
     let mut resp = ApiResponse::ok(json!({ "ok": true })).into_response();
@@ -145,6 +148,7 @@ async fn check_duplicate(
     State(state): State<AppState>,
     Json(body): Json<CheckBody>,
 ) -> ApiResult<UploadCheckResponse> {
+    let _timing_step = crate::timing::Step::new("api::upload::check_duplicate");
     let hash = normalize_hash(&body.hash)?;
     let hit = state.services.upload.find_duplicate(&hash).await?;
     Ok(ApiResponse::ok(match hit {
@@ -163,6 +167,7 @@ pub async fn upload(
     State(state): State<AppState>,
     mut multipart: Multipart,
 ) -> ApiResult<UploadResponse> {
+    let _timing_step = crate::timing::Step::new("api::upload::upload");
     let upload_service = &state.services.upload;
     // 并发槽位：同时处理的上传请求数受限，超出排队等待
     let _slot = upload_service.acquire_slot().await?;
@@ -382,6 +387,7 @@ async fn chunk_init(
     State(state): State<AppState>,
     Json(body): Json<ChunkInitBody>,
 ) -> ApiResult<ChunkInitResponse> {
+    let _timing_step = crate::timing::Step::new("api::upload::chunk_init");
     state.services.upload.check_free_space()?;
     state.services.upload.check_quota(0).await?;
     let hash = match body.hash.as_deref() {
@@ -412,6 +418,7 @@ async fn chunk_append(
     headers: HeaderMap,
     body: Bytes,
 ) -> ApiResult<ChunkProgressResponse> {
+    let _timing_step = crate::timing::Step::new("api::upload::chunk_append");
     let offset = headers
         .get("x-chunk-offset")
         .and_then(|v| v.to_str().ok())
@@ -431,6 +438,7 @@ async fn chunk_complete(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> ApiResult<UploadResponse> {
+    let _timing_step = crate::timing::Step::new("api::upload::chunk_complete");
     let done = state.services.upload.complete_chunk(&id).await?;
     if done.new_file {
         state.services.scanner.ensure_scan_soon();
@@ -443,6 +451,7 @@ async fn chunk_complete(
 }
 
 async fn chunk_cancel(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::upload::chunk_cancel");
     state.services.upload.cancel_chunk(&id).await?;
     Ok(ApiResponse::ok(()))
 }

@@ -36,6 +36,7 @@ impl InteractionRepository {
         target_type: &str,
         target_id: i64,
     ) -> sqlx::Result<Vec<FamilyComment>> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::list_comments");
         query_as::<_, FamilyComment>(
             "SELECT id, target_type, target_id, author, body, created_at \
              FROM family_comment WHERE target_type = ? AND target_id = ? \
@@ -55,6 +56,7 @@ impl InteractionRepository {
         body: &str,
         now: i64,
     ) -> sqlx::Result<FamilyComment> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::add_comment");
         query_as::<_, FamilyComment>(
             "INSERT INTO family_comment (target_type, target_id, author, body, created_at) \
              VALUES (?, ?, ?, ?, ?) \
@@ -78,6 +80,7 @@ impl InteractionRepository {
         viewer: &str,
         now: i64,
     ) -> sqlx::Result<bool> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::toggle_reaction");
         let removed = sqlx::query(
             "DELETE FROM family_reaction \
              WHERE target_type = ? AND target_id = ? AND emoji = ? AND viewer_id = ?",
@@ -112,6 +115,7 @@ impl InteractionRepository {
         target_type: &str,
         target_id: i64,
     ) -> sqlx::Result<Vec<(String, i64)>> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::reaction_counts");
         query_as(
             "SELECT emoji, COUNT(*) AS count FROM family_reaction \
              WHERE target_type = ? AND target_id = ? \
@@ -129,6 +133,7 @@ impl InteractionRepository {
         target_id: i64,
         viewer: &str,
     ) -> sqlx::Result<Vec<String>> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::my_reactions");
         query_scalar(
             "SELECT emoji FROM family_reaction \
              WHERE target_type = ? AND target_id = ? AND viewer_id = ?",
@@ -141,6 +146,7 @@ impl InteractionRepository {
     }
 
     pub async fn list_picks(&self) -> sqlx::Result<Vec<(crate::models::MediaRow, String, i64)>> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::list_picks");
         let sql = format!(
             "SELECT {}, fp.added_by, fp.created_at FROM family_pick fp \
              JOIN media m ON m.id = fp.media_id \
@@ -156,6 +162,7 @@ impl InteractionRepository {
     }
 
     pub async fn pick_count(&self) -> sqlx::Result<i64> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::pick_count");
         query_scalar("SELECT COUNT(*) FROM family_pick")
             .fetch_one(&self.pool)
             .await
@@ -168,6 +175,7 @@ impl InteractionRepository {
         viewer: &str,
         now: i64,
     ) -> sqlx::Result<Option<(bool, i64)>> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::toggle_pick");
         let exists: Option<i64> =
             query_scalar("SELECT id FROM media WHERE id = ? AND deleted_at IS NULL")
                 .bind(media_id)
@@ -214,6 +222,7 @@ pub struct RecentReaction {
 
 impl InteractionRepository {
     pub async fn recent_comments(&self, limit: i64) -> sqlx::Result<Vec<FamilyComment>> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::recent_comments");
         query_as::<_, FamilyComment>(
             "SELECT id, target_type, target_id, author, body, created_at \
              FROM family_comment ORDER BY id DESC LIMIT ?",
@@ -224,6 +233,7 @@ impl InteractionRepository {
     }
 
     pub async fn recent_reactions(&self, limit: i64) -> sqlx::Result<Vec<RecentReaction>> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::recent_reactions");
         query_as::<_, RecentReaction>(
             "SELECT target_type, target_id, emoji, viewer_id, created_at \
              FROM family_reaction ORDER BY created_at DESC, rowid DESC LIMIT ?",
@@ -237,6 +247,7 @@ impl InteractionRepository {
         &self,
         limit: i64,
     ) -> sqlx::Result<Vec<(crate::models::MediaRow, String, i64)>> {
+        let _timing_step = crate::timing::Step::new("repository::interaction::recent_picks");
         let sql = format!(
             "SELECT {}, fp.added_by, fp.created_at FROM family_pick fp \
              JOIN media m ON m.id = fp.media_id \

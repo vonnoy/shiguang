@@ -10,6 +10,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, S
 /// 打开（不存在则创建）SQLite 数据库。
 /// WAL 模式：扫描写库的同时，浏览者读接口不会被阻塞。
 pub async fn connect(db_path: &Path) -> anyhow::Result<SqlitePool> {
+    let _timing_step = crate::timing::Step::new("repository::db::connect");
     let options = SqliteConnectOptions::new()
         .filename(db_path)
         .create_if_missing(true)
@@ -33,6 +34,7 @@ pub async fn connect(db_path: &Path) -> anyhow::Result<SqlitePool> {
 
 /// 跑 migrations/ 下所有还没执行过的 SQL（sqlx 会记录在 _sqlx_migrations 表里，可重复调用）。
 pub async fn migrate(pool: &SqlitePool) -> anyhow::Result<()> {
+    let _timing_step = crate::timing::Step::new("repository::db::migrate");
     sqlx::migrate!("./migrations")
         .run(pool)
         .await
@@ -42,6 +44,7 @@ pub async fn migrate(pool: &SqlitePool) -> anyhow::Result<()> {
 
 /// 快速数据库完整性检查（启动时调用）。
 pub async fn quick_check(pool: &SqlitePool) -> anyhow::Result<bool> {
+    let _timing_step = crate::timing::Step::new("repository::db::quick_check");
     let rows: Vec<String> = sqlx::query_scalar("PRAGMA quick_check")
         .fetch_all(pool)
         .await
@@ -51,6 +54,7 @@ pub async fn quick_check(pool: &SqlitePool) -> anyhow::Result<bool> {
 
 /// 退出时执行 PRAGMA optimize，让查询规划器统计信息保持最新。
 pub async fn optimize(pool: &SqlitePool) {
+    let _timing_step = crate::timing::Step::new("repository::db::optimize");
     if let Err(err) = sqlx::query("PRAGMA optimize").execute(pool).await {
         tracing::debug!("PRAGMA optimize 失败：{err}");
     }
@@ -58,6 +62,7 @@ pub async fn optimize(pool: &SqlitePool) {
 
 /// 退出时把 WAL 合并回主库并截断，避免残留较大的 -wal 文件。
 pub async fn checkpoint(pool: &SqlitePool) {
+    let _timing_step = crate::timing::Step::new("repository::db::checkpoint");
     if let Err(err) = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
         .execute(pool)
         .await

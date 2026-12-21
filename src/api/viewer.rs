@@ -17,6 +17,7 @@ use crate::service::auth::{Role, clear_cookie, session_cookie};
 use crate::state::AppState;
 
 pub async fn session(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::viewer::session");
     let required = state.services.auth.viewer_required();
     let authenticated = !required || state.services.auth.is_authenticated(Role::Viewer, &headers);
     Ok(ApiResponse::ok(json!({
@@ -36,6 +37,7 @@ pub async fn login(
     client: Option<Extension<ClientInfo>>,
     Json(body): Json<PasswordBody>,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::viewer::login");
     if !state.services.auth.viewer_required() {
         return Ok(ApiResponse::ok(json!({ "ok": true })).into_response());
     }
@@ -56,6 +58,7 @@ pub async fn logout(
     client: Option<Extension<ClientInfo>>,
     headers: HeaderMap,
 ) -> Response {
+    let _timing_step = crate::timing::Step::new("api::viewer::logout");
     let https = client.map(|Extension(c)| c.https).unwrap_or(false);
     state.services.auth.logout(Role::Viewer, &headers);
     let mut resp = ApiResponse::ok(json!({ "ok": true })).into_response();

@@ -15,6 +15,7 @@ pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<Vec<AutoCollectionSummary>> {
+    let _timing_step = crate::timing::Step::new("api::auto_collections::list");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state
@@ -30,6 +31,7 @@ pub async fn detail(
     headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> ApiResult<AutoCollectionDetail> {
+    let _timing_step = crate::timing::Step::new("api::auto_collections::detail");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state

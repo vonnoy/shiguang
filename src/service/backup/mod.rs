@@ -69,6 +69,7 @@ impl BackupService {
 
     /// 立即创建一份本地备份，返回文件信息。
     pub async fn create_backup(&self) -> Result<BackupFileInfo, AppError> {
+        let _timing_step = crate::timing::Step::new("service::backup::create_backup");
         let backups = self.config.backups_dir();
         tokio::fs::create_dir_all(&backups).await?;
         let name = archive::unique_backup_name(&backups);
@@ -103,6 +104,7 @@ impl BackupService {
 
     /// 列出本地备份（新的在前）。
     pub async fn list_backups(&self) -> Result<Vec<BackupFileInfo>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::backup::list_backups");
         let dir = self.config.backups_dir();
         let mut out = Vec::new();
         let Ok(mut rd) = tokio::fs::read_dir(&dir).await else {
@@ -145,6 +147,7 @@ impl BackupService {
 
     /// 删除指定本地备份。
     pub async fn delete_backup(&self, name: &str) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::backup::delete_backup");
         archive::validate_backup_name(name)?;
         let path = self.config.backups_dir().join(name);
         if !path.is_file() {
@@ -157,6 +160,7 @@ impl BackupService {
 
     /// 只保留最近 `backup_keep` 份。
     async fn cleanup_old_backups(&self) {
+        let _timing_step = crate::timing::Step::new("service::backup::cleanup_old_backups");
         let keep = self.config.backup_keep.max(1);
         let Ok(list) = self.list_backups().await else {
             return;
@@ -171,12 +175,14 @@ impl BackupService {
 
     /// 从本地备份文件暂存一份恢复内容（下次启动时生效）。
     pub async fn stage_restore_from_backup(&self, name: &str) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::backup::stage_restore_from_backup");
         let path = self.backup_path(name)?;
         self.stage_restore_from_path(&path).await
     }
 
     /// 校验归档并解包到 data/restore-pending/（不覆盖正在使用的数据）。
     pub async fn stage_restore_from_path(&self, archive: &Path) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::backup::stage_restore_from_path");
         let archive = archive.to_path_buf();
         let pending = self.config.data_dir.join(RESTORE_DIR);
         let pending_clone = pending.clone();
@@ -228,6 +234,7 @@ impl BackupService {
 
 /// 有尚未执行的迁移且数据库已有数据时，先做一份 SQLite 快照备份。
 pub async fn backup_before_migration(config: &Config, pool: &SqlitePool) -> Result<(), AppError> {
+    let _timing_step = crate::timing::Step::new("service::backup::backup_before_migration");
     let latest = latest_migration_version();
     let applied: Option<i64> = sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
         .fetch_one(pool)

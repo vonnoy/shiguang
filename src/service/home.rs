@@ -52,6 +52,7 @@ impl HomeService {
 
     /// viewer：这台设备隐藏过的媒体不出现在首页各处（今天/最近、那年今日、合集、横幅）。
     pub async fn overview(&self, viewer: Option<&str>) -> Result<HomeOverview, AppError> {
+        let _timing_step = crate::timing::Step::new("service::home::overview");
         let now = Local::now();
         let today_md = format!("{:02}-{:02}", now.month(), now.day());
         let today_year = now.year() as i64;

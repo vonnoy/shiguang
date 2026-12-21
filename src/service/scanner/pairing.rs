@@ -18,6 +18,7 @@ const UUID_HEAD_BYTES: u64 = 1024 * 1024;
 const UUID_TAIL_BYTES: u64 = 1024 * 1024;
 
 async fn read_uuid_chunks(path: &Path) -> Option<Vec<u8>> {
+    let _timing_step = crate::timing::Step::new("service::scanner::pairing::read_uuid_chunks");
     let meta = tokio::fs::metadata(path).await.ok()?;
     if !meta.is_file() {
         return None;
@@ -61,6 +62,7 @@ fn ext_lower(path: &str) -> String {
 impl ScannerService {
     /// 取某文件的内容标识 UUID（头尾各 1MB，按文件签名缓存，未变化不重复读取）。
     async fn uuids_for(&self, rel: &str, mtime: i64, file_size: i64) -> Vec<String> {
+        let _timing_step = crate::timing::Step::new("service::scanner::pairing::uuids_for");
         let key = (rel.to_string(), mtime, file_size);
         if let Some(hit) = self
             .uuid_cache
@@ -88,6 +90,7 @@ impl ScannerService {
     /// 规则 2：照片与视频里出现相同的 Apple 内容标识 UUID（文件名不同也能认）。
     /// 命中的视频行写 live_companion_of = 照片 id（之后所有列表默认排除它，只作为照片的"实况"片段播放）。
     pub(super) async fn pair_live_photos(&self) -> anyhow::Result<()> {
+        let _timing_step = crate::timing::Step::new("service::scanner::pairing::pair_live_photos");
         let photos = self.trash_repo.list_visible_photos().await?;
         let videos = self.trash_repo.list_unpaired_videos().await?;
         if photos.is_empty() || videos.is_empty() {
@@ -211,6 +214,8 @@ impl ScannerService {
     }
 
     pub(super) async fn run_live_detection(&self, photo_id: i64, file: &Path) {
+        let _timing_step =
+            crate::timing::Step::new("service::scanner::pairing::run_live_detection");
         if let Err(e) = self.live_service.detect_and_extract(photo_id, file).await {
             tracing::warn!("检测内嵌实况照片失败 {}：{e}", file.display());
             let _ = self.media_repo.set_live_video(photo_id, None).await;
@@ -220,6 +225,8 @@ impl ScannerService {
     /// 清理已经入库、但位于 `web/dist` 或 `web/public` 的媒体行
     /// （通常是媒体目录 = 项目根目录时，前端构建/网站图标曾被扫进去）。
     pub(super) async fn cleanup_skipped_indexed(&self) -> anyhow::Result<()> {
+        let _timing_step =
+            crate::timing::Step::new("service::scanner::pairing::cleanup_skipped_indexed");
         let rows = self
             .media_repo
             .list_indexed_with_skipped_dirs(is_web_root(&self.config.media_dir))
@@ -245,6 +252,8 @@ impl ScannerService {
     /// 缺失文件巡检。库里有、本次完整扫描没在磁盘上找到的媒体打上 missing_at；
     /// 文件回来了就清掉标记。只标记，不自动删除数据。
     pub(super) async fn mark_missing_files(&self, files: &[PathBuf]) -> anyhow::Result<()> {
+        let _timing_step =
+            crate::timing::Step::new("service::scanner::pairing::mark_missing_files");
         let present: std::collections::HashSet<String> = files
             .iter()
             .map(|f| relative_path(&self.config.media_dir, f))

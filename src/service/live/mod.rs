@@ -50,6 +50,7 @@ impl LiveService {
 
     /// 删除某张照片提取出的实况视频缓存（照片彻底删除/文件变更时调用）。
     pub async fn remove_cached(&self, id: i64) {
+        let _timing_step = crate::timing::Step::new("service::live::remove_cached");
         let dir = live_dir(&self.config.data_dir);
         let _ = tokio::fs::remove_file(dir.join(format!("{id}.mp4"))).await;
         let _ = tokio::fs::remove_file(dir.join(format!("{id}.tmp.mp4"))).await;
@@ -63,6 +64,7 @@ impl LiveService {
         src: &Path,
         file_size: u64,
     ) -> anyhow::Result<Option<(u64, u64)>> {
+        let _timing_step = crate::timing::Step::new("service::live::detect_embedded_range");
         let mut file = tokio::fs::File::open(src).await?;
         let head_len = file_size.min(extract::HEAD_SCAN_BYTES) as usize;
         let mut head = vec![0u8; head_len];
@@ -105,6 +107,7 @@ impl LiveService {
 
     /// 把 `[start, end)` 的字节流式复制到目标文件（分块读写，内存占用固定 1MB）。
     async fn copy_range(src: &Path, start: u64, end: u64, out_path: &Path) -> anyhow::Result<()> {
+        let _timing_step = crate::timing::Step::new("service::live::copy_range");
         let mut file = tokio::fs::File::open(src).await?;
         file.seek(SeekFrom::Start(start)).await?;
         let mut out = tokio::fs::File::create(out_path).await?;
@@ -127,6 +130,7 @@ impl LiveService {
         photo_id: i64,
         src: &Path,
     ) -> anyhow::Result<Option<String>> {
+        let _timing_step = crate::timing::Step::new("service::live::detect_and_extract");
         let ext = src
             .extension()
             .and_then(|e| e.to_str())

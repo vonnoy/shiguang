@@ -205,7 +205,8 @@ pub fn build_https_router(state: AppState, h3_port: u16) -> Result<Router> {
 }
 
 /// 为请求解析真实客户端地址 / HTTPS 状态（支持可信反向代理），并生成/透传 X-Request-Id、
-/// 记录关键请求日志（写入类 info，查询类 debug）。HTTPS 请求额外带 HSTS 响应头。
+/// 注入请求链路耗时追踪上下文，记录请求耗时（target `shiguang::timing`：所有 `/api/*` 请求
+/// 记 info，超过 `SHIGUANG_SLOW_REQUEST_MS` 记 warn「慢请求」）。HTTPS 请求额外带 HSTS 响应头。
 async fn request_context(
     State(state): State<AppState>,
     mut req: axum::extract::Request,
@@ -221,6 +222,12 @@ async fn request_context(
         .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
     let method = req.method().clone();
     let path = req.uri().path().to_string();
+    // 路由模板（如 /api/media/{id}），聚合慢日志时比带 id 的原始路径更有用
+    let route = req
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_else(|| path.clone());
 
     let peer = req
         .extensions()
@@ -236,7 +243,9 @@ async fn request_context(
     req.extensions_mut().insert(client);
 
     let start = Instant::now();
-    let mut resp = next.run(req).await;
+    let mut resp =
+        crate::timing::scope_request(request_id.clone(), state.config.slow_step_ms, next.run(req))
+            .await;
     if let Ok(v) = HeaderValue::from_str(&request_id) {
         resp.headers_mut()
             .insert(HeaderName::from_static("x-request-id"), v);
@@ -249,11 +258,30 @@ async fn request_context(
     }
     if path.starts_with("/api/") {
         let status = resp.status().as_u16();
-        let elapsed_ms = start.elapsed().as_millis();
-        if method == Method::GET || method == Method::HEAD || method == Method::OPTIONS {
-            tracing::debug!(request_id = %request_id, %method, %path, status, elapsed_ms, "请求完成");
+        let elapsed_ms = start.elapsed().as_millis() as u64;
+        let slow_request_ms = state.config.slow_request_ms;
+        if slow_request_ms > 0 && elapsed_ms >= slow_request_ms {
+            tracing::warn!(
+                target: "shiguang::timing",
+                request_id = %request_id,
+                %method,
+                %route,
+                %path,
+                status,
+                elapsed_ms,
+                "慢请求"
+            );
         } else {
-            tracing::info!(request_id = %request_id, %method, %path, status, elapsed_ms, "请求完成");
+            tracing::info!(
+                target: "shiguang::timing",
+                request_id = %request_id,
+                %method,
+                %route,
+                %path,
+                status,
+                elapsed_ms,
+                "请求完成"
+            );
         }
     }
     resp

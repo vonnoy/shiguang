@@ -15,6 +15,7 @@ pub async fn hide_media(
     headers: HeaderMap,
     Json(req): Json<HideRequest>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::hidden::hide_media");
     let viewer = headers
         .get("x-viewer-id")
         .and_then(|v| v.to_str().ok())
@@ -34,6 +35,7 @@ pub async fn restore_media(
     headers: HeaderMap,
     Json(req): Json<RestoreHideBody>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::hidden::restore_media");
     let viewer = headers
         .get("x-viewer-id")
         .and_then(|v| v.to_str().ok())

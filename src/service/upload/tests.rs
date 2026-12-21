@@ -32,6 +32,8 @@ fn test_config(min_free_bytes: u64) -> Config {
         upload_rate_per_min: 0,
         write_rate_per_min: 0,
         proxy_fail_cooldown_secs: 0,
+        slow_step_ms: 100,
+        slow_request_ms: 500,
         cors_allow_origin: None,
         web_mode: WebMode::Embed,
         web_dir: None,

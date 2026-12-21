@@ -49,6 +49,7 @@ pub async fn list(
     Query(q): Query<ListQuery>,
     headers: HeaderMap,
 ) -> ApiResult<MediaListResponse> {
+    let _timing_step = crate::timing::Step::new("api::media::list");
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT);
     let desc = match q.direction.as_deref() {
         None | Some("desc") => true,
@@ -77,6 +78,7 @@ pub async fn detail(
     Path(id): Path<i64>,
     headers: HeaderMap,
 ) -> ApiResult<MediaDetail> {
+    let _timing_step = crate::timing::Step::new("api::media::detail");
     let media = &state.services.media;
     let viewer = crate::api::viewer_from_headers(&headers);
     let admin = crate::api::is_admin_request(&state, &headers);
@@ -94,6 +96,7 @@ pub async fn neighbors(
     Path(id): Path<i64>,
     headers: HeaderMap,
 ) -> ApiResult<crate::models::MediaNeighbors> {
+    let _timing_step = crate::timing::Step::new("api::media::neighbors");
     let viewer = crate::api::viewer_from_headers(&headers);
     let admin = crate::api::is_admin_request(&state, &headers);
     // 起始媒体本身对被隐藏设备也返回 404（与详情页一致）
@@ -113,6 +116,7 @@ pub async fn thumb(
     Path(id): Path<i64>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::media::thumb");
     // 允许 Live Photo 伴生视频取缩略图；回收站/对该设备隐藏的 404
     let viewer = crate::api::viewer_from_headers(&headers);
     let admin = crate::api::is_admin_request(&state, &headers);
@@ -185,6 +189,7 @@ pub async fn file(
     Path(id): Path<i64>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::media::file");
     let viewer = crate::api::viewer_from_headers(&headers);
     let admin = crate::api::is_admin_request(&state, &headers);
     let row = state
@@ -204,6 +209,7 @@ pub async fn view(
     Path(id): Path<i64>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::media::view");
     let viewer = crate::api::viewer_from_headers(&headers);
     let admin = crate::api::is_admin_request(&state, &headers);
     let row = state
@@ -259,6 +265,7 @@ pub async fn prepare(
     Query(q): Query<PrepareQuery>,
     headers: HeaderMap,
 ) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::media::prepare");
     let viewer = crate::api::viewer_from_headers(&headers);
     let admin = crate::api::is_admin_request(&state, &headers);
     let row = state
@@ -289,6 +296,7 @@ pub async fn live_video(
     Path(id): Path<i64>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::media::live_video");
     let viewer = crate::api::viewer_from_headers(&headers);
     let admin = crate::api::is_admin_request(&state, &headers);
     let row = state
@@ -315,6 +323,7 @@ async fn serve_file(
     force_content_type: Option<&str>,
     etag_override: Option<&str>,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::media::serve_file");
     let mut file = tokio::fs::File::open(path).await.map_err(|e| {
         tracing::warn!("打开媒体文件失败 {}：{e}", path.display());
         AppError::NotFound

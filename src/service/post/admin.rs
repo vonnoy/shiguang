@@ -27,6 +27,7 @@ impl PostService {
 
     /// 去重并保持顺序，校验每个 media id 都存在。
     async fn normalize_media_ids(&self, media_ids: &[i64]) -> Result<Vec<i64>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::normalize_media_ids");
         let mut seen = HashSet::new();
         let ids: Vec<i64> = media_ids
             .iter()
@@ -46,6 +47,7 @@ impl PostService {
     }
 
     pub async fn admin_list(&self) -> Result<Vec<AdminPostSummary>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::admin_list");
         let rows = self.post_repo.list_all().await?;
         if rows.is_empty() {
             return Ok(Vec::new());
@@ -109,6 +111,7 @@ impl PostService {
     }
 
     pub async fn admin_get(&self, id: i64) -> Result<AdminPostDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::admin_get");
         let row = self.post_repo.get(id).await?.ok_or(AppError::NotFound)?;
         let media = self
             .post_repo
@@ -145,6 +148,7 @@ impl PostService {
         featured: bool,
         now: i64,
     ) -> Result<AdminPostDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::apply_save");
         let ids = self.normalize_media_ids(media_ids).await?;
         let rows = self.collection_repo.list_media_by_ids(&ids).await?;
         let taken_from = rows.iter().map(|r| r.taken_at).min();
@@ -170,6 +174,7 @@ impl PostService {
         req: CreatePostRequest,
         now: i64,
     ) -> Result<AdminPostDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::admin_create");
         let (title, body) = normalize_content(&req.title, &req.body)?;
         self.normalize_media_ids(&req.media_ids).await?; // 先校验，失败就不要留下空草稿
         let post_id = self.post_repo.insert_draft(now).await?;
@@ -192,6 +197,7 @@ impl PostService {
         req: UpdatePostRequest,
         now: i64,
     ) -> Result<AdminPostDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::admin_update");
         self.post_repo.get(id).await?.ok_or(AppError::NotFound)?;
         let (title, body) = normalize_content(&req.title, &req.body)?;
         self.apply_save(
@@ -213,6 +219,7 @@ impl PostService {
         req: AddPostMediaRequest,
         now: i64,
     ) -> Result<AdminPostDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::admin_add_media");
         let row = self.post_repo.get(id).await?.ok_or(AppError::NotFound)?;
         let mut combined = self.post_repo.media_ids_for_post(id).await?;
         combined.extend(req.media_ids);
@@ -230,6 +237,7 @@ impl PostService {
 
     /// 发布：必须有标题、至少一张媒体；发布时间 = 传入的 now（测试可以传模拟时间）。
     pub async fn admin_publish(&self, id: i64, now: i64) -> Result<AdminPostDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::admin_publish");
         let row = self.post_repo.get(id).await?.ok_or(AppError::NotFound)?;
         if row.title.trim().is_empty() {
             return Err(AppError::BadRequest("先写个标题再发布".to_string()));
@@ -249,6 +257,7 @@ impl PostService {
 
     /// 撤回草稿：从浏览者首页消失，回到后台草稿箱。
     pub async fn admin_unpublish(&self, id: i64, now: i64) -> Result<AdminPostDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::admin_unpublish");
         let row = self.post_repo.get(id).await?.ok_or(AppError::NotFound)?;
         if row.status != "draft" {
             self.post_repo.set_draft(id, now).await?;
@@ -258,6 +267,7 @@ impl PostService {
     }
 
     pub async fn admin_delete(&self, id: i64) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::admin::admin_delete");
         if !self.post_repo.delete_post(id).await? {
             return Err(AppError::NotFound);
         }

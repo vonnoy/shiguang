@@ -46,6 +46,7 @@ impl MediaService {
 
     /// 该媒体是否对某台设备隐藏（含 Live Photo 伴生视频跟随主照片）。
     async fn hidden_for(&self, row: &MediaRow, viewer: Option<&str>) -> Result<bool, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::hidden_for");
         let Some(viewer) = viewer else {
             return Ok(false);
         };
@@ -67,6 +68,7 @@ impl MediaService {
         viewer: Option<&str>,
         is_admin: bool,
     ) -> Result<MediaRow, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::get_for_viewer");
         let row = self.get(id).await?;
         if !is_admin && self.hidden_for(&row, viewer).await? {
             return Err(AppError::NotFound);
@@ -81,6 +83,7 @@ impl MediaService {
         viewer: Option<&str>,
         is_admin: bool,
     ) -> Result<MediaRow, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::get_any_for_viewer");
         let row = self.get_any_visible(id).await?;
         if !is_admin && self.hidden_for(&row, viewer).await? {
             return Err(AppError::NotFound);
@@ -97,6 +100,7 @@ impl MediaService {
         desc: bool,
         exclude_viewer: Option<&str>,
     ) -> Result<(Vec<MediaRow>, Option<String>), AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::list");
         if limit <= 0 {
             return Err(AppError::BadRequest("limit 必须大于 0".to_string()));
         }
@@ -123,6 +127,7 @@ impl MediaService {
     }
 
     pub async fn get(&self, id: i64) -> Result<MediaRow, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::get");
         self.media_repo
             .get_by_id(id)
             .await?
@@ -135,6 +140,7 @@ impl MediaService {
         id: i64,
         exclude_viewer: Option<&str>,
     ) -> Result<crate::models::MediaNeighbors, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::neighbors");
         let row = self.get(id).await?;
         let (prev, next) = self.media_repo.neighbors(&row, exclude_viewer).await?;
         Ok(crate::models::MediaNeighbors {
@@ -148,6 +154,7 @@ impl MediaService {
         &self,
         exclude_viewer: Option<&str>,
     ) -> Result<Vec<crate::models::ArchiveYear>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::archive");
         use crate::models::{ArchiveMonth, ArchiveYear};
         let rows = self.media_repo.archive_counts(exclude_viewer).await?;
         let mut out: Vec<ArchiveYear> = Vec::new();
@@ -177,6 +184,7 @@ impl MediaService {
 
     /// 取未删除的媒体（允许是 Live Photo 伴生视频；/view、/prepare、/thumb、/file 用）。
     pub async fn get_any_visible(&self, id: i64) -> Result<MediaRow, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::get_any_visible");
         self.media_repo
             .get_by_id_visible(id)
             .await?
@@ -185,6 +193,7 @@ impl MediaService {
 
     /// 按内容哈希聚合的重复媒体分组（后台展示用）。
     pub async fn duplicate_groups(&self) -> Result<Vec<crate::models::DuplicateGroup>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::duplicate_groups");
         let groups = self.media_repo.duplicate_groups().await?;
         Ok(groups
             .into_iter()
@@ -205,6 +214,7 @@ impl MediaService {
     }
 
     pub async fn set_thumb_path(&self, id: i64, thumb: Option<&str>) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::set_thumb_path");
         self.media_repo.set_thumb_path(id, thumb).await?;
         Ok(())
     }
@@ -216,6 +226,7 @@ impl MediaService {
         &self,
         photo: &MediaRow,
     ) -> Result<Option<crate::models::MediaItem>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::media::live_companion");
         if let Some(row) = self.media_repo.live_companion(photo.id).await? {
             return Ok(Some(crate::models::MediaItem::from(row)));
         }

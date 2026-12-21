@@ -13,6 +13,7 @@ impl PostService {
         pairs: &[(PostRow, i64)],
         viewer: Option<&str>,
     ) -> Result<Vec<PostCard>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::build_post_cards");
         if pairs.is_empty() {
             return Ok(Vec::new());
         }
@@ -87,6 +88,7 @@ impl PostService {
         id: i64,
         viewer: Option<&str>,
     ) -> Result<PostDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::viewer_detail");
         let row = self.post_repo.get(id).await?.ok_or(AppError::NotFound)?;
         if row.status != "published" || row.published_at.is_none() {
             return Err(AppError::NotFound);
@@ -121,6 +123,7 @@ impl PostService {
         limit: i64,
         viewer: Option<&str>,
     ) -> Result<(Vec<PostCard>, i64), AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::on_this_day_posts");
         let rows = self
             .post_repo
             .list_published_by_local_day(md, year, limit)
@@ -146,6 +149,7 @@ impl PostService {
         desc: bool,
         viewer: Option<&str>,
     ) -> Result<(Vec<FeedItem>, Option<String>), AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::merge_streams");
         let post_pairs: Vec<(PostRow, i64)> = post_rows
             .iter()
             .map(|r| (r.post.clone(), r.sort_ts))
@@ -228,6 +232,7 @@ impl PostService {
         now: i64,
         exclude_viewer: Option<&str>,
     ) -> Result<(Vec<FeedItem>, Option<String>), AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::feed_with_filters");
         // 媒体路排除这台设备隐藏过的媒体（帖子路不动，帖子是整理者写的内容）
         let media_rows = self
             .media_repo
@@ -250,6 +255,7 @@ impl PostService {
         now: i64,
         exclude_viewer: Option<&str>,
     ) -> Result<(Vec<FeedItem>, Option<String>), AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::feed");
         if limit <= 0 {
             return Err(AppError::BadRequest("limit 必须大于 0".to_string()));
         }
@@ -292,6 +298,7 @@ impl PostService {
         now: i64,
         exclude_viewer: Option<&str>,
     ) -> Result<(Vec<FeedItem>, Option<String>), AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::feed_from_ts_anchor");
         if limit <= 0 {
             return Err(AppError::BadRequest("limit 必须大于 0".to_string()));
         }
@@ -316,6 +323,7 @@ impl PostService {
         now: i64,
         viewer: Option<&str>,
     ) -> Result<Vec<PostCard>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::search_published_cards");
         let rows = self.post_repo.search_published(like_pattern, limit).await?;
         let pairs: Vec<(PostRow, i64)> = rows
             .iter()
@@ -338,6 +346,8 @@ impl PostService {
         now: i64,
         viewer: Option<&str>,
     ) -> Result<Vec<PostCard>, AppError> {
+        let _timing_step =
+            crate::timing::Step::new("service::post::feed::search_published_cards_fts");
         let rows = self
             .post_repo
             .search_published_fts(match_query, limit)
@@ -364,6 +374,7 @@ impl PostService {
         now: i64,
         exclude_viewer: Option<&str>,
     ) -> Result<(Vec<FeedItem>, Option<String>), AppError> {
+        let _timing_step = crate::timing::Step::new("service::post::feed::feed_from_media_anchor");
         if limit <= 0 {
             return Err(AppError::BadRequest("limit 必须大于 0".to_string()));
         }

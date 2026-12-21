@@ -14,6 +14,7 @@ pub async fn detail(
     Path(id): Path<i64>,
     headers: HeaderMap,
 ) -> ApiResult<PostDetail> {
+    let _timing_step = crate::timing::Step::new("api::posts::detail");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state

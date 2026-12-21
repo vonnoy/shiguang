@@ -64,6 +64,7 @@ impl ThumbnailService {
         orientation: u16,
         out: &Path,
     ) -> Result<(), ThumbnailError> {
+        let _timing_step = crate::timing::Step::new("service::thumbnail::generate_for");
         let lock = {
             let mut map = self.locks.lock().unwrap_or_else(|e| e.into_inner());
             map.entry(media_id)
@@ -95,6 +96,7 @@ impl ThumbnailService {
         orientation: u16,
         out: &Path,
     ) -> Result<(), ThumbnailError> {
+        let _timing_step = crate::timing::Step::new("service::thumbnail::generate");
         if let Some(parent) = out.parent() {
             tokio::fs::create_dir_all(parent)
                 .await
@@ -135,6 +137,7 @@ impl ThumbnailService {
     /// 再指定简单 `-vf` 会报 "Simple and complex filtering cannot be used together"），
     /// 再用 image crate 缩放写缩略图。
     async fn make_ffmpeg_photo_thumb(&self, src: &Path, out: &Path) -> Result<(), ThumbnailError> {
+        let _timing_step = crate::timing::Step::new("service::thumbnail::make_ffmpeg_photo_thumb");
         let full = tmp_sibling(out, ".full.jpg");
         let _ = tokio::fs::remove_file(&full).await;
         if let Err(e) = self.ffmpeg.decode_photo_to_jpeg(src, &full).await {
@@ -154,6 +157,7 @@ impl ThumbnailService {
 
     /// 用 ffmpeg 取一帧生成缩略图（视频首帧 / HEIC 等 image crate 不支持的图片）。
     async fn make_ffmpeg_thumb(&self, src: &Path, out: &Path) -> Result<(), ThumbnailError> {
+        let _timing_step = crate::timing::Step::new("service::thumbnail::make_ffmpeg_thumb");
         let tmp = tmp_sibling(out, ".tmp.jpg");
         let _ = tokio::fs::remove_file(&tmp).await;
         if let Err(e) = self

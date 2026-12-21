@@ -75,6 +75,7 @@ impl CollectionService {
         pinned_ids: &[i64],
         viewer: Option<&str>,
     ) -> Result<Vec<MediaRow>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::collection::resolve_pinned");
         if pinned_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -103,6 +104,7 @@ impl CollectionService {
         &self,
         viewer: Option<&str>,
     ) -> Result<Vec<CollectionSummary>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::collection::list_summaries");
         let aggs = self.collection_repo.list_aggregates(viewer).await?;
         self.build_summaries(aggs, viewer).await
     }
@@ -113,6 +115,7 @@ impl CollectionService {
         aggs: Vec<crate::repository::collection::CollectionAgg>,
         viewer: Option<&str>,
     ) -> Result<Vec<CollectionSummary>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::collection::build_summaries");
         if aggs.is_empty() {
             return Ok(Vec::new());
         }
@@ -210,6 +213,7 @@ impl CollectionService {
         viewer: Option<&str>,
         limit: usize,
     ) -> Result<Vec<CollectionSummary>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::collection::search_summaries");
         // 3 个字及以上走 trigram FTS5；更短的查询回退到子串匹配
         let fts = if query_lower.chars().count() >= 3 {
             let match_query = fts_phrase(query_lower);
@@ -272,6 +276,7 @@ impl CollectionService {
         value: &str,
         viewer: Option<&str>,
     ) -> Result<CollectionDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::collection::detail");
         validate_dimension(dimension)?;
         let tag = self
             .tag_repo
@@ -321,6 +326,7 @@ impl CollectionService {
         desc: bool,
         viewer: Option<&str>,
     ) -> Result<(Vec<MediaRow>, Option<String>), AppError> {
+        let _timing_step = crate::timing::Step::new("service::collection::list_media");
         validate_dimension(dimension)?;
         if limit <= 0 {
             return Err(AppError::BadRequest("limit 必须大于 0".to_string()));
@@ -362,6 +368,7 @@ impl CollectionService {
         dimension: &str,
         value: &str,
     ) -> Result<AdminCollectionDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::collection::admin_detail");
         validate_dimension(dimension)?;
         let tag = self
             .tag_repo
@@ -399,6 +406,7 @@ impl CollectionService {
         description: &str,
         pinned_media_ids: &[i64],
     ) -> Result<AdminCollectionDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::collection::update_meta");
         validate_dimension(dimension)?;
         let tag = self
             .tag_repo

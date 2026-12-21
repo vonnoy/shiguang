@@ -15,4 +15,5 @@ pub mod router;
 pub mod service;
 pub mod state;
 pub mod stream;
+pub mod timing;
 pub mod tls;

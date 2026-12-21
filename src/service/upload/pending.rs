@@ -48,6 +48,7 @@ fn row_to_hit(row: MediaRow) -> DuplicateHit {
 impl UploadService {
     /// 按内容哈希查已有媒体（先查数据库，再查本次进程内刚完成但尚未扫描的文件）。
     pub async fn find_duplicate(&self, hash: &str) -> Result<Option<DuplicateHit>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::pending::find_duplicate");
         if let Some(row) = self.media_repo.find_by_hash(hash).await? {
             return Ok(Some(row_to_hit(row)));
         }

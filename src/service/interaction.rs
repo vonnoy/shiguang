@@ -39,6 +39,7 @@ impl InteractionService {
     }
 
     async fn hidden_ids(&self, viewer: Option<&str>) -> Result<HashSet<i64>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::interaction::hidden_ids");
         match viewer {
             Some(v) => Ok(self
                 .hidden_repo
@@ -56,6 +57,7 @@ impl InteractionService {
         target_id: i64,
         viewer: Option<&str>,
     ) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::interaction::validate_target");
         match target_type {
             "post" => {
                 let post = self
@@ -91,6 +93,7 @@ impl InteractionService {
         target_id: i64,
         viewer: Option<&str>,
     ) -> Result<InteractionSummary, AppError> {
+        let _timing_step = crate::timing::Step::new("service::interaction::summary");
         self.validate_target(target_type, target_id, viewer).await?;
         let comments = self.repo.list_comments(target_type, target_id).await?;
         let reactions: Vec<ReactionCount> = self
@@ -121,6 +124,7 @@ impl InteractionService {
         now: i64,
         viewer: Option<&str>,
     ) -> Result<FamilyComment, AppError> {
+        let _timing_step = crate::timing::Step::new("service::interaction::add_comment");
         self.validate_target(target_type, target_id, viewer).await?;
         let author = author.trim();
         let author = if author.is_empty() { "家人" } else { author };
@@ -156,6 +160,7 @@ impl InteractionService {
         viewer_raw: &str,
         now: i64,
     ) -> Result<InteractionSummary, AppError> {
+        let _timing_step = crate::timing::Step::new("service::interaction::toggle_reaction");
         let viewer = validate_viewer_id(viewer_raw)?;
         self.validate_target(target_type, target_id, Some(&viewer))
             .await?;
@@ -171,6 +176,7 @@ impl InteractionService {
     }
 
     pub async fn picks(&self, viewer: Option<&str>) -> Result<Vec<FamilyPick>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::interaction::picks");
         let hidden = self.hidden_ids(viewer).await?;
         let rows = self.repo.list_picks().await?;
         Ok(rows
@@ -190,6 +196,7 @@ impl InteractionService {
         viewer_raw: &str,
         now: i64,
     ) -> Result<PickToggleResponse, AppError> {
+        let _timing_step = crate::timing::Step::new("service::interaction::toggle_pick");
         let viewer = validate_viewer_id(viewer_raw)?;
         if self.media_repo.get_by_id(media_id).await?.is_none()
             || self.hidden_repo.is_hidden(&viewer, media_id).await?
@@ -218,6 +225,7 @@ impl InteractionService {
         viewer: Option<&str>,
         limit: i64,
     ) -> Result<Vec<crate::models::FamilyActivityItem>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::interaction::activity");
         use crate::models::FamilyActivityItem;
         let per_source = limit.clamp(1, 50);
         let hidden = self.hidden_ids(viewer).await?;
@@ -232,6 +240,7 @@ impl InteractionService {
             hidden: &HashSet<i64>,
             cache: &mut std::collections::HashMap<i64, Option<(MediaItem, String)>>,
         ) -> Result<Option<(MediaItem, String)>, AppError> {
+            let _timing_step = crate::timing::Step::new("service::interaction::resolve_media");
             if let Some(hit) = cache.get(&media_id) {
                 return Ok(hit.clone());
             }

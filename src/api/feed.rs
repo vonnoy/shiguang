@@ -36,6 +36,7 @@ pub async fn feed(
     headers: HeaderMap,
     Query(q): Query<FeedQuery>,
 ) -> ApiResult<FeedResponse> {
+    let _timing_step = crate::timing::Step::new("api::feed::feed");
     let viewer = viewer_from_headers(&headers);
     let limit = q.limit.unwrap_or(FEED_DEFAULT_LIMIT);
     let desc = match q.direction.as_deref() {

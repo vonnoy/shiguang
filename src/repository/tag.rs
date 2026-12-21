@@ -39,6 +39,7 @@ impl TagRepository {
 
     /// 所有标签 + 关联媒体数（后台标签管理用）。
     pub async fn list_tags(&self) -> sqlx::Result<Vec<TagWithCount>> {
+        let _timing_step = crate::timing::Step::new("repository::tag::list_tags");
         query_as::<_, TagWithCount>(
             "SELECT t.id AS id, t.dimension AS dimension, t.value AS value, t.auto AS auto, \
                     COUNT(m.id) AS count \
@@ -53,6 +54,7 @@ impl TagRepository {
     }
 
     pub async fn find_tag(&self, dimension: &str, value: &str) -> sqlx::Result<Option<TagRow>> {
+        let _timing_step = crate::timing::Step::new("repository::tag::find_tag");
         query_as::<_, TagRow>(
             "SELECT id, dimension, value FROM tag WHERE dimension = ? AND value = ?",
         )
@@ -63,6 +65,7 @@ impl TagRepository {
     }
 
     pub async fn get_tag(&self, id: i64) -> sqlx::Result<Option<TagRow>> {
+        let _timing_step = crate::timing::Step::new("repository::tag::get_tag");
         query_as::<_, TagRow>("SELECT id, dimension, value FROM tag WHERE id = ?")
             .bind(id)
             .fetch_optional(&self.pool)
@@ -71,6 +74,7 @@ impl TagRepository {
 
     /// 标签不存在就创建；已存在直接返回。返回 (标签行, 是否新建)。
     pub async fn upsert_tag(&self, dimension: &str, value: &str) -> sqlx::Result<(TagRow, bool)> {
+        let _timing_step = crate::timing::Step::new("repository::tag::upsert_tag");
         let res = sqlx::query(
             "INSERT INTO tag (dimension, value, created_at) VALUES (?, ?, ?) \
              ON CONFLICT (dimension, value) DO NOTHING",
@@ -94,6 +98,7 @@ impl TagRepository {
         value: &str,
         auto: bool,
     ) -> sqlx::Result<(TagRow, bool)> {
+        let _timing_step = crate::timing::Step::new("repository::tag::upsert_tag_with_auto");
         let res = sqlx::query(
             "INSERT INTO tag (dimension, value, created_at, auto) VALUES (?, ?, ?, ?) \
              ON CONFLICT (dimension, value) DO NOTHING",
@@ -117,6 +122,7 @@ impl TagRepository {
     /// 目标简介/置顶为空时用来源的补上），最后删掉 from 标签。
     /// 返回 (迁入的新关联数, 去重掉的关联数)。
     pub async fn merge_tags(&self, from: &TagRow, into: &TagRow) -> sqlx::Result<(usize, usize)> {
+        let _timing_step = crate::timing::Step::new("repository::tag::merge_tags");
         let mut tx = self.pool.begin().await?;
 
         let total_source: i64 =
@@ -230,6 +236,7 @@ impl TagRepository {
 
     /// 删除标签（media_tag 由外键 ON DELETE CASCADE 自动清理）。返回是否真的删了一行。
     pub async fn delete_tag(&self, id: i64) -> sqlx::Result<bool> {
+        let _timing_step = crate::timing::Step::new("repository::tag::delete_tag");
         let res = sqlx::query("DELETE FROM tag WHERE id = ?")
             .bind(id)
             .execute(&self.pool)
@@ -238,6 +245,7 @@ impl TagRepository {
     }
 
     pub async fn existing_media_count(&self, media_ids: &[i64]) -> sqlx::Result<i64> {
+        let _timing_step = crate::timing::Step::new("repository::tag::existing_media_count");
         if media_ids.is_empty() {
             return Ok(0);
         }
@@ -255,6 +263,7 @@ impl TagRepository {
 
     /// 查一批媒体各自的标签（按 dimension, value 排序）。返回 (media_id, 标签)。
     pub async fn tags_for_media(&self, media_ids: &[i64]) -> sqlx::Result<Vec<(i64, TagBrief)>> {
+        let _timing_step = crate::timing::Step::new("repository::tag::tags_for_media");
         if media_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -293,6 +302,7 @@ impl TagRepository {
         remove_tag_ids: &[i64],
         mark_reviewed: Option<bool>,
     ) -> sqlx::Result<(usize, usize)> {
+        let _timing_step = crate::timing::Step::new("repository::tag::apply_media_tags");
         if media_ids.is_empty() {
             return Ok((0, 0));
         }
@@ -339,6 +349,7 @@ impl TagRepository {
     /// 待整理队列：还有未整理（reviewed = 0）媒体的本地日期，新的在前。
     /// 返回 (月-日 "MM-DD", 年)。
     pub async fn list_unreviewed_days(&self, limit: i64) -> sqlx::Result<Vec<(String, i64)>> {
+        let _timing_step = crate::timing::Step::new("repository::tag::list_unreviewed_days");
         query_as(
             "SELECT taken_local_md, taken_local_year FROM media \
              WHERE reviewed = 0 AND taken_local_md IS NOT NULL AND taken_local_year IS NOT NULL \
@@ -358,6 +369,7 @@ impl TagRepository {
         year: i64,
         limit: i64,
     ) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::tag::list_unreviewed_by_day");
         let sql = format!(
             "SELECT {COLUMNS} FROM media \
              WHERE reviewed = 0 AND taken_local_md = ? AND taken_local_year = ? \

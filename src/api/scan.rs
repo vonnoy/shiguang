@@ -13,6 +13,7 @@ use crate::service::scanner::ScanStatus;
 use crate::state::AppState;
 
 pub async fn status(State(state): State<AppState>) -> ApiResult<ScanStatus> {
+    let _timing_step = crate::timing::Step::new("api::scan::status");
     Ok(ApiResponse::ok(state.services.scanner.snapshot()))
 }
 
@@ -37,6 +38,7 @@ pub async fn trigger(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<TriggerResponse> {
+    let _timing_step = crate::timing::Step::new("api::scan::trigger");
     if !can_trigger_scan(&state, &headers) {
         return Err(AppError::Unauthorized(
             "触发扫描需要后台或上传口令".to_string(),

@@ -20,6 +20,8 @@ pub struct ChunkComplete {
 impl UploadService {
     /// 清理媒体目录里超期残留的 `.part` 临时文件（进程异常退出时可能留下）。
     pub async fn cleanup_stale_partials(&self, max_age: std::time::Duration) -> usize {
+        let _timing_step =
+            crate::timing::Step::new("service::upload::files::cleanup_stale_partials");
         let media_dir = self.config.media_dir.clone();
         let removed = tokio::task::spawn_blocking(move || {
             let now = std::time::SystemTime::now();
@@ -86,6 +88,7 @@ impl UploadService {
         preferred: Option<&str>,
         original_name: &str,
     ) -> Result<(UploadTarget, File), AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::files::create_partial");
         let media_dir = &self.config.media_dir;
         let data_dir = &self.config.data_dir;
         let date_folder = Local::now().format("%Y-%m-%d").to_string();
@@ -148,6 +151,7 @@ impl UploadService {
 
     /// 写完后把 `.part` 原子改名成正式文件。
     pub async fn finalize(&self, target: &UploadTarget) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::upload::files::finalize");
         tokio::fs::rename(&target.part_path, &target.abs_final)
             .await
             .map_err(|e| AppError::Internal(anyhow::anyhow!("保存上传文件失败：{e}")))?;
@@ -156,6 +160,7 @@ impl UploadService {
 
     /// 失败/中止时清理临时文件。
     pub async fn discard_partial(&self, target: &UploadTarget) {
+        let _timing_step = crate::timing::Step::new("service::upload::files::discard_partial");
         let _ = tokio::fs::remove_file(&target.part_path).await;
     }
 

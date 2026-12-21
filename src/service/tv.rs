@@ -56,6 +56,7 @@ impl TvService {
         items: &mut Vec<TvItem>,
         seen: &mut HashSet<i64>,
     ) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::tv::add_on_this_day");
         let now = Local::now();
         let today_md = format!("{:02}-{:02}", now.month(), now.day());
         let today_year = now.year() as i64;
@@ -81,6 +82,7 @@ impl TvService {
         items: &mut Vec<TvItem>,
         seen: &mut HashSet<i64>,
     ) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::tv::add_featured");
         let posts = self.post_repo.list_published_featured(6).await?;
         for p in posts {
             let caption = if p.title.is_empty() {
@@ -102,6 +104,7 @@ impl TvService {
         items: &mut Vec<TvItem>,
         seen: &mut HashSet<i64>,
     ) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::tv::add_collections");
         let aggs = self.collection_repo.list_aggregates(viewer).await?;
         for agg in aggs.into_iter().take(6) {
             let rows = self
@@ -122,6 +125,7 @@ impl TvService {
         seen: &mut HashSet<i64>,
         limit: i64,
     ) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::tv::add_latest");
         let rows = self
             .media_repo
             .list_stream(StreamFilter::None, true, limit, viewer)
@@ -139,6 +143,7 @@ impl TvService {
         viewer: Option<&str>,
         now: i64,
     ) -> Result<TvPlaylist, AppError> {
+        let _timing_step = crate::timing::Step::new("service::tv::playlist");
         if !TV_SOURCES.contains(&source) {
             return Err(AppError::BadRequest(format!(
                 "source 只能是 {} 之一，收到 {source}",

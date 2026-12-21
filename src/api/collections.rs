@@ -19,6 +19,7 @@ pub async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<Vec<CollectionSummary>> {
+    let _timing_step = crate::timing::Step::new("api::collections::list");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state
@@ -34,6 +35,7 @@ pub async fn detail(
     headers: HeaderMap,
     Path((dimension, value)): Path<(String, String)>,
 ) -> ApiResult<CollectionDetail> {
+    let _timing_step = crate::timing::Step::new("api::collections::detail");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state
@@ -57,6 +59,7 @@ pub async fn media(
     Path((dimension, value)): Path<(String, String)>,
     Query(q): Query<ListQuery>,
 ) -> ApiResult<MediaListResponse> {
+    let _timing_step = crate::timing::Step::new("api::collections::media");
     let viewer = viewer_from_headers(&headers);
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT);
     let desc = match q.direction.as_deref() {

@@ -13,6 +13,7 @@ pub async fn overview(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<HomeOverview> {
+    let _timing_step = crate::timing::Step::new("api::home::overview");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state.services.home.overview(viewer.as_deref()).await?,

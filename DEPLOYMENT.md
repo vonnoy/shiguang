@@ -1,6 +1,6 @@
 # 拾光（shiguang）部署与运维手册
 
-> 配合 `README.md`（功能 / 环境变量 / API）、`LEARNING.md`（学习路线）使用。覆盖：内网 vs 对外两种模式、切换步骤、网络与端口、反向代理示例、备份恢复、监控日志、故障排查与上线检查清单。
+> 配合 `README.md`（项目概览 / 快速开始）、`docs/CONFIGURATION.md`（环境变量 / API 摘要 / 已知限制）、`LEARNING.md`（学习路线）使用。覆盖：内网 vs 对外两种模式、切换步骤、网络与端口、反向代理示例、备份恢复、监控日志、故障排查与上线检查清单。
 
 ---
 
@@ -196,7 +196,7 @@ server {
 3. **浏览端访问口令（可选）**：设置 `SHIGUANG_VIEWER_PASSWORD` 后，时间轴 / 详情 / 原图 / 视频 / 搜索 / 互动都需要先在页面输入访问口令（Cookie 12h）；`/api/health`、后台 `/admin`、上传 `/upload` 各自独立，不被访客口令阻挡。不设置则任何能访问页面的人都能浏览与下载。注意开启后 `/tv` 首次打开也需要在电视浏览器里输入一次口令（可用手机 / 蓝牙键鼠或临时关闭访客口令）。
 4. **默认监听收紧**：public 模式默认只绑 `127.0.0.1`，配合本机反向代理即可；不要为了省事把 8787 绑定 `0.0.0.0` 并直接映射到公网（明文口令 / Cookie）。Docker 容器内需要 `SHIGUANG_BIND=0.0.0.0`，安全性由 `ports: - "127.0.0.1:8787:8787"` 与反向代理保证。
 5. **HTTP/3**：由反向代理提供 QUIC（Caddy 默认支持 443/UDP），或直连程序 8443 并放行 UDP；两者选其一即可。
-6. **跨域前端仍不推荐**：`SHIGUANG_CORS_ALLOW_ORIGIN` 下 Cookie 会话不完整（`allow_credentials` 未开启，前端 `credentials: 'same-origin'`）；请用同域反向代理（如 `photos.example.com` + `/api`）。
+6. **跨域前端（已支持带凭据）**：配置 `SHIGUANG_CORS_ALLOW_ORIGIN` 后，后端启用 `allow_credentials` 并显式列出允许的请求头（`Content-Type` / `Range` / `If-Range` / `X-Viewer-Id` / 口令头等）；前端需以 `VITE_API_BASE=https://后端地址` 构建（请求自动使用 `credentials: 'include'`，会话 Cookie 可跨域携带）。仍推荐同域反向代理（如 `photos.example.com` + `/api`），少一层预检与 Cookie 域名问题。
 7. **隐私**：详情接口与下载包含 EXIF（含可能存在的 GPS）；TV 天气会向 `api.open-meteo.com` 发送浏览器定位；共享原图前请知悉。
 
 ### 5.5 Docker / Docker Desktop 部署
@@ -205,6 +205,7 @@ server {
 
 - 阶段 1 `node:24-alpine` 构建前端（默认 npmmirror）；
 - 阶段 2 `rust:1.100-bookworm` 构建 release（默认 USTC crates 镜像，编译期把 `web/dist` 嵌进二进制）；
+- 阶段 2 的 release 开启 `lto = "thin"` / `codegen-units = 1` / `strip`，首次构建约需数分钟属正常（二进制更小）；
 - 阶段 3 `debian:bookworm-slim` + `ffmpeg` + `tini`，以非 root 用户（uid/gid 10001）运行；`docker stop` 会发 SIGTERM，程序优雅退出并截断 WAL。
 
 #### 5.5.1 快速开始（Docker Desktop / Windows / macOS）
@@ -291,6 +292,8 @@ compose 支持覆盖构建参数（`docker-compose.yml` 顶部已引用）：
 - `data/tls/`（证书与私钥）
 - `data/trash/`（回收站文件）
 
+清单同时记录数据库迁移版本（`schema_version`），恢复时据此拒绝来自更新版本程序的备份。
+
 **不包含**：原始媒体目录 / `uploads/`、`data/thumbs/`、`data/proxies/`、`data/live/`（这些可由原文件重建或体量大）。
 
 ### 6.2 完整备份建议
@@ -316,7 +319,7 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 2. 后台「数据」页上传 / 选择备份并点恢复（或手动把 `.sgbackup` 导入为待恢复）；程序会把待恢复内容暂存并在**下次启动前**校验数据库 `quick_check`；
 3. 启动 `shiguang.exe`：先保留当前数据库到 `data/backups/pre-restore-<时间>/`，再替换数据库、还原 `tls/` 与 `trash/` 等，并清理待恢复目录；
 4. 启动日志出现「已应用待恢复备份」「备份恢复完成」即成功；
-5. **注意**：备份恢复不包含原图；只恢复数据库后若原图已被移走，后台「数据」页会用「缺失文件」列出并支持重定位；另外跨大版本升级后的备份回灌到旧版本数据库结构上可能不兼容，升级前请先做 `.sgbackup` + 原图目录备份。
+5. **注意**：备份恢复不包含原图；只恢复数据库后若原图已被移走，后台「数据」页会用「缺失文件」列出并支持重定位。跨版本恢复已做保护：备份清单记录数据库迁移版本，来自更新版本程序的备份会被拒绝恢复并提示（旧版无版本字段的备份仍兼容）；恢复较旧版本的备份后，启动时会自动执行未应用迁移。升级前仍建议先做 `.sgbackup` + 原图目录备份。
 
 ---
 
@@ -325,12 +328,14 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 | 项 | 配置 / 位置 |
 | --- | --- |
 | 日志级别 | `RUST_LOG=shiguang=info,tower_http=warn`（默认）；排查时 `shiguang=debug` |
-| 日志文件 | `SHIGUANG_LOG_FILE=data/logs/shiguang.log`（按天滚动 `shiguang.YYYY-MM-DD`；当前不会自动删除旧日志，需定期清理或轮转） |
+| 日志文件 | `SHIGUANG_LOG_FILE=data/logs/shiguang.log`（按天滚动 `shiguang.YYYY-MM-DD`；启动时按 `SHIGUANG_LOG_KEEP_DAYS`（默认 30 天）清理过期日志，0 = 不清理） |
 | JSON 日志 | `SHIGUANG_LOG_FORMAT=json`（便于 ELK / Loki 采集） |
-| 请求追踪 | 每个请求响应带 `X-Request-Id`，写操作 info 记录方法 / 路径 / 状态 / 耗时 |
-| 健康检查 | `GET /api/health`（`ok / version / scan_running / scan_progress / proxy_active / admin_enabled / upload_required`）；未认证不返回目录路径 |
+| 请求追踪 | 每个请求响应带 `X-Request-Id`。所有 `/api/*` 请求完成记 info（target `shiguang::timing`：`request_id / method / route / path / status / elapsed_ms`）；handler / service / repository 各步骤记 debug（`RUST_LOG=shiguang::timing=debug` 看全部步骤）；步骤超过 `SHIGUANG_SLOW_STEP_MS`（默认 100ms）或请求超过 `SHIGUANG_SLOW_REQUEST_MS`（默认 500ms）时以 warn 记录「慢步骤 / 慢请求」，默认日志级别即可定位慢 API 与慢步骤 |
+| 优雅退出 | SIGTERM / Ctrl+C / Windows 控制台关闭·注销·关机触发；关闭控制台时后台等待窗口缩短到约 0.8s，随后 `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（强制结束进程时依赖 SQLite WAL 自身恢复） |
+| 健康检查 | `GET /api/health`（`ok / version / scan_running / scan_processed / scan_total / proxy_active / admin_enabled / upload_required / viewer_required`；管理员会话额外带 `media_dir / data_dir`） |
 | 后台巡检 | `/admin` →「数据」：数据健康、缺失文件、回收站、重复 / 相似照片、备份列表、磁盘剩余、二维码 |
-| 存储清理 | 代理缓存默认上限 20GB 按最久未使用清理（`SHIGUANG_PROXY_MAX_GB`）；回收站保留 30 天（`SHIGUANG_TRASH_DAYS`）；上传临时文件启动时清理 24h 前残留 |
+| 存储清理 | 代理缓存（HEIC / 视频 / >2560px 大图显示代理）默认上限 20GB 按最久未使用清理（`SHIGUANG_PROXY_MAX_GB`）；回收站保留 30 天（`SHIGUANG_TRASH_DAYS`）；上传临时文件与会话元数据启动时清理 24h 前残留 |
+| 数据库维护 | 运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint；退出时 `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`；启动 `PRAGMA quick_check` |
 
 建议定期检查：磁盘剩余 ≥ 20%、`data/backups/` 有最近备份、日志目录大小、`/api/health` 正常、`data/trash/` 是否异常堆积。
 
@@ -348,7 +353,9 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 | 后台 401 / 上传 401 | 口令不正确 / 会话过期 / 连续失败被锁 | 等待 60 秒；确认口令无多余空格；重启会清空会话 |
 | 后台或上传 429 | IP 限流或口令错误次数过多 | 等待窗口重置；内网可切 intranet 关闭限流；经代理环境见 5.4 |
 | 上传返回 507 | 磁盘低于 `SHIGUANG_MIN_FREE_MB` 或超出 `SHIGUANG_STORAGE_QUOTA_GB` | 清空间 / 调配额 / 清理回收站 |
-| 上传大文件失败 / 中断 | 代理 `client_max_body_size` / 超时；浏览器网络中断 | 确认代理配置；分片上传可按指纹续传，刷新后重新选择同一文件继续 |
+| 上传大文件失败 / 中断 | 代理 `client_max_body_size` / 超时；浏览器网络中断 | 确认代理配置；前端有 XHR 30s 停滞看门狗与单片 45s 超时，会自动重试并从服务端偏移续传（最多 4 次）；完成页可点「重试失败项」（保留已成功项）；刷新后重新选择同一文件也会按指纹续传 |
+| 上传进度中途停住不动 | 连接被静默掐断 / 网络抖动 / 代理超时 | 前端约 30–45 秒自动中断并重试（最多 4 次），仍失败则把该项标为失败并继续其余文件；可看服务端日志有无「收到上传文件 / 分片上传完成」；完成后点「重试失败项」 |
+| iPhone 相册选多个视频后要等一会才开始上传 | iOS 在系统层导出 / 转码 HEVC、iCloud 原片需先下载 | 属 iOS 相册 / Safari 行为；页面显示等待提示（最长 180s）；可让相册选择器「选项 → 格式」选「当前」、减少单次选择数量或关闭 iCloud 优化存储 |
 | 视频无法播放 / 一直「预览准备中」 | ffmpeg 未找到 / 代理转码失败冷却中 | 看启动日志「外部工具」与 `data/proxies`；检查 `tools/ffmpeg/`；稍后重试或 `?force=1` |
 | 缩略图缺失 | ffmpeg 缺失或原文件损坏 | 看后台「数据→缺失」；检查原文件与扩展名 |
 | iPhone 打不开 HTTPS | 自签证书未信任 | 安装并信任证书，或使用正式证书（`SHIGUANG_TLS_CERT/KEY`），内网可用 8787 |
@@ -365,6 +372,8 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 | Docker 中上传 / 转码提示找不到 ffmpeg | 镜像构建异常或手动覆盖了 `SHIGUANG_FFMPEG` | 用项目 Dockerfile 重新构建（内置 apt ffmpeg）；不要在 `.env` 里指向 Windows `tools/ffmpeg/*.exe` |
 | Docker / 局域网设备打不开映射端口 | compose 默认只映射到 `127.0.0.1:8787` | 需要局域网访问把 ports 改为 `"8787:8787"` 并使用 intranet 模式 |
 | 升级后页面还是旧的 | 服务（尤其 Docker）仍用旧镜像 / 旧 PWA 缓存 | `docker compose up -d --build`；强制刷新或清站点数据；确认没有旧进程占用端口 |
+| TV 模式大照片出现黑色网格 / 黑线闪烁 | 手机原图超过电视 / 机顶盒 GPU 最大纹理边长（常见 4096）被拆块合成 | 确认运行的是新版程序（最长边 >2560 的照片会走 2560px 显示代理，见 `README.md` / `PROGRESS.md`）；仍复现请记录电视型号、浏览器内核与具体照片 |
+| 改了前端样式但页面还是旧版 | 前端未重新构建、`.env` 未启用 static 目录、或 exe 是旧的内嵌构建 | `cd web && npm run build`；确认 `.env` 设置 `SHIGUANG_WEB_DIR=web/dist`（static 模式）或重新构建 release；强制刷新 / 清 PWA 缓存 |
 
 ---
 
@@ -381,4 +390,4 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 - [ ] 备份已跑过一次并可完成一次恢复演练；原图目录有独立备份（`.sgbackup` 不含原图）
 - [ ] 磁盘剩余、日志目录（`SHIGUANG_LOG_KEEP_DAYS`）、代理缓存上限已确认
 - [ ] 用无痕窗口验证：`/api/admin/session` 401、错误口令 5 次锁定、`/api/upload/check` 401、上传/写接口限流生效、Secure Cookie 与 HSTS 响应头存在
-- [ ] 如需进一步加固：按 `LEARNING.md` 第 8 节继续实现 EXIF GPS 隐藏、孤儿缓存清理、图片尺寸限制外的媒体健壮性项
+- [ ] 如需进一步加固：按 `LEARNING.md` 第 8 节继续实现 EXIF GPS 隐藏、孤儿缓存清理、Host 头校验等未做项

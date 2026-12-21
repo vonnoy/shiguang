@@ -48,6 +48,7 @@ impl PostRepository {
     }
 
     pub async fn get(&self, id: i64) -> sqlx::Result<Option<PostRow>> {
+        let _timing_step = crate::timing::Step::new("repository::post::get");
         let sql = format!("SELECT {POST_COLUMNS} FROM post WHERE id = ?");
         query_as::<_, PostRow>(&sql)
             .bind(id)
@@ -56,12 +57,14 @@ impl PostRepository {
     }
 
     pub async fn list_all(&self) -> sqlx::Result<Vec<PostRow>> {
+        let _timing_step = crate::timing::Step::new("repository::post::list_all");
         let sql = format!("SELECT {POST_COLUMNS} FROM post ORDER BY updated_at DESC, id DESC");
         query_as::<_, PostRow>(&sql).fetch_all(&self.pool).await
     }
 
     /// 新建空草稿（还没有媒体，没有标题正文），返回 id。
     pub async fn insert_draft(&self, now: i64) -> sqlx::Result<i64> {
+        let _timing_step = crate::timing::Step::new("repository::post::insert_draft");
         query_scalar(
             "INSERT INTO post (title, body, status, featured, created_at, updated_at) \
              VALUES ('', '', 'draft', 0, ?, ?) RETURNING id",
@@ -85,6 +88,7 @@ impl PostRepository {
         media_ids: &[i64],
         now: i64,
     ) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::post::save_with_media");
         let mut tx = self.pool.begin().await?;
         sqlx::query("DELETE FROM post_media WHERE post_id = ?")
             .bind(id)
@@ -125,6 +129,7 @@ impl PostRepository {
         local_year: i64,
         now: i64,
     ) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::post::set_published");
         sqlx::query(
             "UPDATE post SET status = 'published', published_at = ?, published_local_md = ?, \
              published_local_year = ?, updated_at = ? WHERE id = ?",
@@ -141,6 +146,7 @@ impl PostRepository {
 
     /// 撤回草稿：清掉发布信息（再次发布会拿新的发布时间）。
     pub async fn set_draft(&self, id: i64, now: i64) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::post::set_draft");
         sqlx::query(
             "UPDATE post SET status = 'draft', published_at = NULL, published_local_md = NULL, \
              published_local_year = NULL, updated_at = ? WHERE id = ?",
@@ -153,6 +159,7 @@ impl PostRepository {
     }
 
     pub async fn delete_post(&self, id: i64) -> sqlx::Result<bool> {
+        let _timing_step = crate::timing::Step::new("repository::post::delete_post");
         let res = sqlx::query("DELETE FROM post WHERE id = ?")
             .bind(id)
             .execute(&self.pool)
@@ -161,6 +168,7 @@ impl PostRepository {
     }
 
     pub async fn media_ids_for_post(&self, post_id: i64) -> sqlx::Result<Vec<i64>> {
+        let _timing_step = crate::timing::Step::new("repository::post::media_ids_for_post");
         query_scalar(
             "SELECT media_id FROM post_media WHERE post_id = ? \
              AND media_id IN (SELECT id FROM media WHERE deleted_at IS NULL AND live_companion_of IS NULL) \
@@ -172,6 +180,7 @@ impl PostRepository {
     }
 
     pub async fn media_rows_for_post(&self, post_id: i64) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::post::media_rows_for_post");
         let sql = format!(
             "SELECT {MEDIA_COLUMNS} FROM media m JOIN post_media pm ON pm.media_id = m.id \
              WHERE pm.post_id = ? AND m.deleted_at IS NULL AND m.live_companion_of IS NULL \
@@ -186,6 +195,7 @@ impl PostRepository {
     /// 一批帖子各自的媒体 id（按帖子内顺序），返回 (post_id, media_id)。
     /// 排除回收站与 Live 伴生视频。
     pub async fn media_ids_by_post(&self, post_ids: &[i64]) -> sqlx::Result<Vec<(i64, i64)>> {
+        let _timing_step = crate::timing::Step::new("repository::post::media_ids_by_post");
         if post_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -204,6 +214,7 @@ impl PostRepository {
 
     /// 一批帖子各自的媒体数量。
     pub async fn counts_by_post(&self, post_ids: &[i64]) -> sqlx::Result<Vec<(i64, i64)>> {
+        let _timing_step = crate::timing::Step::new("repository::post::counts_by_post");
         if post_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -222,6 +233,7 @@ impl PostRepository {
 
     /// 这张媒体出现在哪些**已发布**帖子里（媒体详情页 / 媒体卡片角标用）。
     pub async fn post_refs_for_media(&self, media_id: i64) -> sqlx::Result<Vec<(i64, String)>> {
+        let _timing_step = crate::timing::Step::new("repository::post::post_refs_for_media");
         query_as(
             "SELECT p.id, p.title FROM post_media pm JOIN post p ON p.id = pm.post_id \
              WHERE pm.media_id = ? AND p.status = 'published' \
@@ -237,6 +249,7 @@ impl PostRepository {
         &self,
         media_ids: &[i64],
     ) -> sqlx::Result<Vec<(i64, i64, String)>> {
+        let _timing_step = crate::timing::Step::new("repository::post::post_refs_for_media_ids");
         if media_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -266,6 +279,7 @@ impl PostRepository {
         period_secs: i64,
         limit: i64,
     ) -> sqlx::Result<Vec<PostFeedRow>> {
+        let _timing_step = crate::timing::Step::new("repository::post::list_posts_stream");
         let mut sql = String::from(
             "SELECT id, title, body, status, published_at, published_local_md, published_local_year, \
                     cover_media_id, taken_from, taken_to, featured, created_at, updated_at, sort_ts \
@@ -304,6 +318,7 @@ impl PostRepository {
         before_year: i64,
         max_years: i64,
     ) -> sqlx::Result<Vec<(i64, i64)>> {
+        let _timing_step = crate::timing::Step::new("repository::post::post_years_on_md");
         query_as(
             "SELECT published_local_year, COUNT(*) FROM post \
              WHERE status = 'published' AND published_local_md = ? AND published_local_year < ? \
@@ -323,6 +338,8 @@ impl PostRepository {
         year: i64,
         limit: i64,
     ) -> sqlx::Result<Vec<PostRow>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::post::list_published_by_local_day");
         let sql = format!(
             "SELECT {POST_COLUMNS} FROM post \
              WHERE status = 'published' AND published_local_md = ? AND published_local_year = ? \
@@ -337,6 +354,8 @@ impl PostRepository {
     }
 
     pub async fn count_published_by_local_day(&self, md: &str, year: i64) -> sqlx::Result<i64> {
+        let _timing_step =
+            crate::timing::Step::new("repository::post::count_published_by_local_day");
         query_scalar(
             "SELECT COUNT(*) FROM post \
              WHERE status = 'published' AND published_local_md = ? AND published_local_year = ?",
@@ -353,6 +372,7 @@ impl PostRepository {
         like_pattern: &str,
         limit: i64,
     ) -> sqlx::Result<Vec<PostRow>> {
+        let _timing_step = crate::timing::Step::new("repository::post::search_published");
         let sql = format!(
             "SELECT {POST_COLUMNS} FROM post \
              WHERE status = 'published' AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\') \
@@ -372,6 +392,7 @@ impl PostRepository {
         match_query: &str,
         limit: i64,
     ) -> sqlx::Result<Vec<PostRow>> {
+        let _timing_step = crate::timing::Step::new("repository::post::search_published_fts");
         let sql = format!(
             "SELECT {} FROM post JOIN post_fts ON post_fts.rowid = post.id \
              WHERE post.status = 'published' AND post_fts MATCH ? \
@@ -391,6 +412,7 @@ impl PostRepository {
 
     /// TV 模式用——所有已发布精选帖（新的在前）。
     pub async fn list_published_featured(&self, limit: i64) -> sqlx::Result<Vec<PostRow>> {
+        let _timing_step = crate::timing::Step::new("repository::post::list_published_featured");
         let sql = format!(
             "SELECT {POST_COLUMNS} FROM post \
              WHERE status = 'published' AND featured = 1 AND published_at IS NOT NULL \

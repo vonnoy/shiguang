@@ -20,6 +20,7 @@ enum Outcome {
 
 /// 阻塞计算文件 SHA-256；失败只记录警告并返回 None。
 async fn compute_hash(file: &Path) -> Option<String> {
+    let _timing_step = crate::timing::Step::new("service::scanner::scan::compute_hash");
     let path = file.to_path_buf();
     match tokio::task::spawn_blocking(move || crate::service::hash::sha256_file(&path)).await {
         Ok(Ok(hash)) => Some(hash),
@@ -51,6 +52,7 @@ fn local_day_parts(taken_at: i64) -> (String, i64) {
 
 impl ScannerService {
     pub(super) async fn run_scan(self: &Arc<Self>) -> anyhow::Result<()> {
+        let _timing_step = crate::timing::Step::new("service::scanner::scan::run_scan");
         let media_dir = self.config.media_dir.clone();
         let data_dir = self.config.data_dir.clone();
         let files =
@@ -131,6 +133,7 @@ impl ScannerService {
         rel: &str,
         mut existing: Option<MediaRow>,
     ) -> anyhow::Result<Outcome> {
+        let _timing_step = crate::timing::Step::new("service::scanner::scan::process_file");
         let kind = kind_for(file).ok_or_else(|| anyhow::anyhow!("不是媒体文件"))?;
         let fs_meta = tokio::fs::metadata(file).await?;
         let file_size = fs_meta.len() as i64;

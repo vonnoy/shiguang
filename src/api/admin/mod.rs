@@ -120,6 +120,7 @@ async fn login(
     client: Option<Extension<ClientInfo>>,
     Json(body): Json<PasswordBody>,
 ) -> Result<Response, AppError> {
+    let _timing_step = crate::timing::Step::new("api::admin::login");
     let client = client.map(|Extension(c)| c).unwrap_or_default();
     let token = state
         .services
@@ -139,6 +140,7 @@ async fn logout(
     client: Option<Extension<ClientInfo>>,
     headers: axum::http::HeaderMap,
 ) -> Response {
+    let _timing_step = crate::timing::Step::new("api::admin::logout");
     let https = client.map(|Extension(c)| c.https).unwrap_or(false);
     state.services.auth.logout(Role::Admin, &headers);
     let mut resp = ApiResponse::ok(json!({ "ok": true })).into_response();
@@ -164,6 +166,7 @@ async fn require_admin(State(state): State<AppState>, req: Request, next: Next) 
 }
 
 async fn session(State(state): State<AppState>) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::admin::session");
     Ok(ApiResponse::ok(json!({
         "ok": true,
         "open": state.services.auth.is_intranet(),

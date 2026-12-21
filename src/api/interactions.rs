@@ -16,6 +16,7 @@ pub async fn summary(
     Path((target_type, target_id)): Path<(String, i64)>,
     headers: HeaderMap,
 ) -> ApiResult<InteractionSummary> {
+    let _timing_step = crate::timing::Step::new("api::interactions::summary");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state
@@ -39,6 +40,7 @@ pub async fn add_comment(
     headers: HeaderMap,
     axum::Json(body): axum::Json<AddCommentBody>,
 ) -> ApiResult<FamilyComment> {
+    let _timing_step = crate::timing::Step::new("api::interactions::add_comment");
     let viewer = viewer_from_headers(&headers);
     let comment = state
         .services
@@ -66,6 +68,7 @@ pub async fn toggle_reaction(
     headers: HeaderMap,
     axum::Json(body): axum::Json<ReactionBody>,
 ) -> ApiResult<InteractionSummary> {
+    let _timing_step = crate::timing::Step::new("api::interactions::toggle_reaction");
     let viewer = viewer_from_headers(&headers)
         .ok_or_else(|| AppError::BadRequest("缺少合法的设备标识".to_string()))?;
     Ok(ApiResponse::ok(
@@ -87,6 +90,7 @@ pub async fn list_picks(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<Vec<FamilyPick>> {
+    let _timing_step = crate::timing::Step::new("api::interactions::list_picks");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state.services.interaction.picks(viewer.as_deref()).await?,
@@ -98,6 +102,7 @@ pub async fn toggle_pick(
     Path(media_id): Path<i64>,
     headers: HeaderMap,
 ) -> ApiResult<PickToggleResponse> {
+    let _timing_step = crate::timing::Step::new("api::interactions::toggle_pick");
     let viewer = viewer_from_headers(&headers)
         .ok_or_else(|| AppError::BadRequest("缺少合法的设备标识".to_string()))?;
     Ok(ApiResponse::ok(
@@ -114,6 +119,7 @@ pub async fn activity(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<crate::models::FamilyActivity> {
+    let _timing_step = crate::timing::Step::new("api::interactions::activity");
     let viewer = crate::api::viewer_from_headers(&headers);
     let items = state
         .services

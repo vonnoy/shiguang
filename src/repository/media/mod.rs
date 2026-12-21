@@ -80,6 +80,7 @@ impl MediaRepository {
 
     /// 扫描器用：按路径找（包含回收站里的行——避免同路径重新入库时撞 UNIQUE）。
     pub async fn find_by_path(&self, path: &str) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::find_by_path");
         let sql = format!("SELECT {COLUMNS} FROM media WHERE path = ?");
         query_as::<_, MediaRow>(&sql)
             .bind(path)
@@ -89,6 +90,7 @@ impl MediaRepository {
 
     /// 按 id 取「正常可见」的媒体（不在回收站、不是伴生视频）。详情/文件/缩略图等接口用。
     pub async fn get_by_id(&self, id: i64) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::get_by_id");
         let sql = format!(
             "SELECT {COLUMNS} FROM media WHERE id = ? AND {}",
             visible_media_condition("")
@@ -101,6 +103,7 @@ impl MediaRepository {
 
     /// 按 id 取未删除的媒体（允许是 Live Photo 伴生视频；view/prepare 接口用）。
     pub async fn get_by_id_visible(&self, id: i64) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::get_by_id_visible");
         let sql = format!("SELECT {COLUMNS} FROM media WHERE id = ? AND deleted_at IS NULL");
         query_as::<_, MediaRow>(&sql)
             .bind(id)
@@ -110,6 +113,7 @@ impl MediaRepository {
 
     /// 插入一条新媒体，返回自增 id。
     pub async fn insert(&self, m: &NewMedia) -> sqlx::Result<i64> {
+        let _timing_step = crate::timing::Step::new("repository::media::insert");
         let sql = "INSERT INTO media \
                    (path, kind, taken_at, taken_at_source, taken_local_md, taken_local_year, \
                     duration_ms, width, height, file_size, mtime, thumb_path, reviewed, created_at, \
@@ -147,6 +151,7 @@ impl MediaRepository {
         m: &NewMedia,
         thumb_path: Option<&str>,
     ) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::update_meta");
         let sql = "UPDATE media SET kind = ?, taken_at = ?, taken_at_source = ?, taken_local_md = ?, \
                    taken_local_year = ?, duration_ms = ?, width = ?, height = ?, file_size = ?, \
                    mtime = ?, thumb_path = ?, gps_lat = ?, gps_lon = ?, gps_checked = 1, \
@@ -179,6 +184,7 @@ impl MediaRepository {
 
     /// 自动打标补读 GPS 后写回（同时把 gps_checked 置 1，表示"读过但可能没有 GPS"）。
     pub async fn set_gps(&self, id: i64, lat: Option<f64>, lon: Option<f64>) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::set_gps");
         sqlx::query("UPDATE media SET gps_lat = ?, gps_lon = ?, gps_checked = 1 WHERE id = ?")
             .bind(lat)
             .bind(lon)
@@ -195,6 +201,7 @@ impl MediaRepository {
         m: &NewMedia,
         thumb_path: Option<&str>,
     ) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::relocate_meta");
         let sql = "UPDATE media SET path = ?, kind = ?, taken_at = ?, taken_at_source = ?, taken_local_md = ?, \
                    taken_local_year = ?, duration_ms = ?, width = ?, height = ?, file_size = ?, \
                    mtime = ?, thumb_path = ?, gps_lat = ?, gps_lon = ?, gps_checked = 1, \
@@ -229,6 +236,7 @@ impl MediaRepository {
 
     /// 按内容哈希找一条缺失（磁盘上找不到）的媒体，用于扫描时自动重新定位。
     pub async fn find_missing_by_hash(&self, hash: &str) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::find_missing_by_hash");
         let sql = format!(
             "SELECT {COLUMNS} FROM media WHERE content_hash = ? AND missing_at IS NOT NULL \
              AND deleted_at IS NULL AND live_companion_of IS NULL ORDER BY id ASC LIMIT 1"
@@ -240,6 +248,7 @@ impl MediaRepository {
     }
 
     pub async fn set_perceptual_hash(&self, id: i64, hash: Option<&str>) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::set_perceptual_hash");
         sqlx::query("UPDATE media SET perceptual_hash = ? WHERE id = ?")
             .bind(hash)
             .bind(id)
@@ -250,6 +259,7 @@ impl MediaRepository {
 
     /// 可见媒体文件总大小（容量配额用）。
     pub async fn total_file_size(&self) -> sqlx::Result<i64> {
+        let _timing_step = crate::timing::Step::new("repository::media::total_file_size");
         query_scalar(
             "SELECT COALESCE(SUM(file_size), 0) FROM media \
              WHERE deleted_at IS NULL AND live_companion_of IS NULL",
@@ -260,6 +270,7 @@ impl MediaRepository {
 
     /// 计算相似照片用的候选：未删除、带感知哈希的照片。
     pub async fn list_photo_hashes(&self) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::list_photo_hashes");
         let sql = format!(
             "SELECT {COLUMNS} FROM media \
              WHERE kind = 'photo' AND perceptual_hash IS NOT NULL \
@@ -271,6 +282,7 @@ impl MediaRepository {
 
     /// 只补写内容哈希（老库升级后首次扫描/跳过时补算）。
     pub async fn set_content_hash(&self, id: i64, hash: &str) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::set_content_hash");
         sqlx::query("UPDATE media SET content_hash = ? WHERE id = ?")
             .bind(hash)
             .bind(id)
@@ -281,6 +293,7 @@ impl MediaRepository {
 
     /// 按内容哈希找一条未删除的普通媒体（重复检测/秒传用）。
     pub async fn find_by_hash(&self, hash: &str) -> sqlx::Result<Option<MediaRow>> {
+        let _timing_step = crate::timing::Step::new("repository::media::find_by_hash");
         let sql = format!(
             "SELECT {COLUMNS} FROM media WHERE content_hash = ? \
              AND deleted_at IS NULL AND live_companion_of IS NULL \
@@ -295,6 +308,7 @@ impl MediaRepository {
     /// 找出所有重复内容分组（同 hash 至少两条可见媒体），按体积从大到小。
     /// 只查两次：先取重复 hash，再一次性取回这些 hash 的全部行并按 hash 分组。
     pub async fn duplicate_groups(&self) -> sqlx::Result<Vec<(String, Vec<MediaRow>)>> {
+        let _timing_step = crate::timing::Step::new("repository::media::duplicate_groups");
         let hashes: Vec<String> = query_scalar(
             "SELECT content_hash FROM media \
              WHERE content_hash IS NOT NULL AND deleted_at IS NULL AND live_companion_of IS NULL \
@@ -332,6 +346,7 @@ impl MediaRepository {
     }
 
     pub async fn set_thumb_path(&self, id: i64, thumb_path: Option<&str>) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::set_thumb_path");
         sqlx::query("UPDATE media SET thumb_path = ? WHERE id = ?")
             .bind(thumb_path)
             .bind(id)
@@ -342,6 +357,7 @@ impl MediaRepository {
 
     /// 记录/清空浏览器显示代理缓存路径。
     pub async fn set_proxy_path(&self, id: i64, proxy_path: Option<&str>) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::set_proxy_path");
         sqlx::query("UPDATE media SET proxy_path = ? WHERE id = ?")
             .bind(proxy_path)
             .bind(id)
@@ -352,6 +368,7 @@ impl MediaRepository {
 
     /// 巡检标记/清除缺失文件（None = 文件在）。
     pub async fn set_missing_at(&self, id: i64, missing_at: Option<i64>) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::set_missing_at");
         sqlx::query("UPDATE media SET missing_at = ? WHERE id = ?")
             .bind(missing_at)
             .bind(id)
@@ -362,6 +379,7 @@ impl MediaRepository {
 
     /// 记录 Android Motion Photo 提取出的实况视频路径，并标记已检查。
     pub async fn set_live_video(&self, id: i64, live_video_path: Option<&str>) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::media::set_live_video");
         sqlx::query("UPDATE media SET live_video_path = ?, live_checked = 1 WHERE id = ?")
             .bind(live_video_path)
             .bind(id)

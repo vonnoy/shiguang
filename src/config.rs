@@ -77,6 +77,10 @@ pub struct Config {
     pub write_rate_per_min: u32,
     /// 显示代理生成失败后的冷却秒数（SHIGUANG_PROXY_FAIL_COOLDOWN_SECS，默认 300，0=不冷却）
     pub proxy_fail_cooldown_secs: u64,
+    /// 单步耗时达到该毫秒数以 warn 记录「慢步骤」（SHIGUANG_SLOW_STEP_MS，默认 100，0=只记 debug）
+    pub slow_step_ms: u64,
+    /// API 请求总耗时达到该毫秒数以 warn 记录「慢请求」（SHIGUANG_SLOW_REQUEST_MS，默认 500，0=不告警）
+    pub slow_request_ms: u64,
     /// 前端独立部署时允许的跨域 Origin；为空 = 同源，不启用 CORS。
     pub cors_allow_origin: Option<String>,
     /// 前端资源模式：embed（默认）或 static。
@@ -220,6 +224,8 @@ impl Config {
             )
         };
         let proxy_fail_cooldown_secs = env_parse_u64("SHIGUANG_PROXY_FAIL_COOLDOWN_SECS", 300)?;
+        let slow_step_ms = env_parse_u64("SHIGUANG_SLOW_STEP_MS", 100)?;
+        let slow_request_ms = env_parse_u64("SHIGUANG_SLOW_REQUEST_MS", 500)?;
         let cors_allow_origin = env_nonempty("SHIGUANG_CORS_ALLOW_ORIGIN");
         let web_dir_env = env_nonempty("SHIGUANG_WEB_DIR");
         let web_mode = match env_nonempty("SHIGUANG_WEB_MODE")
@@ -315,6 +321,8 @@ impl Config {
             upload_rate_per_min,
             write_rate_per_min,
             proxy_fail_cooldown_secs,
+            slow_step_ms,
+            slow_request_ms,
             cors_allow_origin,
             web_mode,
             web_dir,
@@ -372,6 +380,8 @@ impl Config {
             upload_rate_per_min: 0,
             write_rate_per_min: 0,
             proxy_fail_cooldown_secs: 0,
+            slow_step_ms: 100,
+            slow_request_ms: 500,
             cors_allow_origin: None,
             web_mode,
             web_dir,

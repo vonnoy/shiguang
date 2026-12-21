@@ -13,6 +13,7 @@ use crate::models::{
 use crate::state::AppState;
 
 pub(super) async fn list_tags(State(state): State<AppState>) -> ApiResult<Vec<TagWithCount>> {
+    let _timing_step = crate::timing::Step::new("api::admin::tags::list_tags");
     Ok(ApiResponse::ok(state.services.tag.list_tags().await?))
 }
 
@@ -20,6 +21,7 @@ pub(super) async fn create_tag(
     State(state): State<AppState>,
     Json(req): Json<CreateTagRequest>,
 ) -> ApiResult<crate::models::TagBrief> {
+    let _timing_step = crate::timing::Step::new("api::admin::tags::create_tag");
     let (tag, created) = state
         .services
         .tag
@@ -37,6 +39,7 @@ pub(super) async fn delete_tag(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> ApiResult<()> {
+    let _timing_step = crate::timing::Step::new("api::admin::tags::delete_tag");
     state.services.tag.delete_tag(id).await?;
     Ok(ApiResponse::ok(()))
 }
@@ -45,6 +48,7 @@ pub(super) async fn merge_tags(
     State(state): State<AppState>,
     Json(req): Json<MergeTagsRequest>,
 ) -> ApiResult<MergeTagsResponse> {
+    let _timing_step = crate::timing::Step::new("api::admin::tags::merge_tags");
     Ok(ApiResponse::ok(state.services.tag.merge_tags(req).await?))
 }
 #[derive(Debug, Deserialize)]
@@ -57,6 +61,7 @@ pub(super) async fn queue(
     State(state): State<AppState>,
     Query(q): Query<QueueQuery>,
 ) -> ApiResult<Vec<QueueDay>> {
+    let _timing_step = crate::timing::Step::new("api::admin::tags::queue");
     Ok(ApiResponse::ok(
         state.services.tag.queue(q.days.unwrap_or(10)).await?,
     ))
@@ -66,5 +71,6 @@ pub(super) async fn batch_tag(
     State(state): State<AppState>,
     Json(req): Json<BatchTagRequest>,
 ) -> ApiResult<BatchTagResponse> {
+    let _timing_step = crate::timing::Step::new("api::admin::tags::batch_tag");
     Ok(ApiResponse::ok(state.services.tag.batch_tag(req).await?))
 }

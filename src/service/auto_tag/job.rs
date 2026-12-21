@@ -15,6 +15,7 @@ use crate::service::metadata;
 impl AutoTagService {
     /// 后台：候选地点列表（带"已是现有地点"标记）。
     pub async fn place_candidates(&self) -> Result<Vec<PlaceCandidate>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_tag::job::place_candidates");
         let points = self.auto_tag_repo.gps_points().await?;
         let (places, _) = load_places(&self.config.data_dir).unwrap_or_default();
         let mut out = cluster_points(&points);
@@ -27,6 +28,7 @@ impl AutoTagService {
     /// 清掉所有自动打标成果：media_tag 里 source='auto' 的关联、media_auto_tag 断点记录、
     /// 以及没有手动关联保留下来的自动标签（连同 collection_meta）。
     pub async fn clear_auto_tags(&self) -> Result<ClearAutoTagsResponse, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_tag::job::clear_auto_tags");
         let removed_links = self.auto_tag_repo.clear_all_auto_links().await?;
         let removed_media_records = self.auto_tag_repo.clear_media_auto_tag().await?;
         let removed_tags = self.cleanup_empty_auto_tags().await?;
@@ -38,6 +40,7 @@ impl AutoTagService {
     }
 
     pub(super) async fn run_job(&self) -> anyhow::Result<()> {
+        let _timing_step = crate::timing::Step::new("service::auto_tag::job::run_job");
         let (places, places_fp) = load_places(&self.config.data_dir)?;
 
         let rows = self.auto_tag_repo.list_media_states().await?;
@@ -90,6 +93,7 @@ impl AutoTagService {
         places_fp: &str,
         now: i64,
     ) -> Result<bool, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_tag::job::process_one");
         let mut lat = row.gps_lat;
         let mut lon = row.gps_lon;
         if row.gps_checked == 0 {
@@ -160,6 +164,7 @@ impl AutoTagService {
     ///
     /// 返回当前有效事件簇数量。
     pub async fn sync_event_tags(&self) -> Result<usize, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_tag::job::sync_event_tags");
         let clusters = self
             .auto_tag_repo
             .location_day_clusters(MIN_CLUSTER)
@@ -230,6 +235,8 @@ impl AutoTagService {
 
     /// 清理没有任何媒体关联的自动标签（连同它的 collection_meta）。返回清掉的数量。
     pub async fn cleanup_empty_auto_tags(&self) -> Result<usize, AppError> {
+        let _timing_step =
+            crate::timing::Step::new("service::auto_tag::job::cleanup_empty_auto_tags");
         let empties = self.auto_tag_repo.list_empty_auto_tags().await?;
         let n = empties.len();
         for tag in empties {

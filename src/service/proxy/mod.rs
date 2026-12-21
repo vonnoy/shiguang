@@ -320,6 +320,7 @@ impl ProxyService {
     }
 
     async fn generate(&self, row: &MediaRow) -> anyhow::Result<String> {
+        let _timing_step = crate::timing::Step::new("service::proxy::generate");
         // 视频与 HEIC 需要 ffmpeg；普通大图用 image crate 缩放即可，没有 ffmpeg 也能生成
         let needs_ffmpeg = row.kind == "video" || needs_photo_proxy(&row.path);
         if needs_ffmpeg && !self.ffmpeg.has_ffmpeg() {

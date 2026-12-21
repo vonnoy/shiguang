@@ -174,6 +174,7 @@ pub fn router(state: AppState) -> Router<AppState> {
 }
 
 async fn health(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Value> {
+    let _timing_step = crate::timing::Step::new("api::health");
     let scan = state.services.scanner.snapshot();
     let mut body = json!({
         "ok": true,
@@ -195,5 +196,6 @@ async fn health(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<
 }
 
 async fn api_not_found() -> impl IntoResponse {
+    let _timing_step = crate::timing::Step::new("api::api_not_found");
     AppError::NotFound
 }

@@ -23,6 +23,7 @@ impl BackupService {
         name: &str,
         snapshot: &Path,
     ) -> Result<BackupFileInfo, AppError> {
+        let _timing_step = crate::timing::Step::new("service::backup::archive::write_archive");
         let sources = self.collect_sources(snapshot);
         let created_at = chrono::Utc::now().timestamp();
         let mut entries = Vec::with_capacity(sources.len());

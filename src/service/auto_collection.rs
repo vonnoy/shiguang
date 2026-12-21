@@ -43,6 +43,7 @@ impl AutoCollectionService {
     }
 
     async fn rows_if_dirty(&self, now: i64) -> Result<Vec<AutoCollectionRow>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::rows_if_dirty");
         if !self.dirty.swap(false, Ordering::AcqRel) {
             return Ok(self.repo.list_all().await?);
         }
@@ -57,6 +58,7 @@ impl AutoCollectionService {
 
     /// 按规则扫描当前标签数据，算出所有候选自动合集（不写库）。
     async fn compute_candidates(&self) -> Result<Vec<Candidate>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::compute_candidates");
         let mut out = Vec::new();
 
         for c in self.repo.location_month_clusters(MIN_CLUSTER).await? {
@@ -101,6 +103,7 @@ impl AutoCollectionService {
 
     /// 重算并落库（内容没变不写），清理不再生成且未固定的旧记录，返回全部记录。
     pub async fn regenerate(&self, now: i64) -> Result<Vec<AutoCollectionRow>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::regenerate");
         let candidates = self.compute_candidates().await?;
         let existing = self.repo.list_all().await?;
 
@@ -134,6 +137,7 @@ impl AutoCollectionService {
         ids: &[i64],
         viewer: Option<&str>,
     ) -> Result<Vec<MediaItem>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::ordered_media");
         let rows = self.repo.media_rows_by_ids(ids, viewer).await?;
         let mut by_id: HashMap<i64, crate::models::MediaRow> =
             rows.into_iter().map(|r| (r.id, r)).collect();
@@ -151,6 +155,7 @@ impl AutoCollectionService {
         viewer: Option<&str>,
         now: i64,
     ) -> Result<Vec<AutoCollectionSummary>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::list_for_viewer");
         let rows = self.rows_if_dirty(now).await?;
         let mut out = Vec::new();
         for row in rows.iter().filter(|r| r.ignored == 0) {
@@ -191,6 +196,7 @@ impl AutoCollectionService {
         viewer: Option<&str>,
         now: i64,
     ) -> Result<AutoCollectionDetail, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::detail");
         let _ = self.rows_if_dirty(now).await?;
         let row = self.repo.get(id).await?.ok_or(AppError::NotFound)?;
         if row.ignored != 0 {
@@ -215,6 +221,7 @@ impl AutoCollectionService {
 
     /// 后台：全部自动合集（含被忽略的；数量不排除任何设备的隐藏）。
     pub async fn admin_list(&self, now: i64) -> Result<Vec<AdminAutoCollection>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::admin_list");
         let rows = self.rows_if_dirty(now).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
@@ -235,6 +242,7 @@ impl AutoCollectionService {
     }
 
     pub async fn set_pinned(&self, id: i64, value: bool) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::set_pinned");
         if !self.repo.set_pinned(id, value).await? {
             return Err(AppError::NotFound);
         }
@@ -243,6 +251,7 @@ impl AutoCollectionService {
     }
 
     pub async fn set_ignored(&self, id: i64, value: bool) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::auto_collection::set_ignored");
         if !self.repo.set_ignored(id, value).await? {
             return Err(AppError::NotFound);
         }

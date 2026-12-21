@@ -112,6 +112,7 @@ impl SimilarService {
 
     /// 按感知哈希汉明距离分组：距离 ≤ max_distance 的照片归为一组，只返回至少两张的组。
     pub async fn groups(&self, max_distance: u32) -> Result<Vec<SimilarGroup>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::similar::groups");
         let rows = self.media_repo.list_photo_hashes().await?;
         let row_count = rows.len();
         let parsed: Vec<(usize, u64)> = rows

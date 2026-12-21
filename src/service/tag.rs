@@ -37,6 +37,7 @@ impl TagService {
     }
 
     pub async fn list_tags(&self) -> Result<Vec<TagWithCount>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::tag::list_tags");
         Ok(self.tag_repo.list_tags().await?)
     }
 
@@ -46,6 +47,7 @@ impl TagService {
         dimension: &str,
         value: &str,
     ) -> Result<(TagBrief, bool), AppError> {
+        let _timing_step = crate::timing::Step::new("service::tag::create_tag");
         validate_dimension(dimension)?;
         let value = normalize_tag_value(value)?;
         let (row, created) = self.tag_repo.upsert_tag(dimension, &value).await?;
@@ -61,6 +63,7 @@ impl TagService {
 
     /// 删除标签：关联的 media_tag 由外键级联删除，合集的 collection_meta 也一起清掉。
     pub async fn delete_tag(&self, id: i64) -> Result<(), AppError> {
+        let _timing_step = crate::timing::Step::new("service::tag::delete_tag");
         let tag = self.tag_repo.get_tag(id).await?.ok_or(AppError::NotFound)?;
         self.collection_repo
             .delete_meta(&tag.dimension, &tag.value)
@@ -76,6 +79,7 @@ impl TagService {
     /// - remove 里不存在的标签直接忽略
     /// - mark_reviewed 省略时：有 add 就默认标为已整理（从待整理队列里消失），只删标签则不动
     pub async fn batch_tag(&self, req: BatchTagRequest) -> Result<BatchTagResponse, AppError> {
+        let _timing_step = crate::timing::Step::new("service::tag::batch_tag");
         let mut media_ids = req.media_ids;
         media_ids.sort_unstable();
         media_ids.dedup();
@@ -145,6 +149,7 @@ impl TagService {
     /// - 媒体关联迁过去，冲突去重（保留已有的；手动来源优先于自动来源）
     /// - collection_meta（简介 / 置顶）一并迁移或合并，from 标签删除
     pub async fn merge_tags(&self, req: MergeTagsRequest) -> Result<MergeTagsResponse, AppError> {
+        let _timing_step = crate::timing::Step::new("service::tag::merge_tags");
         if req.from_id == req.into_id {
             return Err(AppError::BadRequest("不能把标签合并到它自己".to_string()));
         }
@@ -185,6 +190,7 @@ impl TagService {
 
     /// 待整理队列：还没整理（reviewed = 0）的媒体，按拍摄日期（本地）分组，新的日期在前。
     pub async fn queue(&self, days: i64) -> Result<Vec<QueueDay>, AppError> {
+        let _timing_step = crate::timing::Step::new("service::tag::queue");
         let days = days.clamp(1, QUEUE_MAX_DAYS);
         let day_keys = self.tag_repo.list_unreviewed_days(days).await?;
         let mut out = Vec::with_capacity(day_keys.len());

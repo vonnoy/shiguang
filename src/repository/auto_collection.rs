@@ -48,6 +48,7 @@ impl AutoCollectionRepository {
     }
 
     pub async fn list_all(&self) -> sqlx::Result<Vec<AutoCollectionRow>> {
+        let _timing_step = crate::timing::Step::new("repository::auto_collection::list_all");
         let sql = format!(
             "SELECT {COLUMNS} FROM auto_collection ORDER BY pinned DESC, kind ASC, label ASC"
         );
@@ -57,6 +58,7 @@ impl AutoCollectionRepository {
     }
 
     pub async fn get(&self, id: i64) -> sqlx::Result<Option<AutoCollectionRow>> {
+        let _timing_step = crate::timing::Step::new("repository::auto_collection::get");
         let sql = format!("SELECT {COLUMNS} FROM auto_collection WHERE id = ?");
         query_as::<_, AutoCollectionRow>(&sql)
             .bind(id)
@@ -74,6 +76,7 @@ impl AutoCollectionRepository {
         media_ids_json: &str,
         now: i64,
     ) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::auto_collection::upsert");
         sqlx::query(
             "INSERT INTO auto_collection (kind, label, description, media_ids_json, pinned, ignored, updated_at) \
              VALUES (?, ?, ?, ?, 0, 0, ?) \
@@ -95,6 +98,7 @@ impl AutoCollectionRepository {
     }
 
     pub async fn delete_by_id(&self, id: i64) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::auto_collection::delete_by_id");
         sqlx::query("DELETE FROM auto_collection WHERE id = ?")
             .bind(id)
             .execute(&self.pool)
@@ -103,6 +107,7 @@ impl AutoCollectionRepository {
     }
 
     pub async fn set_pinned(&self, id: i64, pinned: bool) -> sqlx::Result<bool> {
+        let _timing_step = crate::timing::Step::new("repository::auto_collection::set_pinned");
         let res = sqlx::query("UPDATE auto_collection SET pinned = ?, updated_at = ? WHERE id = ?")
             .bind(if pinned { 1i64 } else { 0i64 })
             .bind(chrono::Utc::now().timestamp())
@@ -113,6 +118,7 @@ impl AutoCollectionRepository {
     }
 
     pub async fn set_ignored(&self, id: i64, ignored: bool) -> sqlx::Result<bool> {
+        let _timing_step = crate::timing::Step::new("repository::auto_collection::set_ignored");
         let res =
             sqlx::query("UPDATE auto_collection SET ignored = ?, updated_at = ? WHERE id = ?")
                 .bind(if ignored { 1i64 } else { 0i64 })
@@ -128,6 +134,8 @@ impl AutoCollectionRepository {
         &self,
         min_count: i64,
     ) -> sqlx::Result<Vec<LocationMonthCluster>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::auto_collection::location_month_clusters");
         query_as::<_, LocationMonthCluster>(
             "SELECT t.id AS tag_id, t.value AS location, m.taken_local_year AS year, \
                     substr(m.taken_local_md, 1, 2) AS month, COUNT(*) AS count \
@@ -152,6 +160,8 @@ impl AutoCollectionRepository {
         year: i64,
         month: &str,
     ) -> sqlx::Result<Vec<i64>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::auto_collection::media_ids_for_location_month");
         query_scalar(
             "SELECT m.id FROM media m JOIN media_tag mt ON mt.media_id = m.id \
              WHERE mt.tag_id = ? AND m.taken_local_year = ? AND substr(m.taken_local_md, 1, 2) = ? \
@@ -167,6 +177,7 @@ impl AutoCollectionRepository {
 
     /// 规则二"事件簇"：event 标签下媒体数 ≥ min_count 的标签。
     pub async fn event_clusters(&self, min_count: i64) -> sqlx::Result<Vec<EventCluster>> {
+        let _timing_step = crate::timing::Step::new("repository::auto_collection::event_clusters");
         query_as::<_, EventCluster>(
             "SELECT t.id AS tag_id, t.value AS event, COUNT(*) AS count \
              FROM tag t JOIN media_tag mt ON mt.tag_id = t.id JOIN media m ON m.id = mt.media_id \
@@ -180,6 +191,8 @@ impl AutoCollectionRepository {
     }
 
     pub async fn media_ids_for_tag(&self, tag_id: i64) -> sqlx::Result<Vec<i64>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::auto_collection::media_ids_for_tag");
         query_scalar(
             "SELECT m.id FROM media m JOIN media_tag mt ON mt.media_id = m.id \
              WHERE mt.tag_id = ? AND m.deleted_at IS NULL AND m.live_companion_of IS NULL \
@@ -196,6 +209,8 @@ impl AutoCollectionRepository {
         ids: &[i64],
         exclude_viewer_id: Option<&str>,
     ) -> sqlx::Result<Vec<MediaRow>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::auto_collection::media_rows_by_ids");
         if ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -231,6 +246,8 @@ impl AutoCollectionRepository {
         ids: &[i64],
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<std::collections::HashSet<i64>> {
+        let _timing_step =
+            crate::timing::Step::new("repository::auto_collection::visible_ids_by_ids");
         let mut out = std::collections::HashSet::new();
         for chunk in ids.chunks(500) {
             let placeholders = vec!["?"; chunk.len()].join(",");

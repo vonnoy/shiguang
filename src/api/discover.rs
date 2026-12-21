@@ -17,6 +17,7 @@ pub async fn archive(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<Vec<ArchiveYear>> {
+    let _timing_step = crate::timing::Step::new("api::discover::archive");
     let viewer = viewer_from_headers(&headers);
     Ok(ApiResponse::ok(
         state.services.media.archive(viewer.as_deref()).await?,
@@ -33,6 +34,7 @@ pub async fn search(
     headers: HeaderMap,
     Query(query): Query<SearchQuery>,
 ) -> ApiResult<SearchResponse> {
+    let _timing_step = crate::timing::Step::new("api::discover::search");
     let viewer = viewer_from_headers(&headers);
     let q = query.q.unwrap_or_default();
     Ok(ApiResponse::ok(
@@ -54,6 +56,7 @@ pub async fn tv_playlist(
     headers: HeaderMap,
     Query(query): Query<TvQuery>,
 ) -> ApiResult<TvPlaylist> {
+    let _timing_step = crate::timing::Step::new("api::discover::tv_playlist");
     let viewer = viewer_from_headers(&headers);
     let source = query.source.as_deref().unwrap_or("auto");
     Ok(ApiResponse::ok(

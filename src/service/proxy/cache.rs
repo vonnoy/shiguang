@@ -8,6 +8,7 @@ use super::ProxyService;
 impl ProxyService {
     /// 刷新代理文件最后使用时间（用于容量上限的 LRU 清理）。
     pub async fn touch_cached(&self, rel: &str) {
+        let _timing_step = crate::timing::Step::new("service::proxy::cache::touch_cached");
         let path = self.config.data_dir.join(rel);
         let _ = tokio::task::spawn_blocking(move || {
             if let Ok(file) = std::fs::OpenOptions::new().write(true).open(&path) {
@@ -19,6 +20,7 @@ impl ProxyService {
 
     /// 代理缓存超过配置上限时，按修改时间从旧到新删除，直到不超限。
     pub async fn enforce_cache_limit(&self) -> usize {
+        let _timing_step = crate::timing::Step::new("service::proxy::cache::enforce_cache_limit");
         let max = self.config.proxy_max_bytes;
         if max == 0 {
             return 0;
@@ -74,6 +76,7 @@ impl ProxyService {
 
     /// 彻底删除时顺手清掉代理缓存文件（不存在的忽略）。
     pub async fn remove_cached(&self, proxy_path: Option<&str>) {
+        let _timing_step = crate::timing::Step::new("service::proxy::cache::remove_cached");
         if let Some(rel) = proxy_path {
             let p = self.config.data_dir.join(rel);
             let _ = tokio::fs::remove_file(&p).await;
