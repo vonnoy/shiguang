@@ -29,6 +29,35 @@ export function layoutFor(width: number) {
 
 export type GridDensity = 'dense' | 'compact' | 'comfortable' | 'spacious'
 
+/** 展示样式：card = 卡片画廊（留白圆角，现有样式）；compact = 紧凑相册（照片紧挨排列，类 iPhone 相册） */
+export type GridStyle = 'card' | 'compact'
+
+/** 紧凑相册的 4 个挡位：大图 / 标准 / 小图 / 超小 */
+export type CompactLevel = 'large' | 'medium' | 'small' | 'tiny'
+
+export const COMPACT_LEVELS: CompactLevel[] = ['large', 'medium', 'small', 'tiny']
+
+/**
+ * 紧凑相册每个挡位在不同屏宽下的每行列数。
+ * 列数顺序对应屏宽：手机(<560) / 小平板(<1000) / 桌面(<1600) / 大屏(≥1600)。
+ */
+const COMPACT_COLUMNS: Record<CompactLevel, [number, number, number, number]> = {
+  large: [3, 4, 6, 8],
+  medium: [4, 5, 8, 10],
+  small: [5, 6, 10, 12],
+  tiny: [6, 8, 12, 15],
+}
+
+export function compactColumns(width: number, level: CompactLevel): number {
+  const index = width >= 1600 ? 3 : width >= 1000 ? 2 : width >= 560 ? 1 : 0
+  return COMPACT_COLUMNS[level][index]
+}
+
+/** 紧凑相册布局：去掉卡片间距与外圈留白，只保留 2px 细缝贴边排列 */
+export function compactLayout(base: ReturnType<typeof layoutFor>): ReturnType<typeof layoutFor> {
+  return { ...base, pad: 2, gap: 2 }
+}
+
 /** 网格密度档位：在基础布局上按比例调整单格最小宽度与间距 */
 export function densityLayout(
   base: ReturnType<typeof layoutFor>,
@@ -51,8 +80,14 @@ export function densityLayout(
  * 把混合流切成虚拟滚动的"行"：
  * 第 0 行 = 首页顶部区块；之后按展示日期的本地天插日期标题行；
  * 网格行里普通媒体占 1 格，帖子卡片占 2 格（手机 2 列时正好占满一行），放不下就换行。
+ * includeHeaders = false 时不插日期标题、也不按天断行，所有照片连续排满（紧凑相册模式）。
  */
-export function buildRows(items: FeedItem[], columns: number, includeHome = true): Row[] {
+export function buildRows(
+  items: FeedItem[],
+  columns: number,
+  includeHome = true,
+  includeHeaders = true,
+): Row[] {
   const rows: Row[] = includeHome ? [{ type: 'home', key: 'home' }] : []
   let currentDay = ''
   let cells: GridCell[] = []
@@ -67,7 +102,7 @@ export function buildRows(items: FeedItem[], columns: number, includeHome = true
   for (const item of items) {
     const ts = itemTs(item)
     const day = dayKey(ts)
-    if (day !== currentDay) {
+    if (includeHeaders && day !== currentDay) {
       flush()
       currentDay = day
       rows.push({ type: 'header', key: `h-${day}-${item.type}-${item.id}`, label: dayLabel(ts) })

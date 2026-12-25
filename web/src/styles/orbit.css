@@ -145,8 +145,14 @@ html[data-theme='light'] {
   --danger: #bb3a2c;
 }
 
-html[data-text-size='large'] {
+/* 默认字号就采用原「大字模式」的尺寸，长辈打开就能看清 */
+html {
   font-size: 112.5%;
+}
+
+/* 大字模式：在默认字号上再放大一档 */
+html[data-text-size='large'] {
+  font-size: 125%;
 }
 
 /* ---------- 2. 全局基础 ---------- */
@@ -3505,44 +3511,149 @@ html[data-theme='light'] .filmstrip__item {
   }
 }
 
-html[data-text-size='large'] .topbar__brand {
+/* 默认字号：沿用原「大字模式」的各项尺寸，长辈默认就能看清 */
+html[data-text-size] .topbar__brand {
   font-size: 1.3rem;
+}
+
+html[data-text-size] .family-title,
+html[data-text-size] .upload-title {
+  font-size: 2.2rem;
+}
+
+html[data-text-size] .page-large-title h1 {
+  font-size: 2.25rem;
+}
+
+html[data-text-size] .btn,
+html[data-text-size] .chip {
+  font-size: 0.9375rem;
+}
+
+html[data-text-size] .home-section__title,
+html[data-text-size] .family-section__title,
+html[data-text-size] .sheet-title {
+  font-size: 1.25rem;
+}
+
+html[data-text-size] .social-comment__body,
+html[data-text-size] .post-article__body,
+html[data-text-size] .family-activity__line {
+  font-size: 1.0625rem;
+}
+
+html[data-text-size] .viewer__meta,
+html[data-text-size] .viewer-info__row {
+  font-size: 0.9375rem;
+}
+
+html[data-text-size] .mobile-tabbar__label,
+html[data-text-size] .mobile-tabbar__upload-label {
+  font-size: 0.75rem;
+}
+
+/* 大字模式：在默认大字号的基础上再放大一档，适合视力更弱的长辈 */
+html[data-text-size='large'] .topbar__brand {
+  font-size: 1.5rem;
 }
 
 html[data-text-size='large'] .family-title,
 html[data-text-size='large'] .upload-title {
-  font-size: 2.2rem;
+  font-size: 2.5rem;
 }
 
 html[data-text-size='large'] .page-large-title h1 {
-  font-size: 2.25rem;
+  font-size: 2.6rem;
 }
 
 html[data-text-size='large'] .btn,
 html[data-text-size='large'] .chip {
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
 }
 
 html[data-text-size='large'] .home-section__title,
 html[data-text-size='large'] .family-section__title,
 html[data-text-size='large'] .sheet-title {
-  font-size: 1.25rem;
+  font-size: 1.4375rem;
 }
 
 html[data-text-size='large'] .social-comment__body,
 html[data-text-size='large'] .post-article__body,
 html[data-text-size='large'] .family-activity__line {
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
 }
 
 html[data-text-size='large'] .viewer__meta,
 html[data-text-size='large'] .viewer-info__row {
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
 }
 
 html[data-text-size='large'] .mobile-tabbar__label,
 html[data-text-size='large'] .mobile-tabbar__upload-label {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
+}
+
+/* 大字模式额外放大：原本用 px 定死、但长辈常看的界面文字 */
+html[data-text-size='large'] .setting-row__title {
+  font-size: 1.125rem;
+}
+
+html[data-text-size='large'] .setting-row__desc {
+  font-size: 0.875rem;
+}
+
+html[data-text-size='large'] .display-settings__label {
+  font-size: 0.9375rem;
+}
+
+html[data-text-size='large'] .display-settings__hint {
+  font-size: 0.875rem;
+}
+
+html[data-text-size='large'] .density-pop__title {
+  font-size: 0.8125rem;
+}
+
+html[data-text-size='large'] .density-option__label {
+  font-size: 1rem;
+}
+
+html[data-text-size='large'] .density-option__hint {
+  font-size: 0.875rem;
+}
+
+html[data-text-size='large'] .day-header {
+  font-size: clamp(1.125rem, 0.8vw + 0.75rem, 1.6rem);
+}
+
+html[data-text-size='large'] .state {
+  font-size: 1rem;
+}
+
+html[data-text-size='large'] .family-sub {
+  font-size: 1rem;
+}
+
+html[data-text-size='large'] .topbar__title {
+  font-size: 1.125rem;
+}
+
+html[data-text-size='large'] .viewer__sub {
+  font-size: 0.875rem;
+}
+
+html[data-text-size='large'] .search-result__title {
+  font-size: 1.0625rem;
+}
+
+html[data-text-size='large'] .search-result__sub,
+html[data-text-size='large'] .search-hint__desc,
+html[data-text-size='large'] .search-summary {
+  font-size: 0.9375rem;
+}
+
+html[data-text-size='large'] .search-chip {
+  font-size: 0.9375rem;
 }
 
 /* ---------- 20. 搜索面板里的结果类名微调 & 其它零散 ---------- */
@@ -10913,4 +11024,146 @@ html[data-theme='light'] .upload-done__badge {
   .upload-picker-status__spinner {
     animation: none;
   }
+}
+
+/* ==========================================================================
+   紧凑相册模式（类 iPhone 相册：照片挨在一起，无圆角阴影，往下滑快速找图）
+   ========================================================================== */
+html[data-theme] .grid-row--compact .media-card {
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  background: var(--o-surface);
+}
+
+html[data-theme] .grid-row--compact .media-card:hover,
+html[data-theme] .grid-row--compact .media-card:active {
+  transform: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+html[data-theme] .grid-row--compact .media-card:hover img {
+  filter: brightness(1.06);
+}
+
+html[data-theme] .grid-row--compact .media-card:active img {
+  filter: brightness(0.86);
+}
+
+html[data-theme] .grid-row--compact .media-card.is-selected {
+  box-shadow: 0 0 0 2px var(--o-accent);
+}
+
+html[data-theme] .grid-row--compact .media-card.is-selected img {
+  border-radius: 2px;
+  transform: scale(0.88);
+}
+
+html[data-theme] .grid-row--compact .post-tile {
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+html[data-theme] .grid-row--compact .post-tile:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* 紧凑模式里缩略图较小，角标同步缩小，避免遮住画面 */
+.grid-row--compact .media-card__badge,
+.grid-row--compact .media-card__post {
+  padding: 1px 4px;
+  gap: 2px;
+  border-radius: 4px;
+  font-size: 9px;
+}
+
+.grid-row--compact .media-card__badge {
+  right: 3px;
+  bottom: 3px;
+}
+
+.grid-row--compact .media-card__post {
+  left: 3px;
+  top: 3px;
+}
+
+.grid-row--compact .media-card__post svg {
+  width: 9px;
+  height: 9px;
+}
+
+.grid-row--compact .media-card__check {
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+}
+
+.timeline--compact .day-header {
+  padding: 0 12px;
+}
+
+/* 桌面端网格布局弹层：显示样式分段 + 紧凑相册预览 */
+.density-pop__title--row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.density-pop__meta {
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--o-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.density-pop__styles {
+  margin: 0 6px 6px;
+}
+
+.density-pop__styles .segmented__item {
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 0.75rem;
+}
+
+.density-option__preview--album-large,
+.density-option__preview--album-medium,
+.density-option__preview--album-small,
+.density-option__preview--album-tiny {
+  padding: 2px;
+  gap: 1px;
+  border-radius: 4px;
+}
+
+.density-option__preview--album-large {
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+}
+
+.density-option__preview--album-medium {
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 1fr;
+}
+
+.density-option__preview--album-small {
+  grid-template-columns: repeat(5, 1fr);
+  grid-auto-rows: 1fr;
+}
+
+.density-option__preview--album-tiny {
+  grid-template-columns: repeat(6, 1fr);
+  grid-auto-rows: 1fr;
+}
+
+.density-option__preview--album-large i,
+.density-option__preview--album-medium i,
+.density-option__preview--album-small i,
+.density-option__preview--album-tiny i {
+  border-radius: 1px;
+  opacity: 0.62;
 }

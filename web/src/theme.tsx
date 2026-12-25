@@ -66,7 +66,10 @@ function systemTheme(): ResolvedTheme {
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
-/** 三态主题（跟随系统 / 浅色 / 深色）+ 大字模式，写入 <html data-theme> 供 CSS 变量切换。 */
+/**
+ * 三态主题（跟随系统 / 浅色 / 深色）+ 大字模式，写入 <html data-theme> 供 CSS 变量切换。
+ * 字号两档：normal（默认，沿用原「大字模式」尺寸）/ large（在默认基础上再放大一档）。
+ */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => readMode())
   const [system, setSystem] = useState<ResolvedTheme>(() => systemTheme())

@@ -36,16 +36,23 @@ import { useToast } from '../components/ui/Toast'
 import { Sheet } from '../components/ui/Sheet'
 import {
   buildRows,
+  compactColumns,
+  compactLayout,
   densityLayout,
   layoutFor,
+  COMPACT_LEVELS,
   HOME_ESTIMATE,
+  type CompactLevel,
   type GridDensity,
+  type GridStyle,
   type Row,
 } from './timeline/layout'
 import { ArchivePanel } from './timeline/ArchivePanel'
 
 const MOBILE_COLS_KEY = 'shiguang.mobileCols'
 const DENSITY_KEY = 'shiguang.gridDensity'
+const GRID_STYLE_KEY = 'shiguang.gridStyle'
+const COMPACT_LEVEL_KEY = 'shiguang.compactLevel'
 
 function readMobileCols(): 2 | 3 {
   try {
@@ -62,6 +69,26 @@ const DENSITY_OPTIONS: { id: GridDensity; label: string; hint: string; cells: nu
   { id: 'spacious', label: '宽松', hint: '大图沉浸浏览', cells: 4 },
 ]
 
+const GRID_STYLE_OPTIONS: { id: GridStyle; label: string; hint: string }[] = [
+  { id: 'card', label: '卡片画廊', hint: '留白圆角，慢慢欣赏' },
+  { id: 'compact', label: '紧凑相册', hint: '照片紧挨排列，翻找更快' },
+]
+
+const COMPACT_OPTIONS: { id: CompactLevel; label: string; hint: string }[] = [
+  { id: 'large', label: '大图', hint: '缩略图大，一眼看清' },
+  { id: 'medium', label: '标准', hint: '日常浏览' },
+  { id: 'small', label: '小图', hint: '一屏看更多' },
+  { id: 'tiny', label: '超小', hint: '照片多时快速定位' },
+]
+
+/** 弹层里的示意图格子列数（与真实屏宽列数无关，仅用于示意疏密） */
+const COMPACT_PREVIEW_COLS: Record<CompactLevel, number> = {
+  large: 3,
+  medium: 4,
+  small: 5,
+  tiny: 6,
+}
+
 function readDensity(): GridDensity {
   try {
     const v = localStorage.getItem(DENSITY_KEY)
@@ -70,6 +97,24 @@ function readDensity(): GridDensity {
     // ignore
   }
   return 'comfortable'
+}
+
+function readGridStyle(): GridStyle {
+  try {
+    return localStorage.getItem(GRID_STYLE_KEY) === 'compact' ? 'compact' : 'card'
+  } catch {
+    return 'card'
+  }
+}
+
+function readCompactLevel(): CompactLevel {
+  try {
+    const v = localStorage.getItem(COMPACT_LEVEL_KEY)
+    if (v && (COMPACT_LEVELS as string[]).includes(v)) return v as CompactLevel
+  } catch {
+    // ignore
+  }
+  return 'large'
 }
 
 export function Timeline() {
@@ -93,6 +138,8 @@ export function Timeline() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [mobileCols, setMobileCols] = useState<2 | 3>(() => readMobileCols())
   const [density, setDensity] = useState<GridDensity>(() => readDensity())
+  const [gridStyle, setGridStyle] = useState<GridStyle>(() => readGridStyle())
+  const [compactLevel, setCompactLevel] = useState<CompactLevel>(() => readCompactLevel())
   const [densityOpen, setDensityOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const densityRef = useRef<HTMLDivElement>(null)
@@ -210,19 +257,26 @@ export function Timeline() {
   }, [])
 
   const baseL = layoutFor(width)
-  const L = width >= 560 ? densityLayout(baseL, density) : baseL
   const isPhone = width < 560
-  const columns = isPhone
-    ? mobileCols
-    : Math.max(L.minCols, Math.floor((width - L.pad * 2 + L.gap) / (L.minCell + L.gap)))
+  const isCompact = gridStyle === 'compact'
+  const L = isCompact
+    ? compactLayout(baseL)
+    : width >= 560
+      ? densityLayout(baseL, density)
+      : baseL
+  const columns = isCompact
+    ? compactColumns(width, compactLevel)
+    : isPhone
+      ? mobileCols
+      : Math.max(L.minCols, Math.floor((width - L.pad * 2 + L.gap) / (L.minCell + L.gap)))
   const cell = Math.max(
-    72,
+    isCompact ? 40 : 72,
     Math.floor((width - L.pad * 2 - L.gap * (columns - 1)) / columns),
   )
   // 跳转到某年某月时隐藏顶部"今天/那年今日"区块，直接看那个月的流
   const rows = useMemo(
-    () => buildRows(items, columns, anchorTs === undefined),
-    [items, columns, anchorTs],
+    () => buildRows(items, columns, anchorTs === undefined, !isCompact),
+    [items, columns, anchorTs, isCompact],
   )
 
   const chooseMobileCols = (next: 2 | 3) => {
@@ -239,6 +293,22 @@ export function Timeline() {
     setDensityOpen(false)
     try {
       localStorage.setItem(DENSITY_KEY, next)
+    } catch {
+      // ignore
+    }
+  }
+  const chooseGridStyle = (next: GridStyle) => {
+    setGridStyle(next)
+    try {
+      localStorage.setItem(GRID_STYLE_KEY, next)
+    } catch {
+      // ignore
+    }
+  }
+  const chooseCompactLevel = (next: CompactLevel) => {
+    setCompactLevel(next)
+    try {
+      localStorage.setItem(COMPACT_LEVEL_KEY, next)
     } catch {
       // ignore
     }
@@ -478,10 +548,11 @@ export function Timeline() {
   }, [anchor, initialLoading, rows, hasMore, overview])
 
   const todayLabel = overview?.today.mode === 'recent' ? '最近' : '今天'
+  const compactLabel = COMPACT_OPTIONS.find((o) => o.id === compactLevel)?.label ?? '大图'
 
   return (
     <>
-      <div className="timeline">
+      <div className={`timeline${isCompact ? ' timeline--compact' : ''}`}>
         <header className="topbar topbar--home">
           <Link to="/" className="topbar__brand" aria-label="拾光首页">
             <BrandMark size={24} className="topbar__mark" />
@@ -535,9 +606,11 @@ export function Timeline() {
                     ? mobileCols === 3
                       ? '切换为 2 列大图'
                       : '切换为 3 列紧凑'
-                    : `网格密度：${DENSITY_OPTIONS.find((o) => o.id === density)?.label ?? '舒适'}`
+                    : isCompact
+                      ? `网格布局：紧凑相册 · ${compactLabel}（每行 ${columns} 张）`
+                      : `网格密度：${DENSITY_OPTIONS.find((o) => o.id === density)?.label ?? '舒适'}`
                 }
-                aria-label="网格密度"
+                aria-label="网格布局"
                 aria-haspopup={width >= 560 ? 'menu' : undefined}
                 aria-expanded={width >= 560 ? densityOpen : undefined}
               >
@@ -547,43 +620,93 @@ export function Timeline() {
                   ) : (
                     <Grid3x3 size={17} strokeWidth={1.8} />
                   )
+                ) : isCompact || density === 'dense' || density === 'compact' ? (
+                  <Grid3x3 size={17} strokeWidth={1.8} />
                 ) : density === 'spacious' ? (
                   <LayoutGrid size={17} strokeWidth={1.8} />
-                ) : density === 'dense' || density === 'compact' ? (
-                  <Grid3x3 size={17} strokeWidth={1.8} />
                 ) : (
                   <Grid2x2 size={17} strokeWidth={1.8} />
                 )}
               </button>
               {densityOpen && width >= 560 && (
-                <div className="density-pop" role="menu" aria-label="网格密度">
-                  <div className="density-pop__title">网格密度</div>
-                  {DENSITY_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={density === opt.id}
-                      className={`density-option ${density === opt.id ? 'is-active' : ''}`}
-                      onClick={() => chooseDensity(opt.id)}
-                    >
-                      <span
-                        className={`density-option__preview density-option__preview--${opt.id}`}
-                        aria-hidden="true"
+                <div className="density-pop" role="group" aria-label="网格布局">
+                  <div className="density-pop__title">显示样式</div>
+                  <div className="segmented segmented--sm density-pop__styles" role="group" aria-label="显示样式">
+                    {GRID_STYLE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`segmented__item ${gridStyle === opt.id ? 'is-active' : ''}`}
+                        onClick={() => chooseGridStyle(opt.id)}
+                        aria-pressed={gridStyle === opt.id}
+                        title={opt.hint}
                       >
-                        {Array.from({ length: opt.cells }, (_, i) => (
-                          <i key={i} />
-                        ))}
-                      </span>
-                      <span className="density-option__text">
-                        <span className="density-option__label">{opt.label}</span>
-                        <span className="density-option__hint">{opt.hint}</span>
-                      </span>
-                      {density === opt.id && (
-                        <Check size={16} strokeWidth={2.2} className="density-option__check" aria-hidden="true" />
-                      )}
-                    </button>
-                  ))}
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="density-pop__title density-pop__title--row">
+                    <span>{isCompact ? '缩略图大小' : '网格密度'}</span>
+                    {isCompact && <span className="density-pop__meta">每行 {columns} 张</span>}
+                  </div>
+                  {isCompact
+                    ? COMPACT_OPTIONS.map((opt) => {
+                        const cols = compactColumns(width, opt.id)
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={compactLevel === opt.id}
+                            className={`density-option ${compactLevel === opt.id ? 'is-active' : ''}`}
+                            onClick={() => chooseCompactLevel(opt.id)}
+                          >
+                            <span
+                              className={`density-option__preview density-option__preview--album-${opt.id}`}
+                              aria-hidden="true"
+                            >
+                              {Array.from({ length: COMPACT_PREVIEW_COLS[opt.id] * 3 }, (_, i) => (
+                                <i key={i} />
+                              ))}
+                            </span>
+                            <span className="density-option__text">
+                              <span className="density-option__label">{opt.label}</span>
+                              <span className="density-option__hint">
+                                每行 {cols} 张 · {opt.hint}
+                              </span>
+                            </span>
+                            {compactLevel === opt.id && (
+                              <Check size={16} strokeWidth={2.2} className="density-option__check" aria-hidden="true" />
+                            )}
+                          </button>
+                        )
+                      })
+                    : DENSITY_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={density === opt.id}
+                          className={`density-option ${density === opt.id ? 'is-active' : ''}`}
+                          onClick={() => chooseDensity(opt.id)}
+                        >
+                          <span
+                            className={`density-option__preview density-option__preview--${opt.id}`}
+                            aria-hidden="true"
+                          >
+                            {Array.from({ length: opt.cells }, (_, i) => (
+                              <i key={i} />
+                            ))}
+                          </span>
+                          <span className="density-option__text">
+                            <span className="density-option__label">{opt.label}</span>
+                            <span className="density-option__hint">{opt.hint}</span>
+                          </span>
+                          {density === opt.id && (
+                            <Check size={16} strokeWidth={2.2} className="density-option__check" aria-hidden="true" />
+                          )}
+                        </button>
+                      ))}
                 </div>
               )}
             </div>
@@ -657,28 +780,75 @@ export function Timeline() {
           </div>
 
           <div className="display-settings__section">
-            <div className="display-settings__label">网格布局</div>
-            <div className="segmented" role="group" aria-label="每行缩略图数量">
-              <button
-                type="button"
-                className={`segmented__item ${mobileCols === 2 ? 'is-active' : ''}`}
-                onClick={() => chooseMobileCols(2)}
-                aria-pressed={mobileCols === 2}
-              >
-                <Grid2x2 size={16} strokeWidth={1.8} />
-                <span>2 列大图</span>
-              </button>
-              <button
-                type="button"
-                className={`segmented__item ${mobileCols === 3 ? 'is-active' : ''}`}
-                onClick={() => chooseMobileCols(3)}
-                aria-pressed={mobileCols === 3}
-              >
-                <Grid3x3 size={16} strokeWidth={1.8} />
-                <span>3 列紧凑</span>
-              </button>
+            <div className="display-settings__label">显示样式</div>
+            <div className="segmented" role="group" aria-label="显示样式">
+              {GRID_STYLE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`segmented__item ${gridStyle === opt.id ? 'is-active' : ''}`}
+                  onClick={() => chooseGridStyle(opt.id)}
+                  aria-pressed={gridStyle === opt.id}
+                >
+                  {opt.id === 'compact' ? (
+                    <Grid3x3 size={16} strokeWidth={1.8} />
+                  ) : (
+                    <Grid2x2 size={16} strokeWidth={1.8} />
+                  )}
+                  <span>{opt.label}</span>
+                </button>
+              ))}
             </div>
+            <p className="display-settings__hint">
+              {GRID_STYLE_OPTIONS.find((o) => o.id === gridStyle)?.hint}
+            </p>
           </div>
+
+          {isCompact ? (
+            <div className="display-settings__section">
+              <div className="display-settings__label">缩略图大小</div>
+              <div className="segmented" role="group" aria-label="缩略图大小">
+                {COMPACT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`segmented__item ${compactLevel === opt.id ? 'is-active' : ''}`}
+                    onClick={() => chooseCompactLevel(opt.id)}
+                    aria-pressed={compactLevel === opt.id}
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="display-settings__hint">
+                照片紧挨排列，当前每行 {columns} 张；照片多了选「小图」或「超小」找起来更快。
+              </p>
+            </div>
+          ) : (
+            <div className="display-settings__section">
+              <div className="display-settings__label">网格布局</div>
+              <div className="segmented" role="group" aria-label="每行缩略图数量">
+                <button
+                  type="button"
+                  className={`segmented__item ${mobileCols === 2 ? 'is-active' : ''}`}
+                  onClick={() => chooseMobileCols(2)}
+                  aria-pressed={mobileCols === 2}
+                >
+                  <Grid2x2 size={16} strokeWidth={1.8} />
+                  <span>2 列大图</span>
+                </button>
+                <button
+                  type="button"
+                  className={`segmented__item ${mobileCols === 3 ? 'is-active' : ''}`}
+                  onClick={() => chooseMobileCols(3)}
+                  aria-pressed={mobileCols === 3}
+                >
+                  <Grid3x3 size={16} strokeWidth={1.8} />
+                  <span>3 列紧凑</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="display-settings__section">
             <div className="display-settings__label">排序方向</div>
@@ -777,7 +947,7 @@ export function Timeline() {
                       </div>
                     ) : (
                       <div
-                        className="grid-row"
+                        className={`grid-row${isCompact ? ' grid-row--compact' : ''}`}
                         style={{
                           gridTemplateColumns: `repeat(${columns}, ${cell}px)`,
                           gap: L.gap,

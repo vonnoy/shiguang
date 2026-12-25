@@ -1,4 +1,5 @@
 //! 客厅 TV 模式片单：按来源混排那年今日、精选、合集与最近媒体。
+//! 「全部」（auto）= 先放精选回忆（那年今日 / 精选 / 合集），再把其余所有可见照片视频按最近顺序补全。
 
 use std::collections::HashSet;
 
@@ -11,7 +12,6 @@ use crate::repository::collection::CollectionRepository;
 use crate::repository::media::MediaRepository;
 use crate::repository::post::PostRepository;
 
-pub const TV_MAX_ITEMS: usize = 80;
 pub const TV_SOURCES: &[&str] = &["auto", "on_this_day", "featured", "collections"];
 
 fn push_item(
@@ -160,17 +160,15 @@ impl TvService {
                 self.add_on_this_day(viewer, &mut items, &mut seen).await?;
                 self.add_featured(&mut items, &mut seen).await?;
                 self.add_collections(viewer, &mut items, &mut seen).await?;
-                // 混排内容太少时用最近的照片补足，避免电视屏保只有一两张来回放
-                if items.len() < 12 {
-                    self.add_latest(viewer, &mut items, &mut seen, 40).await?;
-                }
+                // 「全部」：精选回忆排在前面，其余照片视频按最近顺序全部补上（已出现过的自动去重）
+                self.add_latest(viewer, &mut items, &mut seen, i64::MAX)
+                    .await?;
             }
         }
-        // 指定来源为空时也补最近照片；auto 模式永远补足到有内容
+        // 指定来源为空时也补最近照片
         if items.is_empty() {
             self.add_latest(viewer, &mut items, &mut seen, 40).await?;
         }
-        items.truncate(TV_MAX_ITEMS);
         Ok(TvPlaylist {
             items,
             generated_at: now,

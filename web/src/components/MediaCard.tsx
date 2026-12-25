@@ -65,6 +65,7 @@ export const MediaCard = memo(function MediaCard({
   const [menuMounted, setMenuMounted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [thumbState, setThumbState] = useState<'loading' | 'loaded' | 'error'>('loading')
+  const imgRef = useRef<HTMLImageElement>(null)
 
   // 本次会话里刚隐藏掉的：立刻消失，不用等列表刷新
   if (hiddenIds.has(item.id)) return null
@@ -205,6 +206,16 @@ export const MediaCard = memo(function MediaCard({
     setThumbState('loading')
   }, [thumb, item.id])
 
+  // 命中浏览器缓存的图片可能在 React 绑定 onLoad 之前就已经 complete（例如切换排序方向后
+  // 重新挂载同一批缩略图），此时 load 事件不会再触发，需要主动按实际状态收尾，避免一直停在骨架屏。
+  useEffect(() => {
+    if (thumbState !== 'loading' || !thumb) return
+    const img = imgRef.current
+    if (img?.complete) {
+      setThumbState(img.naturalWidth > 0 ? 'loaded' : 'error')
+    }
+  }, [thumbState, thumb, item.id])
+
   return (
     <>
       <Link
@@ -228,6 +239,7 @@ export const MediaCard = memo(function MediaCard({
         {thumb && thumbState !== 'error' ? (
           <>
             <img
+              ref={imgRef}
               className={thumbState === 'loading' ? 'is-loading' : 'is-loaded'}
               src={thumb}
               alt=""

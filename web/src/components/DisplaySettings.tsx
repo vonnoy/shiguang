@@ -51,7 +51,9 @@ export function DisplaySettingsContent() {
           </span>
           <span className="setting-row__text">
             <span className="setting-row__title">大字模式</span>
-            <span className="setting-row__desc">放大标题、正文与按钮字号，长辈浏览更轻松</span>
+            <span className="setting-row__desc">
+              默认字号已为长辈放大；开启后标题、正文与按钮再放大一档
+            </span>
           </span>
           <span className={`switch ${largeText ? 'is-on' : ''}`} aria-hidden="true" />
         </button>
