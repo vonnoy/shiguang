@@ -10,6 +10,8 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/vonnoy/shiguang/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vonnoy/shiguang/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green.svg" /></a>
   <img alt="Rust" src="https://img.shields.io/badge/Rust-2024%20edition-000?logo=rust&logoColor=white" />
   <img alt="React" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" />
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white" />
@@ -23,6 +25,18 @@
 - **本地优先**：媒体文件保留原始字节、不做压缩、不改原件；数据库与全部派生文件都在本地 `data/` 目录。
 - **单二进制**：Rust 后端 + 编译进可执行文件的 React 前端，拷一个 `shiguang.exe`（或 Docker 镜像）即可运行。
 - **为家庭场景打磨**：手机 / 电脑 / 电视都能用；暗色「深空影院」与浅色「晨光画廊」双主题；客厅 TV 轮播与浮层停留、时光回溯。
+
+## 🖼️ 界面预览
+
+| 回忆流（深空影院） | 回忆流（晨光画廊） |
+| --- | --- |
+| ![回忆流深色](docs/screenshots/timeline-dark.png) | ![回忆流浅色](docs/screenshots/timeline-light.png) |
+| 媒体详情 | 客厅 TV 模式 |
+| ![媒体详情](docs/screenshots/media-detail.png) | ![客厅 TV 模式](docs/screenshots/tv.png) |
+| 上传 | 整理后台 |
+| ![上传](docs/screenshots/upload.png) | ![整理后台](docs/screenshots/admin.png) |
+
+> 截图使用程序生成的合成演示素材（非真实照片），数据位于临时目录。
 
 ## 📸 主要功能
 
@@ -49,10 +63,10 @@
 
 ### 本地运行
 
-准备：Rust ≥ 1.100.1、Node.js 20+；`ffmpeg` / `ffprobe`（视频缩略图与转码、HEIC 处理需要，可放在 `tools/ffmpeg/` 或加入 PATH）。
+准备：Rust ≥ 1.100.1、Node.js 20+（CI 使用 Node 24）；`ffmpeg` / `ffprobe`（视频缩略图与转码、HEIC 处理需要，可放在 `tools/ffmpeg/` 或加入 PATH）。
 
 ```bash
-git clone <你的仓库地址> shiguang
+git clone https://github.com/vonnoy/shiguang.git
 cd shiguang
 
 # 1) 构建前端（产物在 web/dist，release 时嵌入可执行文件）
@@ -60,17 +74,16 @@ cd web && npm ci && npm run build && cd ..
 
 # 2) 构建后端（release 开启 thin LTO，首次约 4 分钟）
 cargo build --release
-cp target/release/shiguang.exe ./shiguang.exe
+cp target/release/shiguang ./shiguang            # Linux / macOS
+# Windows（PowerShell）：Copy-Item target\release\shiguang.exe .\shiguang.exe
 
-# 3) 配置（最少：家庭内网模式）
-cat > .env <<'EOF'
-SHIGUANG_DEPLOY_MODE=intranet
-SHIGUANG_MEDIA_DIR=./photos
-SHIGUANG_DATA_DIR=./data
-EOF
+# 3) 配置（最少：家庭内网模式；Windows PowerShell 用 $env:SHIGUANG_DEPLOY_MODE="intranet" 等）
+export SHIGUANG_DEPLOY_MODE=intranet
+export SHIGUANG_MEDIA_DIR=./photos
+export SHIGUANG_DATA_DIR=./data
 
-# 4) 启动
-./shiguang.exe
+# 4) 启动（Windows 为 .\shiguang.exe）
+./shiguang
 ```
 
 启动后打开：
@@ -143,9 +156,9 @@ docker compose up -d --build
 | 文档 | 内容 |
 | --- | --- |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | 完整环境变量、API 摘要、已知限制与注意事项 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构与源码导读：启动链路、请求流程、媒体管线、前端架构、CSS 体系、数据流时序、文件地图 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 部署与运维手册：intranet / public 切换、反向代理（Caddy / Nginx）、Docker、备份恢复 SOP、故障排查、上线安全检查 |
-| [LEARNING.md](LEARNING.md) | 项目学习指南与源码导读：启动链路、请求流程、媒体管线、前端架构、CSS 体系、数据流时序、审阅清单 |
-| [PROGRESS.md](PROGRESS.md) | 开发进度、验证记录、变更要点与下一步建议 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 开发进展、下一步计划与已知技术债 |
 
 ## 🧪 开发与测试
 
@@ -155,11 +168,11 @@ cargo clippy --all-targets -- -D warnings
 cargo test                              # 87 单测 + 29 集成测试
 
 cd web
-npm test                                # Vitest（22 项）
+npm test                                # Vitest（6 个文件 26 项）
 npm run build                           # tsc --noEmit + Vite
 ```
 
-Windows 一键检查：`powershell -File tools/check.ps1`。
+CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）会在每次提交与 PR 时自动执行以上全部检查。Windows 也可一键检查：`powershell -File tools/check.ps1`（`tools/*.ps1` 仅 Windows）。
 
 日常开发小技巧：
 
@@ -174,16 +187,20 @@ Windows 一键检查：`powershell -File tools/check.ps1`。
 - 大于 3840px 的照片统一以 3840px 显示代理呈现；需要代理的视频统一转码为最高 3840×2160（4K）H.264 MP4；原文件仍可下载，GIF 与 ≤3840 小图使用原文件。
 - `.sgbackup` 只含数据库与配置 / 证书 / 回收站，**不包含原图**；归档为明文，请妥善保存。
 - 无账号体系（`X-Viewer-Id` 仅用于设备隐藏与家庭身份）；会话保存在内存，重启后需重新登录。
-- Windows 托盘 / 系统服务尚未提供（提供登录自启脚本 `tools/install-autostart.ps1`）。
+- Windows 托盘 / 系统服务尚未提供（提供登录自启脚本 `tools/install-autostart.ps1`，仅 Windows）。
+- **第三方外发（隐私）**：首页语录会请求 `v1.hitokoto.cn` / `dummyjson.com`，TV 天气默认使用浏览器定位请求 `api.open-meteo.com`（可在「外观与显示」关闭自动天气）；不向第三方发送照片或设备内容，CSP 仅放行这三处外域。
+- **技术债**：`web/src/styles/orbit.css` 已累积到约 9000 行作为全站覆盖层，样式层叠体系收敛列在 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 完整限制与注意事项见 [docs/CONFIGURATION.md](docs/CONFIGURATION.md#3-已知限制与注意事项)。
 
 ## 🗺️ Roadmap
 
-- 更完整的真机回归与自动化 E2E（Playwright / Edge CDP 脚本固化）。
+- 真机回归（iPhone / Android / 电视遥控器）与自动化 E2E（Playwright）。
 - 增量扫描优化、CSS 体系收敛、GET 短期缓存与响应式图片档位。
 - 上传跨刷新 / 跨设备传输队列；Windows 托盘与服务化；PWA 离线体验增强。
 
+完整计划与技术债见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+
 ## License
 
-本项目暂未声明开源协议。公开托管前请根据需要在仓库根目录添加 `LICENSE`（例如 MIT 或 Apache-2.0）。
+[MIT](LICENSE) © 2026 Felix

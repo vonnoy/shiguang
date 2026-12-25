@@ -1,6 +1,6 @@
 # 拾光（shiguang）部署与运维手册
 
-> 配合 `README.md`（项目概览 / 快速开始）、`docs/CONFIGURATION.md`（环境变量 / API 摘要 / 已知限制）、`LEARNING.md`（学习路线）使用。覆盖：内网 vs 对外两种模式、切换步骤、网络与端口、反向代理示例、备份恢复、监控日志、故障排查与上线检查清单。
+> 配合 `README.md`（项目概览 / 快速开始）、`docs/CONFIGURATION.md`（环境变量 / API 摘要 / 已知限制）、`docs/ARCHITECTURE.md`（架构与源码导读）、`docs/ROADMAP.md`（后续计划与技术债）使用。覆盖：内网 vs 对外两种模式、切换步骤、网络与端口、反向代理示例、备份恢复、监控日志、故障排查与上线检查清单。
 
 ---
 
@@ -372,7 +372,7 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 | Docker 中上传 / 转码提示找不到 ffmpeg | 镜像构建异常或手动覆盖了 `SHIGUANG_FFMPEG` | 用项目 Dockerfile 重新构建（内置 apt ffmpeg）；不要在 `.env` 里指向 Windows `tools/ffmpeg/*.exe` |
 | Docker / 局域网设备打不开映射端口 | compose 默认只映射到 `127.0.0.1:8787` | 需要局域网访问把 ports 改为 `"8787:8787"` 并使用 intranet 模式 |
 | 升级后页面还是旧的 | 服务（尤其 Docker）仍用旧镜像 / 旧 PWA 缓存 | `docker compose up -d --build`；强制刷新或清站点数据；确认没有旧进程占用端口 |
-| TV 模式大照片出现黑色网格 / 黑线闪烁 | 手机原图超过电视 / 机顶盒 GPU 最大纹理边长（常见 4096）被拆块合成 | 确认运行的是新版程序（最长边 >3840 的照片会走 3840px 显示代理，见 `README.md` / `PROGRESS.md`）；仍复现请记录电视型号、浏览器内核与具体照片（若 3840 代理在旧电视上触发纹理上限，可将上限调回 3200/2560） |
+| TV 模式大照片出现黑色网格 / 黑线闪烁 | 手机原图超过电视 / 机顶盒 GPU 最大纹理边长（常见 4096）被拆块合成 | 确认运行的是新版程序（最长边 >3840 的照片会走 3840px 显示代理，见 `README.md` / `docs/ARCHITECTURE.md`）；仍复现请记录电视型号、浏览器内核与具体照片（若 3840 代理在旧电视上触发纹理上限，可将上限调回 3200/2560） |
 | 改了前端样式但页面还是旧版 | 前端未重新构建、`.env` 未启用 static 目录、或 exe 是旧的内嵌构建 | `cd web && npm run build`；确认 `.env` 设置 `SHIGUANG_WEB_DIR=web/dist`（static 模式）或重新构建 release；强制刷新 / 清 PWA 缓存 |
 
 ---
@@ -390,4 +390,4 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 - [ ] 备份已跑过一次并可完成一次恢复演练；原图目录有独立备份（`.sgbackup` 不含原图）
 - [ ] 磁盘剩余、日志目录（`SHIGUANG_LOG_KEEP_DAYS`）、代理缓存上限已确认
 - [ ] 用无痕窗口验证：`/api/admin/session` 401、错误口令 5 次锁定、`/api/upload/check` 401、上传/写接口限流生效、Secure Cookie 与 HSTS 响应头存在
-- [ ] 如需进一步加固：按 `LEARNING.md` 第 8 节继续实现 EXIF GPS 隐藏、孤儿缓存清理、Host 头校验等未做项
+- [ ] 如需进一步加固：按 `docs/ROADMAP.md` 继续实现 EXIF GPS 隐藏、孤儿缓存清理、Host 头校验等未做项
