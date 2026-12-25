@@ -1,13 +1,28 @@
+# 构建产物
 /target
 /target2
+/web/dist
+/web/node_modules
+/shiguang.exe
+*.exe
+
+# 本机数据与媒体：真实照片 / 数据库 / 备份 / 证书 / 日志，绝对不要提交
 /data
 /uploads
+/photos
+/sample-media
 /tools/ffmpeg
-/web/node_modules
-/web/dist
 /web/data
 /web/uploads
-.env
-/sample-media
-/shiguang.exe
+*.db
+*.db-wal
+*.db-shm
+*.sgbackup
 *.log
+*.pem
+*.key
+
+# 本地配置（保留 .env.example 样例）
+.env
+.env.*
+!.env.example

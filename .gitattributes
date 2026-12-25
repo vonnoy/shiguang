@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.mp4 binary
+*.exe binary
+*.db binary
+*.sgbackup binary
