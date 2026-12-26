@@ -90,17 +90,25 @@
 
 ### 4.1 目录扫描
 
+支持**全量**与**增量**两种扫描（同一时间只跑一个；扫描期间到来的请求会攒到结束后补跑）：
+
 ```
-bootstrap: scanner.try_start()（或 watcher 防抖 600ms / POST /api/scan）
+全量：bootstrap scanner.try_start() / 上传完成 ensure_scan_soon / POST /api/scan / watcher 队列溢出（need_rescan）
   → ScannerService::try_start 加锁置 running=true → tokio::spawn(run_scan)（内层再 spawn 隔离 panic）
   → collect_media_files 遍历 media_dir（walkdir + 跳过规则）
   → list_all_for_scan 一次载入 path → MediaRow 索引（逐文件不再查库）
   → 逐文件：路径规范 → 对比 mtime/size → 新文件取上传共享哈希（KnownHashes）或计算 SHA-256 / dHash、
     EXIF / ffprobe 元数据（FfmpegClient 全局并发预算）、缩略图（视频优先第 1 秒）、Live Photo 配对、入库
-  → 结束后标脏自动合集、pending 则补扫；状态写回 ScanStatus 供前端轮询
+  → 结束后 pair_live_photos + mark_missing_files 全量巡检；标脏自动合集、pending 则补扫
+
+增量（文件监听）：watcher 防抖 600ms 收集相关路径 → ensure_scan_soon_paths(paths)
+  → try_start_incremental → run_scan_incremental(paths)：只处理这些路径（find_by_path 单点查询 + process_file）
+  → 文件存在：新增 / 修改（未变化自动跳过；之前缺失的文件恢复则清掉 missing 标记）
+  → 文件不存在：标记缺失（missing_at）；若是 Live 伴生视频则解除配对
+  → 结束同样 pair_live_photos；全量请求优先于增量补跑
 ```
 
-扫描是幂等的：同一文件靠「路径 + mtime + size + 内容哈希」判定不重复入库；中途失败可按已入库进度断点续跑。`scanner/paths.rs` 统一维护跳过规则（data / target / web / node_modules / 隐藏目录 / 前端项目目录）。
+扫描是幂等的：同一文件靠「路径 + mtime + size + 内容哈希」判定不重复入库；中途失败可按已入库进度断点续跑。`scanner/paths.rs` 统一维护跳过规则（data / target / web / node_modules / 隐藏目录 / 前端项目目录），监听与增量扫描共用同一套口径。
 
 ### 4.2 上传（小文件直传 / 大文件分片）
 
@@ -141,7 +149,7 @@ GET /api/media/42/view
   → 206 + Content-Range + ReaderStream 流式返回；原文件始终可从 /api/media/{id}/file 下载
 ```
 
-- **缩略图**（`src/service/thumbnail.rs`）：`make_display_jpeg` 统一解码 → EXIF 转正 → 缩放 → JPEG；常见格式走 image crate，HEIC / 视频回退 ffmpeg；按需生成 + singleflight；解码宽高 / 内存上限 + 并发信号量。
+- **缩略图**（`src/service/thumbnail.rs`）：`make_display_jpeg` 统一解码 → EXIF 转正 → 缩放 → JPEG；常见格式走 image crate，HEIC / 视频回退 ffmpeg；按需生成 + singleflight；解码宽高 / 内存上限 + 并发信号量。默认档 480px（扫描时生成）；响应式档位 `GET /api/media/{id}/thumb?w=320|640|1280` 懒生成到 `thumbs/{id%256}/{id}@{w}.jpg`（各自独立 ETag / 缓存，前端 `srcSet` 与 TV poster/backdrop 使用 1280 档）。
 - **代理缓存**（`src/service/proxy/cache.rs`）：按 `SHIGUANG_PROXY_MAX_GB` 上限 LRU 清理；`PROXY_SCHEME_VERSION` 变化使旧缓存自动失效。
 - **文件服务**（`src/api/media.rs` + `src/utils/stream.rs`）：RFC 9110 单段 Range 解析、`tokio_util::ReaderStream` 流式发送、ETag / 304、`If-Range`（版本不一致退回 200）、206 / 416。
 - **自动整理**（`src/service/auto_tag/`、`auto_collection.rs`、`similar.rs`、`search.rs`）：EXIF GPS 地点（`data/places.json` 映射表）+ 同天事件聚类；dHash 汉明距离找相似照片；FTS5 trigram 全文搜索（<3 字符回退 LIKE）。
@@ -168,7 +176,7 @@ GET /api/media/42/view
 
 **入口与分层**（阅读顺序）：
 
-1. `web/src/main.tsx`：Provider 嵌套（ThemeProvider → ToastProvider → MotionConfig → ErrorBoundary → App）+ CSS 引入顺序（`orbit.css` 后还有 `admin.css`）+ Service Worker 注册。
+1. `web/src/main.tsx`：Provider 嵌套（ThemeProvider → ToastProvider → MotionConfig → ErrorBoundary → App）+ 全局 CSS 引入顺序（到 `orbit.css` 为止；`admin.css` / `upload-orbit.css` 随路由懒加载）+ Service Worker 注册。
 2. `web/src/App.tsx`：路由表（`/tv` 独立；其余在 `MainShell` 的 HideProvider 内，由按 `location.pathname` 重置的 `RouteBoundary` 包住 Suspense + Routes；页面 `lazy` 按需加载）。
 3. `web/src/api/client.ts`：`apiRequest` 统一 fetch（`cache: 'no-store'`、超时 AbortController、拆信封、抛 `ApiError`；`VITE_API_BASE` 跨域部署时 `credentials: 'include'`）；`apiGet` 并发去重（inflight map）。上传请求不走这里：`api/upload.ts` 全部走 XHR。
 4. `web/src/api/types/`：与后端 `models/` 对应的 TS 类型；`api/*.ts` 按业务域封装。
@@ -192,11 +200,14 @@ GET /api/media/42/view
 ```
 tokens.css → base.css → features.css → theme.css → styles-appletv.css
 → styles-weather.css → styles-apple.css → components.css → styles/orbit.css
-→ styles/admin.css
 ```
 
-- `styles/orbit.css` 倒数第二加载，是全站最终覆盖层（按编号小节组织；改样式前先搜这里是否已有覆盖，不要盲目改旧文件）。
-- `styles/admin.css` 最后加载，只作用于管理后台，把后台变量映射到 Orbit 语义色（深蓝 + 琥珀 / 白 + 蓝）。
+按路由懒加载的样式（chunk CSS，在该路由首次访问时加载，因此仍排在 `orbit.css` 之后生效）：
+
+- `styles/admin.css`：由 `pages/Admin.tsx` 引入（只作用于管理后台，把后台变量映射到 Orbit 语义色）。
+- `styles/upload-orbit.css`：由 `pages/UploadPage.tsx` 引入（上传页第 13 节 + 第 41 节，类名均为 `.upload*` / `.staged*`）。
+
+- `styles/orbit.css` 最后加载，是全站最终覆盖层（按编号小节组织，文件头有章节索引；改样式前先搜这里是否已有覆盖，不要盲目改旧文件）。
 - 主题通过 `<html data-theme="dark|light" data-theme-mode data-text-size data-daypart>` 切换；`orbit.css` 开头用 CSS 变量把旧变量映射到双主题。
 - 深色「深空影院」/ 浅色「晨光画廊」双主题 + 大字模式；`env(safe-area-inset-*)`、`100dvh`、`backdrop-filter`、`html:has(.viewer)`、`prefers-reduced-motion`。
 - 权重是主要陷阱：`html[data-theme='light'] .topbar`（0,2,1）会覆盖 `.viewer > .viewer__topbar`（0,2,0）；`admin.css` 需要与旧规则同等权重并靠加载顺序胜出。样式层叠收敛列在 [`docs/ROADMAP.md`](ROADMAP.md) 技术债中。
@@ -251,14 +262,14 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 服务装配（新增 Service 从这里接） | `src/core/state.rs` |
 | 媒体列表 / 详情 / 缩略图 / 原文件 / Range | `src/api/media.rs`、`src/service/media.rs`、`src/repository/media/`、`src/utils/stream.rs` |
 | 上传（流式 / 分片 / 秒传 / 配额） | `src/api/upload/`（`session` 鉴权 / `direct` 直传 / `chunk` 分片）、`src/service/upload/` |
-| 扫描 / 监听 / 跳过规则 | `src/service/scanner/`、`src/service/watcher.rs` |
+| 扫描 / 监听 / 跳过规则 | `src/service/scanner/`（`scan.rs` 全量 + 增量扫描）、`src/service/watcher.rs`（事件路径 → 增量扫描） |
 | 缩略图 / 代理 / 活图 | `src/service/thumbnail.rs`、`src/service/proxy/`、`src/service/live/`、`src/client/ffmpeg.rs` |
 | 认证 / 会话 / 限流 / 代理 IP / TLS / HTTP3 | `src/service/auth.rs`、`src/service/rate_limit.rs`、`src/api/admin/mod.rs`、`src/http/{tls,http3,client_ip}.rs` |
 | 后台各页面接口 | `src/api/admin/{tags,auto_tag,collections,posts}.rs`、`src/api/admin/data/`（`hidden_trash` / `backups` / `media_health`） |
 | 数据库结构 / 查询 / 迁移 | `migrations/`、`src/repository/` |
 | 备份 / 恢复 | `src/service/backup/{mod,archive,restore}.rs` |
 | 首页时间轴 / 详情 / 上传 / 后台 / TV | `web/src/pages/{Timeline,MediaDetail,UploadPage,Admin,TvPage}.tsx` 及对应子目录 |
-| 主题 / 显示设置 / 样式 | `web/src/theme.tsx`、`components/DisplaySettings.tsx`、`styles/orbit.css`、`styles/admin.css` |
+| 主题 / 显示设置 / 样式 | `web/src/theme.tsx`、`components/DisplaySettings.tsx`、`styles/orbit.css`、`styles/admin.css`（随 Admin 懒加载）、`styles/upload-orbit.css`（随 UploadPage 懒加载） |
 | API 封装 / 类型 | `web/src/api/client.ts`、`api/*.ts`、`api/types/` |
 | PWA | `web/public/sw.js`、`web/public/manifest.webmanifest`、`web/vite.config.ts` |
 
@@ -266,20 +277,24 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 ## 9. 测试、构建与发布
 
-- **后端单测**（87 项）：写在对应模块的 `#[cfg(test)] mod tests` 中（`stream.rs`、`config.rs`、`auth.rs`、`timing.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs` 等）。
-- **后端集成测试**（29 项）：`tests/api/*.rs`，用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP）；`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。缺少 `tools/ffmpeg` 时，需要转码的测试自动跳过。**新增 `Config` 字段时需同步** `tests/api/common.rs`、`src/service/backup/restore.rs`、`src/service/proxy/tests.rs`、`src/service/upload/tests.rs` 中的结构体字面量。
-- **前端单测**（6 个文件 26 项）：Vitest（`*.test.ts`），纯逻辑优先（上传传输规则、sha256、布局计算、weather、api client、format）。
+- **后端单测**（89 项）：写在对应模块的 `#[cfg(test)] mod tests` 中（`stream.rs`、`config.rs`、`auth.rs`、`timing.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs` 等）。
+- **后端集成测试**（35 项）：`tests/api/*.rs`，用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP）；`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。`robustness.rs` 覆盖 Range / 条件请求 / 安全头 / 损坏备份 / 重定位穿越 / 并发回收站 / 响应式缩略图；`incremental.rs` 覆盖增量扫描的新增 / 修改 / 删除 / 恢复 / 改名。缺少 `tools/ffmpeg` 时，需要转码的测试自动跳过。**新增 `Config` 字段时需同步** `tests/api/common.rs`、`src/service/backup/restore.rs`、`src/service/proxy/tests.rs`、`src/service/upload/tests.rs` 中的结构体字面量。
+- **前端单测**（15 个文件 66 项）：Vitest + jsdom + Testing Library（Hook / 组件测试，文件顶部写 `// @vitest-environment jsdom`）；覆盖偏好读写、下拉刷新、多选批量操作、上传队列、无限滚动 Hook、播放器 Hook、api client、上传传输规则、sha256、布局计算、weather、format 等。`npm run test:coverage` 生成覆盖率报告。
+- **E2E**（Playwright 5 条）：`web/e2e/smoke.spec.ts`，`webServer` 启动真实 debug 二进制（`SHIGUANG_WEB_MODE=static` 指向 `web/dist`，临时目录 `web/e2e/.tmp/`，夹具 PNG 由脚本生成）。
+- **Lint**：前端 `npm run lint`（Biome：lint + 格式 + import 排序）；后端 `cargo fmt --check` + `cargo clippy --all-targets -- -D warnings`；依赖审计 `cargo audit`（忽略项见 `.cargo/audit.toml`）与 `npm audit --omit=dev --audit-level=high`。
 - **构建**：`npm run build` = `tsc --noEmit` + Vite；Vite 插件给 `dist/sw.js` 写入产物指纹；Rust release 开启 `lto = "thin"` / `codegen-units = 1` / `strip`，`rust-embed` 把整个 `web/dist` 编进二进制（首次约 4 分钟）。
-- **发布**：`cargo build --release` → 复制 `target/release/shiguang(.exe)` 到根目录；运行中占用时用 `CARGO_TARGET_DIR=target2` 构建。
-- **CI**：`.github/workflows/ci.yml` 在 ubuntu-latest 上跑前端测试 / 构建 + `cargo fmt --check` + `cargo clippy -D warnings` + `cargo test`。
+- **发布**：推送 `v*` tag 时 `.github/workflows/release.yml` 自动构建 Windows x64 / Linux x64 / macOS aarch64 / macOS x86_64 压缩包并发布到 GitHub Releases（校验 tag 与 `Cargo.toml` version 一致）；本地也可 `cargo build --release` 后复制 `target/release/shiguang(.exe)`（运行中占用时用 `CARGO_TARGET_DIR=target2`）。
+- **CI**：`.github/workflows/ci.yml`——Ubuntu 全量（前端 lint / test / coverage / build → Rust fmt / clippy / test → E2E → npm audit + cargo audit）、Windows（clippy + test）、MSRV（1.100.1 `cargo check --all-targets`）；`.github/dependabot.yml` 每周检查依赖更新。
+- **性能基准**：`cargo run --release --example bench_queries -- 100000 20` 生成 10 万条合成媒体并测高频查询（时间轴、归档、那年今日、邻居、今天新增）耗时与查询计划。
 
 ---
 
 ## 10. 常见陷阱
 
-- **CSS 权重 / 加载顺序**：`orbit.css` 倒数第二加载，浅色覆盖先查是否已有规则命中 `.topbar` 这类宽选择器。
+- **CSS 权重 / 加载顺序**：`orbit.css` 最后加载，浅色覆盖先查是否已有规则命中 `.topbar` 这类宽选择器；`admin.css` / `upload-orbit.css` 随对应路由懒加载（仍排在 `orbit.css` 之后生效）。
 - **新增 `Config` 字段**：同步 4 处测试结构体字面量（见上节）。
-- **迁移不可修改**：已发布库跑过 0001~0012，只能新增 0013。
+- **迁移不可修改**：已发布库跑过 0001~0013，只能新增 0014。
+- **索引选择**：时间轴相关查询显式 `INDEXED BY idx_media_visible_taken` / `idx_media_visible_archive`，并把 `(taken_at = ? AND id > ?)` 写成行值比较 `(taken_at, id) > (?, ?)`——否则 SQLite 会偏好 `idx_media_live_companion` + 临时 B 树排序（10 万行约慢一个数量级）。
 - **内网模式的隐藏过滤**：`is_authenticated(Admin)` 在 intranet 恒为 true，判断后台预览必须用 `has_explicit_credentials`。
 - **public 模式启动失败**：检查 `.env` 的 `SHIGUANG_ADMIN_PASSWORD` 是否 ≥ 8 位；局域网免口令用 `SHIGUANG_DEPLOY_MODE=intranet`。
 - **Windows 路径**：跳过规则用规范路径比较；在 `web/` 下误启动会自动回退上级目录。

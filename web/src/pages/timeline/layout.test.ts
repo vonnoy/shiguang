@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '../../api/types'
 import {
   buildRows,
+  COMPACT_LEVELS,
   compactColumns,
   compactLayout,
   densityLayout,
   layoutFor,
-  COMPACT_LEVELS,
 } from './layout'
 
 describe('grid density layout', () => {

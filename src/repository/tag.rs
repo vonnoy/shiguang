@@ -254,7 +254,7 @@ impl TagRepository {
              AND deleted_at IS NULL AND live_companion_of IS NULL",
             placeholders(media_ids.len())
         );
-        let mut q = sqlx::query_scalar::<_, i64>(&sql);
+        let mut q = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql.as_str()));
         for id in media_ids {
             q = q.bind(*id);
         }
@@ -273,7 +273,7 @@ impl TagRepository {
              WHERE mt.media_id IN ({}) ORDER BY t.dimension ASC, t.value ASC",
             placeholders(media_ids.len())
         );
-        let mut q = query_as::<_, (i64, i64, String, String)>(&sql);
+        let mut q = query_as::<_, (i64, i64, String, String)>(sqlx::AssertSqlSafe(sql.as_str()));
         for id in media_ids {
             q = q.bind(*id);
         }
@@ -335,7 +335,11 @@ impl TagRepository {
                 "UPDATE media SET reviewed = ? WHERE id IN ({})",
                 placeholders(media_ids.len())
             );
-            let mut q = sqlx::query(&sql).bind(if reviewed { 1i64 } else { 0i64 });
+            let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(if reviewed {
+                1i64
+            } else {
+                0i64
+            });
             for id in media_ids {
                 q = q.bind(*id);
             }
@@ -376,7 +380,7 @@ impl TagRepository {
                AND deleted_at IS NULL AND live_companion_of IS NULL \
              ORDER BY taken_at DESC, id DESC LIMIT ?"
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(md)
             .bind(year)
             .bind(limit)

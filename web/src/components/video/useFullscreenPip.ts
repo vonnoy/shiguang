@@ -3,7 +3,7 @@
 // 浏览器只提供「请求全屏 / 请求画中画」的方法，状态得靠事件反过来告诉我们：
 //   - fullscreenchange：用户按 Esc 退出全屏也会触发，所以全屏状态要听事件而不是自己记；
 //   - enter/leavepictureinpicture：用户点系统画中画窗口的关闭按钮同样会触发。
-import { useCallback, useEffect, useState, type RefObject } from 'react'
+import { type RefObject, useCallback, useEffect, useState } from 'react'
 import { enterVideoFullscreen } from '../../fullscreen'
 import { PIP_SUPPORTED } from './types'
 

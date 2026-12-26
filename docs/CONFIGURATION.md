@@ -50,6 +50,17 @@
 
 二进制接口 `/api/media/{id}/thumb|file|view|live` 与静态资源不包信封：`/view` 未就绪返回 `202` + 信封 `{"code":0,"message":"ok","data":{"status":"preparing","view_state":"pending"}}`，失败返回 `view_state:"failed"` + `error`。
 
+**缩略图与缓存策略（矩阵）**
+
+| 端点 | 内容 | Cache-Control | 条件请求 / 校验 |
+| --- | --- | --- | --- |
+| `GET /api/media/{id}/thumb` | 默认 480px JPEG 缩略图 | `private, max-age=86400` | ETag + `If-None-Match` → 304 |
+| `GET /api/media/{id}/thumb?w=320\|640\|1280` | 响应式档位（懒生成 `data/thumbs/{id%256}/{id}@{w}.jpg`；其它值回落默认 480 档） | 同上，各档位 ETag 独立 | 同上 |
+| `GET /api/media/{id}/file` / `view` / `live` | 原文件 / 显示代理 / 实况视频（支持单段 Range） | `private, max-age=86400` | ETag（len+mtime）；`If-None-Match` 304；`If-Range` 不匹配回 200；Range → 206 / 416 |
+| 静态资源 `assets/*` | 带内容哈希的前端产物 | `public, max-age=31536000, immutable` | ETag / 304 |
+| `index.html` 等其余静态文件 | SPA 入口 | `no-cache` | ETag / 304 |
+| 备份下载、`/prepare` 的 202 响应等 | 不缓存内容 | `no-store` | — |
+
 ## 3. 已知限制与注意事项
 
 - **真机与兼容**：真实 iPhone Safari 相册多选 / 原生相机录像 / 全屏旋转 / Live Photo 仍需真机复测；Android / 电视 / 遥控器 / Safari / Firefox 未测；iPhone Safari 上传前可能由系统转换 HEIC / 视频格式（服务端只保存收到的字节）。视频预览代理 v4 规格已提升至最高 3840×2160 H.264 High（level 自适应），旧 1080p 保守规格的桌面 Edge 竖屏黑屏问题需在更多真机复测（如复现查 `edge://media-internals`、硬件加速或 HDR）。
@@ -63,3 +74,27 @@
 - **天气**：仅 TV 右上角显示，默认请求浏览器定位与 api.open-meteo.com，可在「外观与显示 / 更多」关闭自动天气；离线或拒绝定位时回退手动 / 默认显示。
 - **HTTPS / HTTP3**：默认自签证书需设备信任（或 `SHIGUANG_TLS_CERT/KEY` 换正式证书）；HTTP 8787 不自动跳转 HTTPS；UDP 端口需防火墙放行。
 - **桌面集成**：Windows 托盘图标 / 系统服务未做（提供登录自启计划任务脚本 `tools/install-autostart.ps1`，需手动运行）；关闭控制台窗口会触发优雅退出并缩短后台等待，但系统强制结束进程时仍只能依赖 SQLite WAL 自身恢复。
+
+## 4. 开发、测试与发布
+
+```bash
+# 前端（在 web/ 下）
+npm run lint             # Biome：lint + 格式检查 + import 排序
+npm run format           # 自动格式化（Biome 写回）
+npm test                 # Vitest 单元 / 组件测试（15 个文件，jsdom 用于 Hook 测试）
+npm run test:coverage    # 覆盖率报告（coverage/lcov.info）
+npm run build            # tsc --noEmit + vite build
+npm run e2e              # Playwright 冒烟（先在仓库根 cargo build 且上面 npm run build）
+                         # 首次需要 npx playwright install chromium
+
+# 后端（在仓库根）
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test               # 单元测试 + tests/api 集成测试
+cargo run --release --example bench_queries -- 100000 20   # 10 万条合成媒体的查询基准
+cargo audit              # 依赖漏洞审计（忽略项与原因见 .cargo/audit.toml）
+```
+
+- **CI**（`.github/workflows/ci.yml`）：`check`（ubuntu：前端 lint / test / coverage / build → Rust fmt / clippy / test → Playwright E2E → npm audit + cargo audit）、`windows`（Windows 专属代码路径的 clippy + test）、`msrv`（用 `1.100.1` 做 `cargo check --all-targets`）。
+- **Release**（`.github/workflows/release.yml`）：推送 `v*` tag 自动构建 Windows / Linux / macOS（aarch64 + x86_64）压缩包并上传 GitHub Releases；tag 必须与 `Cargo.toml` 的 `version` 一致。
+- **依赖更新**：`.github/dependabot.yml` 每周检查 Cargo / npm / GitHub Actions。

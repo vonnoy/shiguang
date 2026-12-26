@@ -41,8 +41,12 @@ impl TrashService {
         let data_dir = self.config.data_dir.clone();
         let backups_dir = self.config.backups_dir();
         let media_dir = self.config.media_dir.clone();
+        let db_file = self.config.db_path();
+        let wal_file = std::path::PathBuf::from(format!("{}-wal", db_file.display()));
         let (
             data_dir_bytes,
+            db_bytes,
+            wal_bytes,
             trash_bytes,
             proxies_bytes,
             backups_bytes,
@@ -57,9 +61,12 @@ impl TrashService {
                         .count()
                 })
                 .unwrap_or(0);
+            let file_len = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
             let free = crate::service::upload::free_space_bytes(&media_dir);
             (
                 dir_size(&data_dir),
+                file_len(&db_file),
+                file_len(&wal_file),
                 dir_size(&data_dir.join("trash")),
                 dir_size(&data_dir.join("proxies")),
                 dir_size(&backups_dir),
@@ -69,7 +76,7 @@ impl TrashService {
             )
         })
         .await
-        .unwrap_or((0, 0, 0, 0, 0, 0));
+        .unwrap_or((0, 0, 0, 0, 0, 0, 0, 0));
         Ok(HealthOverview {
             total,
             missing,
@@ -77,6 +84,8 @@ impl TrashService {
             pending_auto_tag,
             trash_count,
             data_dir_bytes,
+            db_bytes,
+            wal_bytes,
             trash_bytes,
             proxies_bytes,
             proxy_max_bytes: self.config.proxy_max_bytes,
@@ -96,6 +105,10 @@ impl TrashService {
                 }
                 urls
             },
+            // 构建期注入（build.rs）：方便在后台确认正在跑的是哪次构建
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            git_sha: env!("SHIGUANG_GIT_SHA").to_string(),
+            build_epoch: env!("SHIGUANG_BUILD_EPOCH").parse().unwrap_or(0),
         })
     }
 }

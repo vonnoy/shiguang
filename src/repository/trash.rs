@@ -31,7 +31,9 @@ impl TrashRepository {
              WHERE deleted_at IS NOT NULL AND live_companion_of IS NULL \
              ORDER BY deleted_at DESC, id DESC"
         );
-        query_as::<_, MediaRow>(&sql).fetch_all(&self.pool).await
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&self.pool)
+            .await
     }
 
     /// 某个主媒体的伴生视频（不管是否在回收站，恢复/彻底删除时要一起处理）。
@@ -39,7 +41,7 @@ impl TrashRepository {
         let _timing_step = crate::timing::Step::new("repository::trash::companions_of");
         let sql =
             format!("SELECT {COLUMNS} FROM media WHERE live_companion_of = ? ORDER BY id ASC");
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(primary_id)
             .fetch_all(&self.pool)
             .await
@@ -90,7 +92,7 @@ impl TrashRepository {
         let sql = format!(
             "SELECT {COLUMNS} FROM media WHERE id = ? AND deleted_at IS NOT NULL AND live_companion_of IS NULL"
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(&self.pool)
             .await
@@ -102,7 +104,7 @@ impl TrashRepository {
         let sql = format!(
             "DELETE FROM media WHERE id = ? AND deleted_at IS NOT NULL RETURNING {COLUMNS}"
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(&self.pool)
             .await
@@ -116,7 +118,7 @@ impl TrashRepository {
              WHERE deleted_at IS NOT NULL AND deleted_at < ? AND live_companion_of IS NULL \
              ORDER BY deleted_at ASC"
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(cutoff)
             .fetch_all(&self.pool)
             .await
@@ -126,7 +128,7 @@ impl TrashRepository {
     pub async fn hard_delete_returning(&self, id: i64) -> sqlx::Result<Option<MediaRow>> {
         let _timing_step = crate::timing::Step::new("repository::trash::hard_delete_returning");
         let sql = format!("DELETE FROM media WHERE id = ? RETURNING {COLUMNS}");
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(&self.pool)
             .await
@@ -139,7 +141,9 @@ impl TrashRepository {
              WHERE deleted_at IS NULL AND missing_at IS NOT NULL AND live_companion_of IS NULL \
              ORDER BY missing_at DESC, id DESC"
         );
-        query_as::<_, MediaRow>(&sql).fetch_all(&self.pool).await
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&self.pool)
+            .await
     }
 
     pub async fn count_missing(&self) -> sqlx::Result<i64> {
@@ -189,7 +193,9 @@ impl TrashRepository {
              WHERE kind = 'video' AND live_companion_of IS NULL AND deleted_at IS NULL \
              ORDER BY id ASC"
         );
-        query_as::<_, MediaRow>(&sql).fetch_all(&self.pool).await
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&self.pool)
+            .await
     }
 
     /// 所有未删除的照片行（配对扫描用，按 path 查同名主干的视频）。
@@ -200,13 +206,25 @@ impl TrashRepository {
              WHERE kind = 'photo' AND live_companion_of IS NULL AND deleted_at IS NULL \
              ORDER BY id ASC"
         );
-        query_as::<_, MediaRow>(&sql).fetch_all(&self.pool).await
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&self.pool)
+            .await
     }
 
     pub async fn set_live_companion(&self, video_id: i64, photo_id: i64) -> sqlx::Result<()> {
         let _timing_step = crate::timing::Step::new("repository::trash::set_live_companion");
         sqlx::query("UPDATE media SET live_companion_of = ? WHERE id = ? AND kind = 'video'")
             .bind(photo_id)
+            .bind(video_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// 解除 Live Photo 伴生视频与主照片的配对（视频被删除 / 改名 / 移走后调用）。
+    pub async fn clear_live_companion(&self, video_id: i64) -> sqlx::Result<()> {
+        let _timing_step = crate::timing::Step::new("repository::trash::clear_live_companion");
+        sqlx::query("UPDATE media SET live_companion_of = NULL WHERE id = ?")
             .bind(video_id)
             .execute(&self.pool)
             .await?;

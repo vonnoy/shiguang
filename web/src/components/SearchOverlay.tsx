@@ -1,12 +1,12 @@
+import { ChevronRight, FileText, History, Image as ImageIcon, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ChevronRight, FileText, History, Image as ImageIcon, Search, X } from 'lucide-react'
 import { apiUrl } from '../api/client'
 import { discoverApi } from '../api/discover'
+import type { SearchResponse } from '../api/types'
 import { CloseButton } from './IconButtons'
 import { useDialogFocus } from './ui/useDialogFocus'
-import type { SearchResponse } from '../api/types'
 
 const RECENT_KEY = 'shiguang.recent_searches'
 
@@ -227,9 +227,16 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
                           {c.value}
                           <small>{c.count} 张</small>
                         </span>
-                        {c.description && <span className="search-result__sub">{c.description}</span>}
+                        {c.description && (
+                          <span className="search-result__sub">{c.description}</span>
+                        )}
                       </span>
-                      <ChevronRight className="search-result__arrow" size={16} strokeWidth={1.8} aria-hidden="true" />
+                      <ChevronRight
+                        className="search-result__arrow"
+                        size={16}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                      />
                     </Link>
                   ))}
                 </section>
@@ -259,9 +266,16 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
                           {c.label}
                           <small>{c.count} 张</small>
                         </span>
-                        {c.description && <span className="search-result__sub">{c.description}</span>}
+                        {c.description && (
+                          <span className="search-result__sub">{c.description}</span>
+                        )}
                       </span>
-                      <ChevronRight className="search-result__arrow" size={16} strokeWidth={1.8} aria-hidden="true" />
+                      <ChevronRight
+                        className="search-result__arrow"
+                        size={16}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                      />
                     </Link>
                   ))}
                 </section>
@@ -293,7 +307,12 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
                         </span>
                         <span className="search-result__sub">{p.excerpt}</span>
                       </span>
-                      <ChevronRight className="search-result__arrow" size={16} strokeWidth={1.8} aria-hidden="true" />
+                      <ChevronRight
+                        className="search-result__arrow"
+                        size={16}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                      />
                     </Link>
                   ))}
                 </section>

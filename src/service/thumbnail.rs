@@ -30,6 +30,23 @@ pub enum ThumbnailError {
 
 /// 缩略图最长边（像素）。时间轴卡片按正方形裁切显示，480 足够清晰又不浪费流量。
 pub const THUMB_MAX_EDGE: u32 = 480;
+
+/// 响应式缩略图档位（`/api/media/{id}/thumb?w=320|640|1280`）。
+/// 扫描时只生成默认 480 档；这些大 / 小档位按需在第一次被请求时生成（懒生成，不动存量文件）。
+pub const THUMB_WIDTHS: [u32; 3] = [320, 640, 1280];
+
+/// 解析 `?w=` 参数：只接受白名单档位，其它（缺失 / 非法 / 超大）返回 `None`（走默认 480 缩略图）。
+pub fn parse_thumb_width(raw: Option<&str>) -> Option<u32> {
+    let w = raw?.trim().parse::<u32>().ok()?;
+    THUMB_WIDTHS.contains(&w).then_some(w)
+}
+
+/// 某一档位缩略图的相对路径（相对数据目录）：`thumbs/{id%256}/{id}@{w}.jpg`。
+/// 默认 480 档仍沿用数据库里的 `thumb_path`（扫描时生成），档位文件按命名约定存在即用。
+pub fn tier_thumb_rel_path(id: i64, width: u32) -> String {
+    format!("thumbs/{}/{id}@{width}.jpg", id.rem_euclid(256))
+}
+
 /// 单张照片解码的安全上限：防超大像素图 / 解压炸弹一次占用过多内存。
 const MAX_DECODE_EDGE: u32 = 20_000;
 const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
@@ -37,11 +54,14 @@ const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_CONCURRENT_DECODES: usize = 4;
 const JPEG_QUALITY: u8 = 80;
 
+/// 同一媒体同一档位的生成锁表（singleflight：并发请求只生成一次）。
+/// key = (媒体 id, 最长边像素)：默认 480 档与 320/640/1280 档各自独立生成。
+type ThumbLockMap = Mutex<HashMap<(i64, u32), Arc<tokio::sync::Mutex<()>>>>;
+
 /// 缩略图服务：照片走 image crate，失败或视频交给 FfmpegClient 取帧。
 pub struct ThumbnailService {
     ffmpeg: Arc<FfmpegClient>,
-    /// 同一媒体缩略图生成锁（singleflight：并发请求只生成一次）
-    locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+    locks: ThumbLockMap,
     /// 解码并发预算：避免多张超大图同时解码吃光内存
     decode_slots: Arc<Semaphore>,
 }
@@ -55,7 +75,7 @@ impl ThumbnailService {
         }
     }
 
-    /// 带 per-media 互斥锁的生成入口：同一 id 的并发调用串行，后来的直接复用已生成结果。
+    /// 带 per-media 互斥锁的生成入口（默认 480 档）：同一 id 的并发调用串行，后来的直接复用已生成结果。
     pub async fn generate_for(
         &self,
         media_id: i64,
@@ -64,10 +84,40 @@ impl ThumbnailService {
         orientation: u16,
         out: &Path,
     ) -> Result<(), ThumbnailError> {
+        self.generate_locked(media_id, THUMB_MAX_EDGE, kind, src, orientation, out)
+            .await
+    }
+
+    /// 响应式档位（320 / 640 / 1280）：与默认档相同的 singleflight 与解码预算，只是输出尺寸不同。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn generate_for_tier(
+        &self,
+        media_id: i64,
+        width: u32,
+        kind: &str,
+        src: &Path,
+        orientation: u16,
+        out: &Path,
+    ) -> Result<(), ThumbnailError> {
+        self.generate_locked(media_id, width, kind, src, orientation, out)
+            .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn generate_locked(
+        &self,
+        media_id: i64,
+        max_edge: u32,
+        kind: &str,
+        src: &Path,
+        orientation: u16,
+        out: &Path,
+    ) -> Result<(), ThumbnailError> {
         let _timing_step = crate::timing::Step::new("service::thumbnail::generate_for");
+        let key = (media_id, max_edge);
         let lock = {
             let mut map = self.locks.lock().unwrap_or_else(|e| e.into_inner());
-            map.entry(media_id)
+            map.entry(key)
                 .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
                 .clone()
         };
@@ -75,19 +125,19 @@ impl ThumbnailService {
         if out.is_file() {
             return Ok(());
         }
-        let result = self.generate(kind, src, orientation, out).await;
+        let result = self.generate(kind, src, orientation, out, max_edge).await;
         drop(_guard);
         drop(lock);
         let mut map = self.locks.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(existing) = map.get(&media_id)
+        if let Some(existing) = map.get(&key)
             && Arc::strong_count(existing) == 1
         {
-            map.remove(&media_id);
+            map.remove(&key);
         }
         result
     }
 
-    /// 生成缩略图写到 `out`（JPEG）。
+    /// 生成缩略图写到 `out`（JPEG），最长边 `max_edge`（默认档 480，响应式档位 320/640/1280）。
     /// 照片先试 image crate；失败（例如 HEIC）或视频用 ffmpeg 取第 0 秒一帧。
     pub async fn generate(
         &self,
@@ -95,6 +145,7 @@ impl ThumbnailService {
         src: &Path,
         orientation: u16,
         out: &Path,
+        max_edge: u32,
     ) -> Result<(), ThumbnailError> {
         let _timing_step = crate::timing::Step::new("service::thumbnail::generate");
         if let Some(parent) = out.parent() {
@@ -109,7 +160,7 @@ impl ThumbnailService {
             let decoded = {
                 let _slot = self.decode_slots.clone().acquire_owned().await.ok();
                 tokio::task::spawn_blocking(move || {
-                    make_photo_thumb(&src_owned, orientation, &out_owned)
+                    make_photo_thumb(&src_owned, orientation, &out_owned, max_edge)
                 })
                 .await
             };
@@ -126,9 +177,9 @@ impl ThumbnailService {
             return Err(FfmpegError::Unavailable.into());
         }
         if kind == "photo" {
-            self.make_ffmpeg_photo_thumb(src, out).await
+            self.make_ffmpeg_photo_thumb(src, out, max_edge).await
         } else {
-            self.make_ffmpeg_thumb(src, out).await
+            self.make_ffmpeg_thumb(src, out, max_edge).await
         }
     }
 
@@ -136,7 +187,12 @@ impl ThumbnailService {
     /// 分两步——先不带任何滤镜解码成一张完整 JPEG（HEIC tile grid 在 ffmpeg 内部需要自动组装复杂滤镜图，
     /// 再指定简单 `-vf` 会报 "Simple and complex filtering cannot be used together"），
     /// 再用 image crate 缩放写缩略图。
-    async fn make_ffmpeg_photo_thumb(&self, src: &Path, out: &Path) -> Result<(), ThumbnailError> {
+    async fn make_ffmpeg_photo_thumb(
+        &self,
+        src: &Path,
+        out: &Path,
+        max_edge: u32,
+    ) -> Result<(), ThumbnailError> {
         let _timing_step = crate::timing::Step::new("service::thumbnail::make_ffmpeg_photo_thumb");
         let full = tmp_sibling(out, ".full.jpg");
         let _ = tokio::fs::remove_file(&full).await;
@@ -147,7 +203,7 @@ impl ThumbnailService {
         let full_owned = full.clone();
         let out_owned = out.to_path_buf();
         let resized = tokio::task::spawn_blocking(move || {
-            resize_file_to_jpeg(&full_owned, &out_owned, THUMB_MAX_EDGE, JPEG_QUALITY)
+            resize_file_to_jpeg(&full_owned, &out_owned, max_edge, JPEG_QUALITY)
         })
         .await
         .map_err(ThumbnailError::Join)?;
@@ -156,13 +212,18 @@ impl ThumbnailService {
     }
 
     /// 用 ffmpeg 取一帧生成缩略图（视频首帧 / HEIC 等 image crate 不支持的图片）。
-    async fn make_ffmpeg_thumb(&self, src: &Path, out: &Path) -> Result<(), ThumbnailError> {
+    async fn make_ffmpeg_thumb(
+        &self,
+        src: &Path,
+        out: &Path,
+        max_edge: u32,
+    ) -> Result<(), ThumbnailError> {
         let _timing_step = crate::timing::Step::new("service::thumbnail::make_ffmpeg_thumb");
         let tmp = tmp_sibling(out, ".tmp.jpg");
         let _ = tokio::fs::remove_file(&tmp).await;
         if let Err(e) = self
             .ffmpeg
-            .extract_thumbnail_frame(src, &tmp, THUMB_MAX_EDGE)
+            .extract_thumbnail_frame(src, &tmp, max_edge)
             .await
         {
             let _ = tokio::fs::remove_file(&tmp).await;
@@ -234,8 +295,8 @@ pub fn make_display_jpeg(
 }
 
 /// 照片缩略图（阻塞）。先按 EXIF 方向转正，再等比缩小，统一存成 JPEG。
-fn make_photo_thumb(src: &Path, orientation: u16, out: &Path) -> Result<(), String> {
-    make_display_jpeg(src, out, orientation, THUMB_MAX_EDGE, JPEG_QUALITY)
+fn make_photo_thumb(src: &Path, orientation: u16, out: &Path, max_edge: u32) -> Result<(), String> {
+    make_display_jpeg(src, out, orientation, max_edge, JPEG_QUALITY)
 }
 
 fn encode_jpeg_atomic(img: &DynamicImage, out: &Path, quality: u8) -> Result<(), String> {

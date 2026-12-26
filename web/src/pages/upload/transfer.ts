@@ -3,8 +3,8 @@
  * 与 React 无关，方便单测（vitest 环境无 IndexedDB 时不会加载 IndexedDB）。
  */
 
-import { UploadError, uploadApi } from '../../api/upload'
 import type { UploadResponse } from '../../api/types'
+import { UploadError, uploadApi } from '../../api/upload'
 
 export const MEDIA_EXT_RE =
   /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif|mp4|mov|m4v|webm|mkv|avi|3gp)$/i

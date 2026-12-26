@@ -3,7 +3,7 @@
 // 纯展示组件：不持有自己的状态，当前值（gridStyle / density / compactLevel）
 // 和改值回调都由父组件 Timeline 传入——数据流是单向的 React 典型写法。
 import { Check } from 'lucide-react'
-import { compactColumns, type CompactLevel, type GridDensity, type GridStyle } from './layout'
+import { type CompactLevel, compactColumns, type GridDensity, type GridStyle } from './layout'
 import {
   COMPACT_OPTIONS,
   COMPACT_PREVIEW_COLS,

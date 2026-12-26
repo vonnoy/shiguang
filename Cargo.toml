@@ -31,14 +31,24 @@ axum = { version = "0.8", features = [
     "macros",
     "multipart",
 ] }
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1", features = [
+    "rt-multi-thread", # #[tokio::main] / #[tokio::test]
+    "macros",          # tokio::select! / try_join! / #[tokio::test]
+    "net",             # TcpListener
+    "fs",              # 异步文件 IO
+    "io-util",         # AsyncReadExt / AsyncWriteExt
+    "sync",            # Mutex / Semaphore / mpsc / oneshot
+    "time",            # sleep / timeout / interval
+    "process",         # ffmpeg 子进程
+    "signal",          # Ctrl+C / SIGTERM / Windows 控制台事件
+] }
 tokio-util = { version = "0.7", features = ["io"] } # ReaderStream：流式发送大文件/视频
 tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip", "compression-br"] } # CORS 预留 + 请求日志 + 静态资源压缩
 
 # --- 数据库 ---
 # 只用运行时 sqlx::query* / query_as，不用 query! 编译期检查宏，所以编译不需要 DATABASE_URL。
 # macros 特性是为了 sqlx::migrate! 宏能读取 migrations/ 目录。
-sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "chrono", "macros", "migrate"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "chrono", "macros", "migrate"] }
 
 # --- 序列化 / 时间 ---
 serde = { version = "1", features = ["derive"] }

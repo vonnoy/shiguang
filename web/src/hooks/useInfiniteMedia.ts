@@ -51,10 +51,7 @@ export function useInfiniteMedia(
       }
       setError(null)
       try {
-        const page = await loadPage(
-          { cursor, limit: PAGE_SIZE, direction: dir },
-          controller.signal,
-        )
+        const page = await loadPage({ cursor, limit: PAGE_SIZE, direction: dir }, controller.signal)
         if (seq !== requestSeq.current) return // 过期响应直接丢弃
         setItems((prev) => (replace ? page.items : [...prev, ...page.items]))
         setNextCursor(page.next_cursor)

@@ -1,21 +1,32 @@
+import '../styles/admin.css'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { adminApi } from '../api/admin'
 import { ApiError } from '../api/client'
 import { BackLink } from '../components/IconButtons'
-import { adminApi } from '../api/admin'
-import { AdminQueue } from './admin/AdminQueue'
-import { AdminCollections } from './admin/AdminCollections'
-import { AdminTimeline } from './admin/AdminTimeline'
-import { AdminPosts } from './admin/AdminPosts'
-import { AdminHidden } from './admin/AdminHidden'
 import { AdminAuto } from './admin/AdminAuto'
 import { AdminAutoTag } from './admin/AdminAutoTag'
+import { AdminCollections } from './admin/AdminCollections'
 import { AdminData } from './admin/AdminData'
+import { AdminHidden } from './admin/AdminHidden'
+import { AdminPosts } from './admin/AdminPosts'
+import { AdminQueue } from './admin/AdminQueue'
+import { AdminTimeline } from './admin/AdminTimeline'
 
 type Tab = 'queue' | 'autotag' | 'timeline' | 'posts' | 'collections' | 'hidden' | 'auto' | 'data'
 
 const ic = (d: string) => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    viewBox="0 0 24 24"
+    width="18"
+    height="18"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path d={d} />
   </svg>
 )
@@ -31,7 +42,9 @@ const TABS: { id: Tab; label: string; desc: string; icon: React.ReactNode }[] = 
     id: 'autotag',
     label: '自动打标',
     desc: '按 EXIF 位置和时间自动给照片打地点 / 事件标签，给整理减负',
-    icon: ic('M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3zM19 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z'),
+    icon: ic(
+      'M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3zM19 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z',
+    ),
   },
   {
     id: 'timeline',
@@ -55,19 +68,25 @@ const TABS: { id: Tab; label: string; desc: string; icon: React.ReactNode }[] = 
     id: 'hidden',
     label: '被隐藏',
     desc: '浏览者在各自设备上"不再显示"的照片，按原因分组；可恢复或删除原文件',
-    icon: ic('M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.7 9.7 0 0 1 12 5c5 0 8.5 4.2 9.8 7a12 12 0 0 1-2.2 3.1M6.3 6.7A12.4 12.4 0 0 0 2.2 12c1.3 2.8 4.8 7 9.8 7 1.3 0 2.5-.3 3.6-.8'),
+    icon: ic(
+      'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.7 9.7 0 0 1 12 5c5 0 8.5 4.2 9.8 7a12 12 0 0 1-2.2 3.1M6.3 6.7A12.4 12.4 0 0 0 2.2 12c1.3 2.8 4.8 7 9.8 7 1.3 0 2.5-.3 3.6-.8',
+    ),
   },
   {
     id: 'auto',
     label: '自动合集',
     desc: '系统按标签自动整理出的合集（同月同地点 / 事件簇），可固定或忽略',
-    icon: ic('M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3L12 3zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z'),
+    icon: ic(
+      'M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3L12 3zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z',
+    ),
   },
   {
     id: 'data',
     label: '数据',
     desc: '数据巡检、缺失文件与回收站（保留期内可恢复）',
-    icon: ic('M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 6c0 1.7 3.6 3 8 3s8-1.3 8-3M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6'),
+    icon: ic(
+      'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 6c0 1.7 3.6 3 8 3s8-1.3 8-3M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6',
+    ),
   },
 ]
 
@@ -228,11 +247,17 @@ export function AdminPage() {
         </nav>
         <div className="admin-side__foot">
           <Link to="/" className="admin-nav__item">
-            <span className="admin-nav__icon">{ic('M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z')}</span>
+            <span className="admin-nav__icon">
+              {ic(
+                'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+              )}
+            </span>
             <span>查看前台</span>
           </Link>
           <Link to="/upload" className="admin-nav__item">
-            <span className="admin-nav__icon">{ic('M12 16V5M12 5l-4.5 4.5M12 5l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3')}</span>
+            <span className="admin-nav__icon">
+              {ic('M12 16V5M12 5l-4.5 4.5M12 5l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3')}
+            </span>
             <span>上传照片</span>
           </Link>
           <a href="/tv" target="_blank" rel="noreferrer" className="admin-nav__item">

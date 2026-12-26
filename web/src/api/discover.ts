@@ -16,12 +16,14 @@ export const discoverApi = {
   },
 
   health() {
-    return apiGet<HealthOverview & {
-      scan_running?: boolean
-      scan_processed?: number
-      scan_total?: number
-      proxy_active?: number
-    }>('/api/health')
+    return apiGet<
+      HealthOverview & {
+        scan_running?: boolean
+        scan_processed?: number
+        scan_total?: number
+        proxy_active?: number
+      }
+    >('/api/health')
   },
 
   scanStatus() {

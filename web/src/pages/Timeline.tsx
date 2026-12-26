@@ -10,8 +10,7 @@
 //   - timeline/ArchivePanel.tsx     年月跳转面板
 //
 // 本文件只保留「编排」：读 URL 参数 → 拉数据 → 算布局 → 组装 JSX。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   ArrowDownWideNarrow,
@@ -29,33 +28,35 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { discoverApi } from '../api/discover'
 import type { ArchiveYear } from '../api/types'
-import { useInfiniteFeed } from '../hooks/useInfiniteFeed'
-import { useScrollRestoration } from '../hooks/useScrollRestoration'
-import { useHome } from '../hooks/useHome'
-import { useHide } from '../components/HideProvider'
-import { MediaCard } from '../components/MediaCard'
-import { PostTile } from '../components/PostTile'
-import { HomeSections } from '../components/HomeSections'
-import { SearchOverlay } from '../components/SearchOverlay'
 import { BrandMark } from '../components/BrandMark'
 import { DisplaySettingsButton } from '../components/DisplaySettings'
+import { useHide } from '../components/HideProvider'
+import { HomeSections } from '../components/HomeSections'
+import { MediaCard } from '../components/MediaCard'
+import { PostTile } from '../components/PostTile'
+import { SearchOverlay } from '../components/SearchOverlay'
 import { useToast } from '../components/ui/Toast'
+import { useHome } from '../hooks/useHome'
+import { useInfiniteFeed } from '../hooks/useInfiniteFeed'
+import { useScrollRestoration } from '../hooks/useScrollRestoration'
+import { ArchivePanel } from './timeline/ArchivePanel'
+import { DensityPopover } from './timeline/DensityPopover'
 import {
   buildRows,
+  type CompactLevel,
   compactColumns,
   compactLayout,
   densityLayout,
-  layoutFor,
-  HOME_ESTIMATE,
-  type CompactLevel,
   type GridDensity,
   type GridStyle,
+  HOME_ESTIMATE,
+  layoutFor,
   type Row,
 } from './timeline/layout'
-import { ArchivePanel } from './timeline/ArchivePanel'
-import { DensityPopover } from './timeline/DensityPopover'
 import { MobileToolsSheet } from './timeline/MobileToolsSheet'
 import {
   COMPACT_OPTIONS,
@@ -215,11 +216,7 @@ export function Timeline() {
   const baseL = layoutFor(width)
   const isPhone = width < 560
   const isCompact = gridStyle === 'compact'
-  const L = isCompact
-    ? compactLayout(baseL)
-    : width >= 560
-      ? densityLayout(baseL, density)
-      : baseL
+  const L = isCompact ? compactLayout(baseL) : width >= 560 ? densityLayout(baseL, density) : baseL
   const columns = isCompact
     ? compactColumns(width, compactLevel)
     : isPhone
@@ -311,8 +308,16 @@ export function Timeline() {
   })
 
   // ---- 多选：选中集合 + 批量加片单 / 下载 / 隐藏（逻辑封装在 useMediaSelection）----
-  const { selectionMode, selectedIds, enterSelect, toggleSelect, exitSelect, batchPick, batchDownload, batchHide } =
-    useMediaSelection({ items, reloadFeed, reloadHome, showToast })
+  const {
+    selectionMode,
+    selectedIds,
+    enterSelect,
+    toggleSelect,
+    exitSelect,
+    batchPick,
+    batchDownload,
+    batchHide,
+  } = useMediaSelection({ items, reloadFeed, reloadHome, showToast })
 
   const anchorLabel = parsedDate
     ? `${Number(parsedDate.slice(0, 4))}年${Number(parsedDate.slice(5, 7))}月`
@@ -352,8 +357,7 @@ export function Timeline() {
     if (!anchor || initialLoading || didScrollRef.current) return
     const hasTarget = rows.some(
       (r) =>
-        r.type === 'grid' &&
-        r.cells.some((c) => c.item.type === 'media' && c.item.id === anchor),
+        r.type === 'grid' && r.cells.some((c) => c.item.type === 'media' && c.item.id === anchor),
     )
     if (!hasTarget) {
       if (!hasMore) didScrollRef.current = true // 找不到（比如已被删除）
@@ -612,6 +616,7 @@ export function Timeline() {
                               selected={selectedIds.has(item.id)}
                               onToggleSelect={toggleSelect}
                               onEnterSelect={enterSelect}
+                              thumbSizes={`${cell}px`}
                             />
                           ) : (
                             <div
@@ -643,7 +648,12 @@ export function Timeline() {
 
       {selectionMode && (
         <div className="select-bar glass" role="toolbar" aria-label="多选操作">
-          <button type="button" className="select-bar__cancel" onClick={exitSelect} aria-label="退出多选">
+          <button
+            type="button"
+            className="select-bar__cancel"
+            onClick={exitSelect}
+            aria-label="退出多选"
+          >
             <X size={18} strokeWidth={2} />
           </button>
           <span className="select-bar__count">

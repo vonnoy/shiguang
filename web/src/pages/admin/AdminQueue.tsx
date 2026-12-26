@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiUrl } from '../../api/client'
 import { adminApi } from '../../api/admin'
+import { apiUrl } from '../../api/client'
 import type { AdminQueueItem, Dimension, QueueDay, TagBrief, TagWithCount } from '../../api/types'
-import { DIMENSIONS, DIMENSION_LABELS } from '../../dimensions'
 import { formatDuration } from '../../components/MediaCard'
+import { DIMENSION_LABELS, DIMENSIONS } from '../../dimensions'
 
 function formatDay(day: QueueDay): string {
   const [y, m, d] = day.date.split('-').map(Number)
@@ -195,7 +195,12 @@ export function AdminQueue({ password }: { password: string }) {
               placeholder={`新建${DIMENSION_LABELS[dimension]}标签，如"客厅"`}
               maxLength={40}
             />
-            <button type="button" className="btn btn--primary" disabled={busy} onClick={createAndApply}>
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={busy}
+              onClick={createAndApply}
+            >
               新建并打标
             </button>
           </div>
@@ -260,7 +265,9 @@ export function AdminQueue({ password }: { password: string }) {
                       )}
                       <span className="queue-item__check">{isSelected ? '✓' : ''}</span>
                       {item.kind === 'video' && (
-                        <span className="media-card__badge">{formatDuration(item.duration_ms)}</span>
+                        <span className="media-card__badge">
+                          {formatDuration(item.duration_ms)}
+                        </span>
                       )}
                     </button>
                     {item.tags.length > 0 && (

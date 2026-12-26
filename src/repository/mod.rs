@@ -63,23 +63,22 @@ pub enum StreamFilter {
 }
 
 /// 把 StreamFilter 翻成 WHERE 片段 + 绑定参数（列名由调用方给出，如 "taken_at" / "sort_ts"）。
+///
+/// 带 id 的条件用 SQLite 行值比较 `(col, id) < (?, ?)` 而不是 `col < ? OR (col = ? AND id < ?)`：
+/// 二者语义相同（字典序比较，两列都非空），但行值写法能让查询规划器把复合索引
+/// `(taken_at DESC, id DESC)` 当作范围查找（SEARCH ... (taken_at<?)），而不是整段扫描。
 pub fn filter_condition(filter: StreamFilter, col: &str) -> Option<(String, Vec<i64>)> {
     match filter {
         StreamFilter::None => None,
-        StreamFilter::DescLt { ts, id: Some(id) } => Some((
-            format!("({col} < ? OR ({col} = ? AND id < ?))"),
-            vec![ts, ts, id],
-        )),
+        StreamFilter::DescLt { ts, id: Some(id) } => {
+            Some((format!("({col}, id) < (?, ?)"), vec![ts, id]))
+        }
         StreamFilter::DescLt { ts, id: None } => Some((format!("{col} < ?"), vec![ts])),
-        StreamFilter::DescLe { ts, id } => Some((
-            format!("({col} < ? OR ({col} = ? AND id <= ?))"),
-            vec![ts, ts, id],
-        )),
+        StreamFilter::DescLe { ts, id } => Some((format!("({col}, id) <= (?, ?)"), vec![ts, id])),
         StreamFilter::DescLeTs(ts) => Some((format!("{col} <= ?"), vec![ts])),
-        StreamFilter::AscGt { ts, id: Some(id) } => Some((
-            format!("({col} > ? OR ({col} = ? AND id > ?))"),
-            vec![ts, ts, id],
-        )),
+        StreamFilter::AscGt { ts, id: Some(id) } => {
+            Some((format!("({col}, id) > (?, ?)"), vec![ts, id]))
+        }
         StreamFilter::AscGt { ts, id: None } => Some((format!("{col} > ?"), vec![ts])),
         StreamFilter::AscGeTs(ts) => Some((format!("{col} >= ?"), vec![ts])),
     }

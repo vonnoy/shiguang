@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { createPortal } from 'react-dom'
 import { CalendarDays, Sparkles } from 'lucide-react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { ArchiveYear } from '../../api/types'
 import { CloseButton } from '../../components/IconButtons'
 import { useDialogFocus } from '../../components/ui/useDialogFocus'
-import type { ArchiveYear } from '../../api/types'
 
 interface Props {
   archive: ArchiveYear[] | null
@@ -49,10 +49,7 @@ export function ArchivePanel({ archive, parsedDate, onJump, onClose, onReset }: 
   }, [])
 
   const loaded = archive !== null && archive.length > 0
-  const totalCount = useMemo(
-    () => (archive ?? []).reduce((sum, y) => sum + y.count, 0),
-    [archive],
-  )
+  const totalCount = useMemo(() => (archive ?? []).reduce((sum, y) => sum + y.count, 0), [archive])
   const activeLabel = parsedDate
     ? `${parsedDate.slice(0, 4)} 年 ${Number(parsedDate.slice(5, 7))} 月`
     : null
@@ -171,9 +168,7 @@ export function ArchivePanel({ archive, parsedDate, onJump, onClose, onReset }: 
                 <Sparkles size={20} strokeWidth={1.7} />
               </span>
               <div className="archive-empty__title">还没有可跳转的时光</div>
-              <p className="archive-empty__desc">
-                等第一张照片或视频入库后，就能按年月回到那一天
-              </p>
+              <p className="archive-empty__desc">等第一张照片或视频入库后，就能按年月回到那一天</p>
             </div>
           ) : (
             archive.map((y, idx) => {

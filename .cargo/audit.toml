@@ -1,0 +1,6 @@
+# cargo audit 配置（CI 与本地一致）。
+# RUSTSEC-2026-0543：chrono 被标记为 unmaintained（无已知漏洞、无修复版本）。
+# 项目用 chrono 做本地时区换算、日期格式化与 EXIF 时间解析；迁移到 time crate 涉及 20+ 处调用，
+# 列为后续事项，期间显式忽略该告警，其余漏洞照常报红。
+[advisories]
+ignore = ["RUSTSEC-2026-0543"]

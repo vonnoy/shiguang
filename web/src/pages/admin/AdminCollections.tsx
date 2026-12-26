@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { apiUrl } from '../../api/client'
 import { adminApi } from '../../api/admin'
+import { apiUrl } from '../../api/client'
 import { collectionApi } from '../../api/collections'
 import type { AdminCollectionDetail, Dimension, MediaItem, TagWithCount } from '../../api/types'
-import { DIMENSIONS, DIMENSION_LABELS } from '../../dimensions'
+import { DIMENSION_LABELS, DIMENSIONS } from '../../dimensions'
 
 const MAX_PINNED = 3
 
@@ -215,7 +215,10 @@ export function AdminCollections({ password }: { password: string }) {
                         <span className="admin-list__name">
                           {t.value}
                           {t.auto && (
-                            <span className="adm-badge adm-badge--auto" title="系统自动创建 / 管理的标签">
+                            <span
+                              className="adm-badge adm-badge--auto"
+                              title="系统自动创建 / 管理的标签"
+                            >
                               自动
                             </span>
                           )}
@@ -274,10 +277,14 @@ export function AdminCollections({ password }: { password: string }) {
                 placeholder="写一句话介绍这个合集…"
               />
 
-              <div className="admin-label">置顶图（最多 {MAX_PINNED} 张，按顺序显示在合集时间轴上方）</div>
+              <div className="admin-label">
+                置顶图（最多 {MAX_PINNED} 张，按顺序显示在合集时间轴上方）
+              </div>
               <div className="admin-pinned">
                 {pinnedIds.length === 0 && (
-                  <span className="admin-hint">还没有置顶图，在下面点图片选 2~3 张最有代表性的</span>
+                  <span className="admin-hint">
+                    还没有置顶图，在下面点图片选 2~3 张最有代表性的
+                  </span>
                 )}
                 {pinnedIds.map((id, i) => {
                   const m = lookup.get(id)
@@ -290,7 +297,12 @@ export function AdminCollections({ password }: { password: string }) {
                       )}
                       <span className="admin-pinned__no">{i + 1}</span>
                       <div className="admin-pinned__ops">
-                        <button type="button" disabled={i === 0} onClick={() => movePin(i, -1)} title="前移">
+                        <button
+                          type="button"
+                          disabled={i === 0}
+                          onClick={() => movePin(i, -1)}
+                          title="前移"
+                        >
                           ←
                         </button>
                         <button
@@ -310,7 +322,12 @@ export function AdminCollections({ password }: { password: string }) {
                 })}
               </div>
 
-              <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void save()}>
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={busy}
+                onClick={() => void save()}
+              >
                 {busy ? '保存中…' : '保存简介和置顶'}
               </button>
 
@@ -361,9 +378,7 @@ export function AdminCollections({ password }: { password: string }) {
             aria-label="合并标签"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="adm-merge__title">
-              合并{DIMENSION_LABELS[mergeFrom.dimension]}标签
-            </h3>
+            <h3 className="adm-merge__title">合并{DIMENSION_LABELS[mergeFrom.dimension]}标签</h3>
             <p className="adm-merge__desc">
               把「<b>{mergeFrom.value}</b>」（{mergeFrom.count} 张）并入下面选中的主标签，然后删除「
               {mergeFrom.value}」。合集简介和置顶也会跟着迁过去。

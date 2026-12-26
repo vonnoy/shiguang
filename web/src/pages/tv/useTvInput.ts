@@ -88,13 +88,7 @@ export function useTvInput({
         const dx = r.left + r.width / 2 - acx
         const dy = r.top + r.height / 2 - acy
         const ok =
-          dir === 'left'
-            ? dx < -4
-            : dir === 'right'
-              ? dx > 4
-              : dir === 'up'
-                ? dy < -4
-                : dy > 4
+          dir === 'left' ? dx < -4 : dir === 'right' ? dx > 4 : dir === 'up' ? dy < -4 : dy > 4
         if (!ok) continue
         const primary = dir === 'left' || dir === 'right' ? Math.abs(dx) : Math.abs(dy)
         const secondary = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx)
@@ -111,7 +105,12 @@ export function useTvInput({
       const inControls = !!active?.closest('.tv__controls')
       if (inControls) {
         // 焦点在控制栏上：方向键移动焦点，Enter/空格交给按钮自身触发
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight' ||
+          e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown'
+        ) {
           e.preventDefault()
           showUi()
           moveFocus(
@@ -204,7 +203,18 @@ export function useTvInput({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, showUi, toggleFullscreen, navigate, uiVisible, idle, setPaused, setMuted, setSource, setUiVisible])
+  }, [
+    go,
+    showUi,
+    toggleFullscreen,
+    navigate,
+    uiVisible,
+    idle,
+    setPaused,
+    setMuted,
+    setSource,
+    setUiVisible,
+  ])
 
   // 触摸左右滑动切换；轻点画面（不含控制栏）切换播放/暂停
   const pointerRef = useRef<{ x: number; y: number; t: number; touch: boolean } | null>(null)
@@ -215,7 +225,12 @@ export function useTvInput({
       pointerRef.current = null
       return
     }
-    pointerRef.current = { x: e.clientX, y: e.clientY, t: performance.now(), touch: e.pointerType !== 'mouse' }
+    pointerRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      t: performance.now(),
+      touch: e.pointerType !== 'mouse',
+    }
   }
   const onPointerUp = (e: React.PointerEvent) => {
     const s = pointerRef.current

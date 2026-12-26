@@ -1,15 +1,8 @@
+import { Download, Maximize2, MessageCircle, Minimize2, Play, Radio } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { apiUrl } from '../../api/client'
 import type { MediaDetail } from '../../api/types'
 import { formatDateTime } from '../../format'
-import {
-  Download,
-  Maximize2,
-  MessageCircle,
-  Minimize2,
-  Play,
-  Radio,
-} from 'lucide-react'
 
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`
@@ -42,7 +35,11 @@ export function MobileActionBar({
 }: MobileBarProps) {
   const kindLabel = detail.kind === 'video' ? '原视频' : '原图'
   return (
-    <div className={`viewer__mobile-bar glass ${immersive ? 'is-hidden' : ''}`} role="toolbar" aria-label="媒体操作">
+    <div
+      className={`viewer__mobile-bar glass ${immersive ? 'is-hidden' : ''}`}
+      role="toolbar"
+      aria-label="媒体操作"
+    >
       <a
         className="viewer__mobile-action"
         href={apiUrl(detail.file_url)}
@@ -62,7 +59,11 @@ export function MobileActionBar({
           className={`viewer__mobile-action ${zoom > 1 ? 'is-active' : ''}`}
           onClick={onToggleZoom}
         >
-          {zoom > 1 ? <Minimize2 size={19} strokeWidth={1.9} /> : <Maximize2 size={19} strokeWidth={1.9} />}
+          {zoom > 1 ? (
+            <Minimize2 size={19} strokeWidth={1.9} />
+          ) : (
+            <Maximize2 size={19} strokeWidth={1.9} />
+          )}
           <span>{zoom > 1 ? '还原' : '放大'}</span>
         </button>
       )}
@@ -72,7 +73,11 @@ export function MobileActionBar({
           className={`viewer__mobile-action ${showLive ? 'is-active' : ''}`}
           onClick={onToggleLive}
         >
-          {showLive ? <Radio size={19} strokeWidth={1.9} /> : <Play size={18} fill="currentColor" strokeWidth={0} />}
+          {showLive ? (
+            <Radio size={19} strokeWidth={1.9} />
+          ) : (
+            <Play size={18} fill="currentColor" strokeWidth={0} />
+          )}
           <span>{showLive ? '照片' : '实况'}</span>
         </button>
       )}

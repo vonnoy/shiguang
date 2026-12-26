@@ -4,7 +4,7 @@
 //
 // 口令卡片在 ./UploadAuthGate.tsx，来源选择区在 ./UploadDropZone.tsx。
 // 全部是「受控展示组件」：状态和动作由 UploadPage / useUploadQueue 传入。
-import type { CSSProperties } from 'react'
+
 import {
   AlertCircle,
   ArrowRight,
@@ -16,8 +16,9 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react'
-import { formatBytes, type UploadItem, type UploadSummary } from './transfer'
+import type { CSSProperties } from 'react'
 import type { ScanStatus } from '../../api/types'
+import { formatBytes, type UploadItem, type UploadSummary } from './transfer'
 
 /** 这两类错误是本地预检直接跳过的文件，重试也不会成功，所以不显示「重试失败项」 */
 const SKIPPED_ERRORS = new Set(['不支持的文件类型（已跳过）', '空文件（已跳过）'])
@@ -59,12 +60,7 @@ function UploadItemRow({ item: it, variant }: { item: UploadItem; variant: 'queu
               )}
               {it.status === 'uploading' && (
                 <>
-                  <Loader2
-                    size={12}
-                    strokeWidth={2.2}
-                    className="upload-spin"
-                    aria-hidden="true"
-                  />
+                  <Loader2 size={12} strokeWidth={2.2} className="upload-spin" aria-hidden="true" />
                   {Math.round(it.progress * 100)}%
                 </>
               )}
@@ -181,7 +177,10 @@ export function UploadSections({
 
       {/* 阶段 2：全部结束，展示成功 / 失败 / 重复 / 秒传统计 */}
       {phase === 'done' && summary && (
-        <section className={`upload-done glass ${summary.ok === 0 ? 'is-failed' : ''}`} role="status">
+        <section
+          className={`upload-done glass ${summary.ok === 0 ? 'is-failed' : ''}`}
+          role="status"
+        >
           <div
             className={`upload-done__badge ${summary.ok === 0 ? 'is-empty' : ''}`}
             aria-hidden="true"
@@ -271,7 +270,11 @@ export function UploadSections({
                     <Minimize2 size={16} strokeWidth={2} />
                   </button>
                   {phase === 'uploading' && (
-                    <button type="button" className="btn btn--small upload-cancel-btn" onClick={onAbort}>
+                    <button
+                      type="button"
+                      className="btn btn--small upload-cancel-btn"
+                      onClick={onAbort}
+                    >
                       取消上传
                     </button>
                   )}
@@ -284,7 +287,8 @@ export function UploadSections({
           </div>
           {(phase === 'uploading' || phase === 'scanning') && (
             <p className="upload-queue__tip">
-              上传时请保持手机屏幕常亮并停留在本页面：iPhone 锁屏或切到其他 App 后系统会暂停网页上传，回到页面会自动续传。
+              上传时请保持手机屏幕常亮并停留在本页面：iPhone 锁屏或切到其他 App
+              后系统会暂停网页上传，回到页面会自动续传。
             </p>
           )}
           <div className="upload-list">

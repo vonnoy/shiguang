@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { adminApi } from '../../api/admin'
 import { discoverApi } from '../../api/discover'
 import type {
@@ -10,8 +10,8 @@ import type {
   SimilarGroup,
   TrashItem,
 } from '../../api/types'
-import { formatBytes } from './data/helpers'
 import { AdminDataSections } from './data/DataSections'
+import { formatBytes } from './data/helpers'
 
 /**
  * 后台「数据」：
@@ -84,7 +84,9 @@ export function AdminData({ password }: { password: string }) {
       .then((images) => {
         if (!alive) return
         const map: Record<string, string> = {}
-        urls.forEach((u, i) => (map[u] = images[i]))
+        urls.forEach((u, i) => {
+          map[u] = images[i]
+        })
         setQrs(map)
       })
       .catch(() => {})
@@ -109,7 +111,9 @@ export function AdminData({ password }: { password: string }) {
         await new Promise((r) => setTimeout(r, 400))
         const st = await discoverApi.scanStatus()
         if (!st.running && st.started_at) {
-          setMessage(`扫描完成：新增 ${st.added}、更新 ${st.updated}、跳过 ${st.skipped}、失败 ${st.failed}`)
+          setMessage(
+            `扫描完成：新增 ${st.added}、更新 ${st.updated}、跳过 ${st.skipped}、失败 ${st.failed}`,
+          )
           break
         }
         if (Date.now() > deadline) {
@@ -140,7 +144,12 @@ export function AdminData({ password }: { password: string }) {
   }
 
   const restoreBackup = async (name: string) => {
-    if (!window.confirm('用备份「' + name + '」恢复数据？当前数据库会先保留一份副本，导入内容将在重启服务后生效。')) return
+    if (
+      !window.confirm(
+        '用备份「' + name + '」恢复数据？当前数据库会先保留一份副本，导入内容将在重启服务后生效。',
+      )
+    )
+      return
     setBusy(true)
     setMessage(null)
     try {
@@ -255,7 +264,8 @@ export function AdminData({ password }: { password: string }) {
   }
 
   const purge = async (item: TrashItem) => {
-    if (!window.confirm(`彻底删除「${item.path}」？原文件、缩略图和关联记录都会删除，不可恢复。`)) return
+    if (!window.confirm(`彻底删除「${item.path}」？原文件、缩略图和关联记录都会删除，不可恢复。`))
+      return
     setBusy(true)
     setMessage(null)
     try {
@@ -271,7 +281,8 @@ export function AdminData({ password }: { password: string }) {
 
   const emptyTrash = async () => {
     if (!trash || trash.length === 0) return
-    if (!window.confirm(`清空回收站里的 ${trash.length} 条媒体？原文件会彻底删除，不可恢复。`)) return
+    if (!window.confirm(`清空回收站里的 ${trash.length} 条媒体？原文件会彻底删除，不可恢复。`))
+      return
     setBusy(true)
     setMessage(null)
     try {

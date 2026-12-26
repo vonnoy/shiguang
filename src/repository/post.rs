@@ -50,7 +50,7 @@ impl PostRepository {
     pub async fn get(&self, id: i64) -> sqlx::Result<Option<PostRow>> {
         let _timing_step = crate::timing::Step::new("repository::post::get");
         let sql = format!("SELECT {POST_COLUMNS} FROM post WHERE id = ?");
-        query_as::<_, PostRow>(&sql)
+        query_as::<_, PostRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(&self.pool)
             .await
@@ -59,7 +59,9 @@ impl PostRepository {
     pub async fn list_all(&self) -> sqlx::Result<Vec<PostRow>> {
         let _timing_step = crate::timing::Step::new("repository::post::list_all");
         let sql = format!("SELECT {POST_COLUMNS} FROM post ORDER BY updated_at DESC, id DESC");
-        query_as::<_, PostRow>(&sql).fetch_all(&self.pool).await
+        query_as::<_, PostRow>(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&self.pool)
+            .await
     }
 
     /// 新建空草稿（还没有媒体，没有标题正文），返回 id。
@@ -186,7 +188,7 @@ impl PostRepository {
              WHERE pm.post_id = ? AND m.deleted_at IS NULL AND m.live_companion_of IS NULL \
              ORDER BY pm.position ASC"
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(post_id)
             .fetch_all(&self.pool)
             .await
@@ -205,7 +207,7 @@ impl PostRepository {
              ORDER BY pm.post_id ASC, pm.position ASC",
             placeholders(post_ids.len())
         );
-        let mut q = query_as::<_, (i64, i64)>(&sql);
+        let mut q = query_as::<_, (i64, i64)>(sqlx::AssertSqlSafe(sql.as_str()));
         for id in post_ids {
             q = q.bind(*id);
         }
@@ -224,7 +226,7 @@ impl PostRepository {
              GROUP BY pm.post_id",
             placeholders(post_ids.len())
         );
-        let mut q = query_as::<_, (i64, i64)>(&sql);
+        let mut q = query_as::<_, (i64, i64)>(sqlx::AssertSqlSafe(sql.as_str()));
         for id in post_ids {
             q = q.bind(*id);
         }
@@ -259,7 +261,7 @@ impl PostRepository {
              ORDER BY p.published_at DESC, p.id DESC",
             placeholders(media_ids.len())
         );
-        let mut q = query_as::<_, (i64, i64, String)>(&sql);
+        let mut q = query_as::<_, (i64, i64, String)>(sqlx::AssertSqlSafe(sql.as_str()));
         for id in media_ids {
             q = q.bind(*id);
         }
@@ -304,7 +306,7 @@ impl PostRepository {
         });
         binds.push(limit);
 
-        let mut q = query_as::<_, PostFeedRow>(&sql);
+        let mut q = query_as::<_, PostFeedRow>(sqlx::AssertSqlSafe(sql.as_str()));
         for v in binds {
             q = q.bind(v);
         }
@@ -345,7 +347,7 @@ impl PostRepository {
              WHERE status = 'published' AND published_local_md = ? AND published_local_year = ? \
              ORDER BY published_at DESC, id DESC LIMIT ?"
         );
-        query_as::<_, PostRow>(&sql)
+        query_as::<_, PostRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(md)
             .bind(year)
             .bind(limit)
@@ -378,7 +380,7 @@ impl PostRepository {
              WHERE status = 'published' AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\') \
              ORDER BY published_at DESC, id DESC LIMIT ?"
         );
-        query_as::<_, PostRow>(&sql)
+        query_as::<_, PostRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(like_pattern)
             .bind(like_pattern)
             .bind(limit)
@@ -403,7 +405,7 @@ impl PostRepository {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        query_as::<_, PostRow>(&sql)
+        query_as::<_, PostRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(match_query)
             .bind(limit)
             .fetch_all(&self.pool)
@@ -418,7 +420,7 @@ impl PostRepository {
              WHERE status = 'published' AND featured = 1 AND published_at IS NOT NULL \
              ORDER BY published_at DESC, id DESC LIMIT ?"
         );
-        query_as::<_, PostRow>(&sql)
+        query_as::<_, PostRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(limit)
             .fetch_all(&self.pool)
             .await

@@ -1,22 +1,22 @@
+import { ChevronLeft, ChevronRight, Info, MessageCircle } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { motion } from 'motion/react'
-import { ChevronLeft, ChevronRight, Info, MessageCircle } from 'lucide-react'
 import { apiUrl } from '../api/client'
 import { mediaApi } from '../api/media'
 import type { MediaDetail, MediaItem, MediaNeighbors } from '../api/types'
-import { useHide } from '../components/HideProvider'
-import { useViewUrl } from '../hooks/useViewUrl'
-import { useMediaQuery } from '../hooks/useMediaQuery'
-import { ViewImage } from '../components/ViewImage'
 import { AmbientBackdrop } from '../components/AmbientBackdrop'
-import { VideoPlayer } from '../components/VideoPlayer'
-import { MediaErrorPanel, MediaLoader } from '../components/MediaState'
-import { InteractionPanel } from '../components/InteractionPanel'
+import { useHide } from '../components/HideProvider'
 import { BackButton } from '../components/IconButtons'
+import { InteractionPanel } from '../components/InteractionPanel'
+import { MediaErrorPanel, MediaLoader } from '../components/MediaState'
 import { Sheet } from '../components/ui/Sheet'
-import { usePhotoGestures } from './mediaDetail/usePhotoGestures'
+import { VideoPlayer } from '../components/VideoPlayer'
+import { ViewImage } from '../components/ViewImage'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useViewUrl } from '../hooks/useViewUrl'
 import { MobileActionBar, ViewerInfoPanel } from './mediaDetail/parts'
+import { usePhotoGestures } from './mediaDetail/usePhotoGestures'
 
 function thumbStyle(thumbUrl: string | null | undefined) {
   return thumbUrl ? { backgroundImage: `url(${apiUrl(thumbUrl)})` } : undefined
@@ -204,13 +204,19 @@ export function MediaDetailPage() {
   }
 
   return (
-    <div className={`viewer ${immersive ? 'is-immersive' : ''} ${zoom > 1 ? 'is-zoomed' : ''} ${panelOpen && isDesktop ? 'has-panel' : ''}`}>
+    <div
+      className={`viewer ${immersive ? 'is-immersive' : ''} ${zoom > 1 ? 'is-zoomed' : ''} ${panelOpen && isDesktop ? 'has-panel' : ''}`}
+    >
       <AmbientBackdrop src={backdropSource(detail)} />
       <header className="topbar viewer__topbar">
         <BackButton onClick={() => navigate(-1)} />
         <div className="topbar__spacer" />
         {detail && (
-          <button type="button" className="chip viewer__hide-btn" onClick={() => requestHide(detail)}>
+          <button
+            type="button"
+            className="chip viewer__hide-btn"
+            onClick={() => requestHide(detail)}
+          >
             不再显示这张
           </button>
         )}
@@ -226,7 +232,12 @@ export function MediaDetailPage() {
           </button>
         )}
         {detail && !isDesktop && (
-          <button type="button" className="icon-btn" onClick={() => setShowInfo(true)} aria-label="照片信息">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setShowInfo(true)}
+            aria-label="照片信息"
+          >
             <Info size={19} strokeWidth={1.8} />
           </button>
         )}
@@ -248,7 +259,6 @@ export function MediaDetailPage() {
         )}
       </header>
 
-
       <div
         className={`viewer__body ${zoom > 1 ? 'is-zoomed' : ''}`}
         onPointerDownCapture={onPointerDown}
@@ -264,7 +274,17 @@ export function MediaDetailPage() {
             aria-label="上一张"
             title="上一张（←）"
           >
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </button>
@@ -277,7 +297,17 @@ export function MediaDetailPage() {
             aria-label="下一张"
             title="下一张（→）"
           >
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="M9 5l7 7-7 7" />
             </svg>
           </button>
@@ -306,7 +336,10 @@ export function MediaDetailPage() {
             >
               {detail.kind === 'video' ? (
                 view.failed ? (
-                  <div className="viewer__media viewer__pending" style={thumbStyle(detail.thumb_url)}>
+                  <div
+                    className="viewer__media viewer__pending"
+                    style={thumbStyle(detail.thumb_url)}
+                  >
                     <MediaErrorPanel
                       icon="video"
                       title="预览准备失败"
@@ -324,7 +357,10 @@ export function MediaDetailPage() {
                     preload="auto"
                   />
                 ) : (
-                  <div className="viewer__media viewer__pending" style={thumbStyle(detail.thumb_url)}>
+                  <div
+                    className="viewer__media viewer__pending"
+                    style={thumbStyle(detail.thumb_url)}
+                  >
                     <MediaLoader
                       label={
                         view.progress != null
@@ -336,7 +372,10 @@ export function MediaDetailPage() {
                 )
               ) : showLive && detail.live_video ? (
                 liveView.failed ? (
-                  <div className="viewer__media viewer__pending" style={thumbStyle(detail.thumb_url)}>
+                  <div
+                    className="viewer__media viewer__pending"
+                    style={thumbStyle(detail.thumb_url)}
+                  >
                     <MediaErrorPanel
                       icon="video"
                       title="实况视频准备失败"
@@ -355,7 +394,10 @@ export function MediaDetailPage() {
                     src={liveView.url}
                   />
                 ) : (
-                  <div className="viewer__media viewer__pending" style={thumbStyle(detail.thumb_url)}>
+                  <div
+                    className="viewer__media viewer__pending"
+                    style={thumbStyle(detail.thumb_url)}
+                  >
                     <MediaLoader label="正在准备实况…" />
                   </div>
                 )
@@ -396,10 +438,14 @@ export function MediaDetailPage() {
         {/* 视频：移动端改为左右滑动切换（滑动时两侧浮现方向提示），不再用悬浮按钮遮挡画面 */}
         {videoInteractive && (
           <div className="viewer__swipe-cues" aria-hidden="true">
-            <span className={`viewer__swipe-cue viewer__swipe-cue--prev ${dragging && dragX > 16 ? 'is-active' : ''}`}>
+            <span
+              className={`viewer__swipe-cue viewer__swipe-cue--prev ${dragging && dragX > 16 ? 'is-active' : ''}`}
+            >
               <ChevronLeft size={26} strokeWidth={2} />
             </span>
-            <span className={`viewer__swipe-cue viewer__swipe-cue--next ${dragging && dragX < -16 ? 'is-active' : ''}`}>
+            <span
+              className={`viewer__swipe-cue viewer__swipe-cue--next ${dragging && dragX < -16 ? 'is-active' : ''}`}
+            >
               <ChevronRight size={26} strokeWidth={2} />
             </span>
           </div>
@@ -417,7 +463,10 @@ export function MediaDetailPage() {
               onClick={() => setPanelOpen(false)}
             />
           )}
-          <aside className={`viewer__panel glass ${panelOpen ? 'is-open' : ''}`} aria-hidden={!panelOpen}>
+          <aside
+            className={`viewer__panel glass ${panelOpen ? 'is-open' : ''}`}
+            aria-hidden={!panelOpen}
+          >
             <div className="viewer__panel-head">
               <div className="segmented segmented--sm" role="tablist">
                 <button
@@ -447,7 +496,17 @@ export function MediaDetailPage() {
                 onClick={() => setPanelOpen(false)}
                 aria-label="收起侧栏"
               >
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
                   <path d="M9 6l6 6-6 6" />
                 </svg>
               </button>

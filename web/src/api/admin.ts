@@ -137,12 +137,7 @@ export const adminApi = {
         _password,
       )
     },
-    update(
-      dimension: string,
-      value: string,
-      req: UpdateCollectionInput,
-      _password?: string,
-    ) {
+    update(dimension: string, value: string, req: UpdateCollectionInput, _password?: string) {
       return adminSend<AdminCollectionDetail>(
         'PUT',
         `/api/admin/collections/${enc(dimension)}/${enc(value)}`,
@@ -226,7 +221,9 @@ export const adminApi = {
       return adminSend<null>('POST', `/api/admin/auto-collections/${id}/pin`, _password, { value })
     },
     setIgnore(id: number, value: boolean, _password?: string) {
-      return adminSend<null>('POST', `/api/admin/auto-collections/${id}/ignore`, _password, { value })
+      return adminSend<null>('POST', `/api/admin/auto-collections/${id}/ignore`, _password, {
+        value,
+      })
     },
   },
 
@@ -238,10 +235,7 @@ export const adminApi = {
 
   similar: {
     list(_password?: string, threshold = 6) {
-      return adminGet<SimilarGroup[]>(
-        `/api/admin/similar${queryString({ threshold })}`,
-        _password,
-      )
+      return adminGet<SimilarGroup[]>(`/api/admin/similar${queryString({ threshold })}`, _password)
     },
   },
 

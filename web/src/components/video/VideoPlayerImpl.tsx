@@ -1,7 +1,7 @@
 // 播放器渲染：video 元素 + 自绘控制层。
 import { MediaErrorPanel, MediaLoader } from '../MediaState'
 import type { VideoPlayerProps } from './types'
-import { DOUBLE_TAP_SEEK, PIP_SUPPORTED, formatTime } from './types'
+import { DOUBLE_TAP_SEEK, formatTime, PIP_SUPPORTED } from './types'
 import { useVideoPlayer } from './useVideoPlayer'
 
 export function VideoPlayerImpl(props: VideoPlayerProps) {
@@ -128,7 +128,9 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
           v.playbackRate = rate
           updateBuffered()
         }}
-        onDurationChange={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+        onDurationChange={(e) =>
+          setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
+        }
         onTimeUpdate={(e) => {
           if (!draggingRef.current) setCurrentTime(e.currentTarget.currentTime)
           updateBuffered()
@@ -203,8 +205,20 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
         >
           {!playing && !waiting && !failed && (
             <div className="vp__center">
-              <button type="button" className="vp__big-play" onClick={togglePlay} aria-label="播放" title="播放（空格）">
-                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
+              <button
+                type="button"
+                className="vp__big-play"
+                onClick={togglePlay}
+                aria-label="播放"
+                title="播放（空格）"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="28"
+                  height="28"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
                   <path d="M8 5.5v13l11-6.5z" />
                 </svg>
               </button>
@@ -213,7 +227,9 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
 
           {seekHint && (
             <div key={seekHint.key} className="vp__seek-hint" aria-hidden="true">
-              {seekHint.dir === 'back' ? `« 快退 ${DOUBLE_TAP_SEEK} 秒` : `快进 ${DOUBLE_TAP_SEEK} 秒 »`}
+              {seekHint.dir === 'back'
+                ? `« 快退 ${DOUBLE_TAP_SEEK} 秒`
+                : `快进 ${DOUBLE_TAP_SEEK} 秒 »`}
             </div>
           )}
 
@@ -222,6 +238,7 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
               ref={progressRef}
               className={`vp__progress-row ${dragging ? 'is-dragging' : ''}`}
               role="slider"
+              tabIndex={0}
               aria-label="播放进度"
               aria-valuemin={0}
               aria-valuemax={Math.round(duration)}
@@ -258,12 +275,24 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
                 title={playing ? '暂停（空格）' : '播放（空格）'}
               >
                 {playing ? (
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
                     <rect x="6.5" y="5" width="4" height="14" rx="1" />
                     <rect x="13.5" y="5" width="4" height="14" rx="1" />
                   </svg>
                 ) : (
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
                     <path d="M8 5.5v13l11-6.5z" />
                   </svg>
                 )}
@@ -295,12 +324,32 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
                     title={mutedState || volume === 0 ? '取消静音（M）' : '静音（M）'}
                   >
                     {mutedState || volume === 0 ? (
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="20"
+                        height="20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
                         <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" />
                         <path d="M17 9l4 6M21 9l-4 6" />
                       </svg>
                     ) : (
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="20"
+                        height="20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
                         <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" />
                         <path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" />
                       </svg>
@@ -329,9 +378,27 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
                   aria-label="画中画"
                   title="画中画（P）"
                 >
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
                     <rect x="3" y="5" width="18" height="14" rx="2" />
-                    <rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
+                    <rect
+                      x="12"
+                      y="11"
+                      width="7"
+                      height="5"
+                      rx="1"
+                      fill="currentColor"
+                      stroke="none"
+                    />
                   </svg>
                 </button>
               )}
@@ -344,11 +411,31 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
                 title={fullscreen ? '退出全屏（F）' : '全屏横屏观看（F）'}
               >
                 {fullscreen ? (
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
                     <path d="M9 9H4V4M15 9h5V4M9 15H4v5M15 15h5v5" />
                   </svg>
                 ) : (
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
                     <path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6" />
                   </svg>
                 )}

@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
 import { Bookmark, Heart, Images, MessageCircle, Play, X } from 'lucide-react'
 import { motion } from 'motion/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { apiUrl } from '../api/client'
 import { interactionApi } from '../api/interactions'
 import type { FamilyActivityItem, FamilyPick } from '../api/types'
-import { formatDateTime } from '../format'
 import { BackButton } from '../components/IconButtons'
-import { useScrollRestoration } from '../hooks/useScrollRestoration'
 import { useToast } from '../components/ui/Toast'
+import { formatDateTime } from '../format'
+import { useScrollRestoration } from '../hooks/useScrollRestoration'
 
 function actorLabel(actor: string): string {
   const a = actor.trim()
@@ -194,7 +194,10 @@ export function FamilyPage() {
             {activity === null ? (
               <div className="family-activity">
                 {Array.from({ length: 4 }, (_, i) => (
-                  <div key={i} className="family-activity__item glass family-activity__item--skeleton" />
+                  <div
+                    key={i}
+                    className="family-activity__item glass family-activity__item--skeleton"
+                  />
                 ))}
               </div>
             ) : activity.length === 0 ? (
@@ -231,7 +234,9 @@ export function FamilyPage() {
                         {item.target_title && (
                           <div className="family-activity__target">{item.target_title}</div>
                         )}
-                        <div className="family-activity__time">{formatDateTime(item.created_at)}</div>
+                        <div className="family-activity__time">
+                          {formatDateTime(item.created_at)}
+                        </div>
                       </div>
                       <Link
                         to={activityTarget(item)}

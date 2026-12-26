@@ -32,13 +32,24 @@ export function BackupCard({
         <span className="admin-card__head-right adm-badge">{backups?.length ?? 0} 份</span>
       </div>
       <p className="admin-hint data-backup-hint">
-        备份包含 SQLite 数据库、地点映射、自签证书与回收站文件；原照片/上传目录请按需另行备份。导入或恢复后需重启服务生效。
+        备份包含 SQLite
+        数据库、地点映射、自签证书与回收站文件；原照片/上传目录请按需另行备份。导入或恢复后需重启服务生效。
       </p>
       <div className="admin-toolbar data-toolbar">
-        <button type="button" className="btn btn--small btn--primary" disabled={busy} onClick={() => onCreateBackup()}>
+        <button
+          type="button"
+          className="btn btn--small btn--primary"
+          disabled={busy}
+          onClick={() => onCreateBackup()}
+        >
           立即备份
         </button>
-        <button type="button" className="btn btn--small" disabled={busy} onClick={() => importRef.current?.click()}>
+        <button
+          type="button"
+          className="btn btn--small"
+          disabled={busy}
+          onClick={() => importRef.current?.click()}
+        >
           导入备份文件…
         </button>
         <input
@@ -76,10 +87,19 @@ export function BackupCard({
                 </span>
               </div>
               <div className="backup-row__ops">
-                <a className="btn btn--small" href={adminApi.backups.downloadUrl(b.name)} download={b.name}>
+                <a
+                  className="btn btn--small"
+                  href={adminApi.backups.downloadUrl(b.name)}
+                  download={b.name}
+                >
                   下载
                 </a>
-                <button type="button" className="btn btn--small" disabled={busy} onClick={() => onRestoreBackup(b.name)}>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  disabled={busy}
+                  onClick={() => onRestoreBackup(b.name)}
+                >
                   恢复
                 </button>
                 <button

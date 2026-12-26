@@ -1,5 +1,5 @@
 import { getViewerId } from '../viewer'
-import { apiGet, apiPost, apiRequest, apiUrl, type ApiEnvelope } from './client'
+import { type ApiEnvelope, apiGet, apiPost, apiRequest, apiUrl } from './client'
 import type {
   ChunkInitResponse,
   ChunkProgressResponse,
@@ -292,9 +292,7 @@ export const uploadApi = {
       }
       xhr.onabort = () => {
         settle(() =>
-          reject(
-            failure ?? new UploadError(0, signal?.aborted ? '已取消' : '分片上传被中断'),
-          ),
+          reject(failure ?? new UploadError(0, signal?.aborted ? '已取消' : '分片上传被中断')),
         )
       }
       xhr.ontimeout = () => {
@@ -312,10 +310,7 @@ export const uploadApi = {
             resolve(envelope.data)
           } else {
             reject(
-              new UploadError(
-                xhr.status,
-                envelope?.message || `分片上传失败（${xhr.status}）`,
-              ),
+              new UploadError(xhr.status, envelope?.message || `分片上传失败（${xhr.status}）`),
             )
           }
         })
@@ -332,10 +327,13 @@ export const uploadApi = {
 
   /** 完成分片上传（服务端校验并落盘；大文件哈希校验较慢，给足 5 分钟） */
   chunkComplete(uploadId: string) {
-    return apiRequest<UploadResponse>(`/api/upload/chunk/${encodeURIComponent(uploadId)}/complete`, {
-      method: 'POST',
-      timeoutMs: CHUNK_COMPLETE_TIMEOUT_MS,
-    })
+    return apiRequest<UploadResponse>(
+      `/api/upload/chunk/${encodeURIComponent(uploadId)}/complete`,
+      {
+        method: 'POST',
+        timeoutMs: CHUNK_COMPLETE_TIMEOUT_MS,
+      },
+    )
   },
 
   /** 取消分片上传并清理临时文件 */

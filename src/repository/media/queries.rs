@@ -22,18 +22,20 @@ impl MediaRepository {
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<MediaRow>> {
         let _timing_step = crate::timing::Step::new("repository::media::queries::list_page");
+        // INDEXED BY：明确使用「可见媒体 + 时间轴排序」部分索引（见 migrations/0012、0013）。
+        // 不加提示时 SQLite 会因 live_companion_of IS NULL 而选 idx_media_live_companion + 临时 B 树排序。
         let mut sql = format!(
-            "SELECT {COLUMNS} FROM media WHERE {}",
+            "SELECT {COLUMNS} FROM media INDEXED BY idx_media_visible_taken WHERE {}",
             visible_media_condition("")
         );
         let mut binds: Vec<SqlBind> = Vec::new();
         if let Some((taken_at, id)) = cursor {
+            // 行值比较等价于 (taken_at < ? OR (taken_at = ? AND id < ?))，但能走索引范围查找
             sql.push_str(if desc {
-                " AND (taken_at < ? OR (taken_at = ? AND id < ?))"
+                " AND (taken_at, id) < (?, ?)"
             } else {
-                " AND (taken_at > ? OR (taken_at = ? AND id > ?))"
+                " AND (taken_at, id) > (?, ?)"
             });
-            binds.push(SqlBind::Int(taken_at));
             binds.push(SqlBind::Int(taken_at));
             binds.push(SqlBind::Int(id));
         }
@@ -48,7 +50,7 @@ impl MediaRepository {
             " ORDER BY taken_at ASC, id ASC LIMIT ?"
         });
         binds.push(SqlBind::Int(limit));
-        let mut q = query_as::<_, MediaRow>(&sql);
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()));
         for b in binds {
             q = match b {
                 SqlBind::Int(v) => q.bind(v),
@@ -77,7 +79,8 @@ impl MediaRepository {
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<MediaRow>> {
         let _timing_step = crate::timing::Step::new("repository::media::queries::list_stream");
-        let mut sql = format!("SELECT {COLUMNS} FROM media");
+        // 部分索引直接按 (taken_at DESC, id DESC) 存储可见行，排序无需临时 B 树
+        let mut sql = format!("SELECT {COLUMNS} FROM media INDEXED BY idx_media_visible_taken");
         let mut binds: Vec<SqlBind> = Vec::new();
         let mut where_parts: Vec<String> = vec![visible_media_condition("")];
         if let Some((cond, values)) = filter_condition(filter, "taken_at") {
@@ -98,7 +101,7 @@ impl MediaRepository {
             " ORDER BY taken_at ASC, id ASC LIMIT ?"
         });
         binds.push(SqlBind::Int(limit));
-        let mut q = query_as::<_, MediaRow>(&sql);
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()));
         for b in binds {
             q = match b {
                 SqlBind::Int(v) => q.bind(v),
@@ -128,7 +131,9 @@ impl MediaRepository {
             sql.push_str(&not_hidden_condition("id"));
         }
         sql.push_str(" ORDER BY taken_at DESC, id DESC LIMIT ?");
-        let mut q = query_as::<_, MediaRow>(&sql).bind(md).bind(year);
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
+            .bind(md)
+            .bind(year);
         if let Some(viewer) = exclude_viewer {
             q = q.bind(viewer.to_string());
         }
@@ -139,7 +144,7 @@ impl MediaRepository {
     pub async fn latest(&self, exclude_viewer: Option<&str>) -> sqlx::Result<Option<MediaRow>> {
         let _timing_step = crate::timing::Step::new("repository::media::queries::latest");
         let mut sql = format!(
-            "SELECT {COLUMNS} FROM media WHERE {}",
+            "SELECT {COLUMNS} FROM media INDEXED BY idx_media_visible_taken WHERE {}",
             visible_media_condition("")
         );
         if exclude_viewer.is_some() {
@@ -147,7 +152,7 @@ impl MediaRepository {
             sql.push_str(&not_hidden_condition("id"));
         }
         sql.push_str(" ORDER BY taken_at DESC, id DESC LIMIT 1");
-        let mut q = query_as::<_, MediaRow>(&sql);
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()));
         if let Some(viewer) = exclude_viewer {
             q = q.bind(viewer.to_string());
         }
@@ -174,7 +179,7 @@ impl MediaRepository {
             sql.push_str(&not_hidden_condition("id"));
         }
         sql.push_str(" GROUP BY taken_local_year ORDER BY taken_local_year DESC LIMIT ?");
-        let mut q = sqlx::query_as::<_, (i64, i64)>(&sql)
+        let mut q = sqlx::query_as::<_, (i64, i64)>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(md)
             .bind(before_year);
         if let Some(viewer) = exclude_viewer {
@@ -193,14 +198,17 @@ impl MediaRepository {
         let _timing_step =
             crate::timing::Step::new("repository::media::queries::paths_created_between");
         let mut sql = String::from(
-            "SELECT path FROM media WHERE deleted_at IS NULL AND live_companion_of IS NULL \
+            "SELECT path FROM media INDEXED BY idx_media_visible_created_at \
+             WHERE deleted_at IS NULL AND live_companion_of IS NULL \
              AND created_at >= ? AND created_at < ?",
         );
         if exclude_viewer.is_some() {
             sql.push_str(" AND ");
             sql.push_str(&not_hidden_condition("id"));
         }
-        let mut q = query_scalar::<_, String>(&sql).bind(start).bind(end);
+        let mut q = query_scalar::<_, String>(sqlx::AssertSqlSafe(sql.as_str()))
+            .bind(start)
+            .bind(end);
         if let Some(viewer) = exclude_viewer {
             q = q.bind(viewer.to_string());
         }
@@ -212,7 +220,7 @@ impl MediaRepository {
     pub async fn delete_returning(&self, id: i64) -> sqlx::Result<Option<MediaRow>> {
         let _timing_step = crate::timing::Step::new("repository::media::queries::delete_returning");
         let sql = format!("DELETE FROM media WHERE id = ? RETURNING {COLUMNS}");
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(&self.pool)
             .await
@@ -225,7 +233,7 @@ impl MediaRepository {
             "SELECT {COLUMNS} FROM media WHERE live_companion_of = ? AND deleted_at IS NULL \
              ORDER BY id ASC LIMIT 1"
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(photo_id)
             .fetch_optional(&self.pool)
             .await
@@ -236,9 +244,10 @@ impl MediaRepository {
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<ArchiveCountRow>> {
         let _timing_step = crate::timing::Step::new("repository::media::queries::archive_counts");
+        // 表达式部分索引与 GROUP BY / ORDER BY 表达式一致 → 分组与排序直接走索引顺序
         let mut sql = String::from(
             "SELECT taken_local_year AS year, substr(taken_local_md, 1, 2) AS month, COUNT(*) AS count \
-             FROM media \
+             FROM media INDEXED BY idx_media_visible_archive \
              WHERE deleted_at IS NULL AND live_companion_of IS NULL \
                AND taken_local_year IS NOT NULL AND taken_local_md IS NOT NULL",
         );
@@ -250,7 +259,7 @@ impl MediaRepository {
             " GROUP BY taken_local_year, substr(taken_local_md, 1, 2) \
              ORDER BY year DESC, month DESC",
         );
-        let mut q = query_as::<_, ArchiveCountRow>(&sql);
+        let mut q = query_as::<_, ArchiveCountRow>(sqlx::AssertSqlSafe(sql.as_str()));
         if let Some(viewer) = exclude_viewer {
             q = q.bind(viewer.to_string());
         }
@@ -272,7 +281,9 @@ impl MediaRepository {
         let _timing_step =
             crate::timing::Step::new("repository::media::queries::list_all_for_scan");
         let sql = format!("SELECT {COLUMNS} FROM media");
-        query_as::<_, MediaRow>(&sql).fetch_all(&self.pool).await
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&self.pool)
+            .await
     }
 
     /// 详情页左右箭头切换的相邻可见媒体（按时间轴倒序：prev 更新、next 更旧）。
@@ -288,20 +299,19 @@ impl MediaRepository {
         } else {
             String::new()
         };
+        // 行值比较 (taken_at, id) > (?, ?) 让部分索引走范围查找（倒序扫描索引即可满足正序排序）
         let base = format!(
-            "SELECT {COLUMNS} FROM media \
+            "SELECT {COLUMNS} FROM media INDEXED BY idx_media_visible_taken \
              WHERE deleted_at IS NULL AND live_companion_of IS NULL AND {{cond}}{hidden}"
         );
-        let prev_sql = base.replace("{cond}", "(taken_at > ? OR (taken_at = ? AND id > ?))")
+        let prev_sql = base.replace("{cond}", "(taken_at, id) > (?, ?)")
             + " ORDER BY taken_at ASC, id ASC LIMIT 1";
-        let next_sql = base.replace("{cond}", "(taken_at < ? OR (taken_at = ? AND id < ?))")
+        let next_sql = base.replace("{cond}", "(taken_at, id) < (?, ?)")
             + " ORDER BY taken_at DESC, id DESC LIMIT 1";
-        let mut prev = query_as::<_, MediaRow>(&prev_sql)
-            .bind(row.taken_at)
+        let mut prev = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(prev_sql.as_str()))
             .bind(row.taken_at)
             .bind(row.id);
-        let mut next = query_as::<_, MediaRow>(&next_sql)
-            .bind(row.taken_at)
+        let mut next = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(next_sql.as_str()))
             .bind(row.taken_at)
             .bind(row.id);
         if let Some(viewer) = exclude_viewer {
@@ -332,7 +342,7 @@ impl MediaRepository {
                  OR lower(path) = 'dist' OR lower(path) = 'public'",
             );
         }
-        query_as::<_, IndexedSkippedRow>(&sql)
+        query_as::<_, IndexedSkippedRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .fetch_all(&self.pool)
             .await
     }

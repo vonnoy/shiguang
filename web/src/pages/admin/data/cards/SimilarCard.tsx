@@ -42,14 +42,18 @@ export function SimilarCard({
       {similar === null ? (
         <div className="admin-empty">加载中…</div>
       ) : similar.length === 0 ? (
-        <div className="admin-empty">没有发现明显相似的照片（基于感知哈希，首次扫描会自动计算）。</div>
+        <div className="admin-empty">
+          没有发现明显相似的照片（基于感知哈希，首次扫描会自动计算）。
+        </div>
       ) : (
         <div className="similar-groups">
           {similar.map((g) => (
             <div key={g.hash} className="similar-group">
               <div className="dup-group__head">
                 <span className="adm-badge">{g.count} 张相似</span>
-                <span className="dup-group__meta">点击照片勾选要移入回收站的项，默认保留第一张</span>
+                <span className="dup-group__meta">
+                  点击照片勾选要移入回收站的项，默认保留第一张
+                </span>
               </div>
               <div className="similar-group__items">
                 {g.items.map((m) => {

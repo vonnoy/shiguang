@@ -1,5 +1,3 @@
-import { memo, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
 import {
   Bookmark,
   BookmarkCheck,
@@ -11,8 +9,11 @@ import {
   ListChecks,
   Play,
 } from 'lucide-react'
+import { memo, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { apiUrl } from '../api/client'
 import { interactionApi } from '../api/interactions'
+import { thumbTierSrcSet } from '../api/media'
 import type { MediaItem, PostRef } from '../api/types'
 import { useHide } from './HideProvider'
 import { ActionSheet, type ActionSheetItem } from './ui/ActionSheet'
@@ -38,6 +39,8 @@ interface MediaCardProps {
   onEnterSelect?: (item: MediaItem) => void
   /** 首页横向内容架等不支持多选的场景可隐藏“多选”项 */
   hideSelect?: boolean
+  /** 告诉浏览器图片的显示宽度（CSS 长度，如 "180px"），配合 srcSet 选择 320/640/1280 缩略图档位 */
+  thumbSizes?: string
 }
 
 /**
@@ -52,6 +55,7 @@ export const MediaCard = memo(function MediaCard({
   onToggleSelect,
   onEnterSelect,
   hideSelect = false,
+  thumbSizes = '240px',
 }: MediaCardProps) {
   const navigate = useNavigate()
   const { requestHide, hiddenIds } = useHide()
@@ -66,9 +70,6 @@ export const MediaCard = memo(function MediaCard({
   const [busy, setBusy] = useState(false)
   const [thumbState, setThumbState] = useState<'loading' | 'loaded' | 'error'>('loading')
   const imgRef = useRef<HTMLImageElement>(null)
-
-  // 本次会话里刚隐藏掉的：立刻消失，不用等列表刷新
-  if (hiddenIds.has(item.id)) return null
 
   const clearPress = () => {
     if (timerRef.current != null) {
@@ -179,16 +180,20 @@ export const MediaCard = memo(function MediaCard({
       icon: Download,
       onClick: downloadOriginal,
     },
-    ...(hideSelect ? [] : [{
-      key: 'select',
-      label: '多选',
-      description: '批量收藏、下载或隐藏',
-      icon: ListChecks,
-      onClick: () => {
-        if (onEnterSelect) onEnterSelect(item)
-        else onToggleSelect?.(item)
-      },
-    } as ActionSheetItem]),
+    ...(hideSelect
+      ? []
+      : [
+          {
+            key: 'select',
+            label: '多选',
+            description: '批量收藏、下载或隐藏',
+            icon: ListChecks,
+            onClick: () => {
+              if (onEnterSelect) onEnterSelect(item)
+              else onToggleSelect?.(item)
+            },
+          } as ActionSheetItem,
+        ]),
     {
       key: 'hide',
       label: '不再显示这张',
@@ -200,6 +205,7 @@ export const MediaCard = memo(function MediaCard({
   ]
 
   const thumb = item.thumb_url ? apiUrl(item.thumb_url) : null
+  const thumbSrcSet = thumbTierSrcSet(item.thumb_url)
   const posts = item.posts ?? []
 
   useEffect(() => {
@@ -215,6 +221,10 @@ export const MediaCard = memo(function MediaCard({
       setThumbState(img.naturalWidth > 0 ? 'loaded' : 'error')
     }
   }, [thumbState, thumb, item.id])
+
+  // 本次会话里刚隐藏掉的：立刻消失，不用等列表刷新。
+  // 必须放在所有 Hook 调用之后：提前 return 会让 Hook 调用顺序随 hiddenIds 变化，违反 Rules of Hooks。
+  if (hiddenIds.has(item.id)) return null
 
   return (
     <>
@@ -241,7 +251,9 @@ export const MediaCard = memo(function MediaCard({
             <img
               ref={imgRef}
               className={thumbState === 'loading' ? 'is-loading' : 'is-loaded'}
-              src={thumb}
+              src={thumb ?? undefined}
+              srcSet={thumbSrcSet}
+              sizes={thumbSizes}
               alt=""
               loading="lazy"
               decoding="async"
@@ -249,13 +261,25 @@ export const MediaCard = memo(function MediaCard({
               onLoad={() => setThumbState('loaded')}
               onError={() => setThumbState('error')}
             />
-            {thumbState === 'loading' && <span className="media-card__skeleton" aria-hidden="true" />}
+            {thumbState === 'loading' && (
+              <span className="media-card__skeleton" aria-hidden="true" />
+            )}
           </>
         ) : (
           <div className="media-card__placeholder">
             {thumbState === 'error' ? (
               <>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
                   <rect x="3" y="4.5" width="18" height="15" rx="3" />
                   <path d="M4 17l4.5-4 3.5 3 3-2.5L20 17" />
                   <path d="M4 20L20 4" />

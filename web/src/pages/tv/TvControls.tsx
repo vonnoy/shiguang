@@ -99,11 +99,29 @@ export function TvControls({
       <span className="tv__divider" aria-hidden="true" />
       <div className="tv__ops">
         <div className="tv__transport">
-          <button type="button" className="tv__circle" onClick={onPrev} aria-label="上一张" title="上一张（←）">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <button
+            type="button"
+            className="tv__circle"
+            onClick={onPrev}
+            aria-label="上一张"
+            title="上一张（←）"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="M15 5l-7 7 7 7" />
             </svg>
-            <span className="tv__tip" role="tooltip">上一张（←）</span>
+            <span className="tv__tip" role="tooltip">
+              上一张（←）
+            </span>
           </button>
           <button
             type="button"
@@ -113,22 +131,54 @@ export function TvControls({
             title={paused ? '继续播放（空格）' : '暂停（空格）'}
           >
             {paused ? (
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                width="24"
+                height="24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
                 <path d="M8 5.2v13.6L19 12 8 5.2z" />
               </svg>
             ) : (
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="currentColor"
+                aria-hidden="true"
+              >
                 <rect x="6.5" y="4.5" width="4" height="15" rx="1.2" />
                 <rect x="13.5" y="4.5" width="4" height="15" rx="1.2" />
               </svg>
             )}
-            <span className="tv__tip" role="tooltip">{paused ? '继续播放（空格）' : '暂停（空格）'}</span>
+            <span className="tv__tip" role="tooltip">
+              {paused ? '继续播放（空格）' : '暂停（空格）'}
+            </span>
           </button>
-          <button type="button" className="tv__circle" onClick={onNext} aria-label="下一张" title="下一张（→）">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <button
+            type="button"
+            className="tv__circle"
+            onClick={onNext}
+            aria-label="下一张"
+            title="下一张（→）"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="M9 5l7 7-7 7" />
             </svg>
-            <span className="tv__tip" role="tooltip">下一张（→）</span>
+            <span className="tv__tip" role="tooltip">
+              下一张（→）
+            </span>
           </button>
         </div>
         <span className="tv__divider" aria-hidden="true" />
@@ -140,17 +190,39 @@ export function TvControls({
           title={muted ? '取消静音（M）' : '静音（M）'}
         >
           {muted ? (
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4v-5z" />
               <path d="M16 9.5l5 5M21 9.5l-5 5" />
             </svg>
           ) : (
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4v-5z" />
               <path d="M15.5 9a4.4 4.4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
             </svg>
           )}
-          <span className="tv__tip" role="tooltip">{muted ? '取消静音（M）' : '静音（M）'}</span>
+          <span className="tv__tip" role="tooltip">
+            {muted ? '取消静音（M）' : '静音（M）'}
+          </span>
         </button>
         <button
           type="button"
@@ -159,10 +231,22 @@ export function TvControls({
           aria-label="全屏"
           title="全屏（F）"
         >
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="19"
+            height="19"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
           </svg>
-          <span className="tv__tip" role="tooltip">全屏（F）</span>
+          <span className="tv__tip" role="tooltip">
+            全屏（F）
+          </span>
         </button>
         <button
           type="button"
@@ -171,10 +255,22 @@ export function TvControls({
           aria-label="退出电视模式"
           title="退出（Esc）"
         >
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="19"
+            height="19"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
-          <span className="tv__tip" role="tooltip">退出电视模式（Esc）</span>
+          <span className="tv__tip" role="tooltip">
+            退出电视模式（Esc）
+          </span>
         </button>
       </div>
     </div>

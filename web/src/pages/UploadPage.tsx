@@ -1,12 +1,13 @@
+import '../styles/upload-orbit.css'
+import { ImagePlus, Images, ShieldCheck, Sparkles, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ImagePlus, Images, ShieldCheck, Sparkles, Upload, X } from 'lucide-react'
-import { BackButton } from '../components/IconButtons'
 import { uploadApi } from '../api/upload'
-import { buildUploadItems, formatBytes, withExtension, type UploadItem } from './upload/transfer'
-import { useUploadQueueContext } from './upload/UploadQueueContext'
+import { BackButton } from '../components/IconButtons'
+import { buildUploadItems, formatBytes, type UploadItem, withExtension } from './upload/transfer'
 import { UploadAuthGate } from './upload/UploadAuthGate'
 import { UploadDropZone } from './upload/UploadDropZone'
+import { useUploadQueueContext } from './upload/UploadQueueContext'
 import { UploadSections } from './upload/UploadSections'
 
 /**
@@ -425,7 +426,14 @@ export function UploadPage() {
                 <div className="upload-progress">
                   <div
                     className={`upload-progress__bar ${phase === 'scanning' && !queue.scan?.total ? 'is-indeterminate' : ''}`}
-                    style={{ width: phase === 'scanning' ? (queue.scan?.total ? `${queue.scanPercent}%` : undefined) : `${queue.percent}%` }}
+                    style={{
+                      width:
+                        phase === 'scanning'
+                          ? queue.scan?.total
+                            ? `${queue.scanPercent}%`
+                            : undefined
+                          : `${queue.percent}%`,
+                    }}
                   />
                 </div>
               </div>
@@ -455,7 +463,6 @@ export function UploadPage() {
             )
           )}
         </div>
-
       </div>
     </div>
   )

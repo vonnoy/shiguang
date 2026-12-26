@@ -22,12 +22,7 @@ export const collectionApi = {
     return apiGet<CollectionDetail>(`/api/collections/${segment(dimension)}/${segment(value)}`)
   },
 
-  media(
-    dimension: string,
-    value: string,
-    params: MediaListParams = {},
-    signal?: AbortSignal,
-  ) {
+  media(dimension: string, value: string, params: MediaListParams = {}, signal?: AbortSignal) {
     return apiGet<MediaListResponse>(
       `/api/collections/${segment(dimension)}/${segment(value)}/media${queryString({ ...params })}`,
       undefined,

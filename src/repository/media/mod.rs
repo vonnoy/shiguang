@@ -82,7 +82,7 @@ impl MediaRepository {
     pub async fn find_by_path(&self, path: &str) -> sqlx::Result<Option<MediaRow>> {
         let _timing_step = crate::timing::Step::new("repository::media::find_by_path");
         let sql = format!("SELECT {COLUMNS} FROM media WHERE path = ?");
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(path)
             .fetch_optional(&self.pool)
             .await
@@ -95,7 +95,7 @@ impl MediaRepository {
             "SELECT {COLUMNS} FROM media WHERE id = ? AND {}",
             visible_media_condition("")
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(&self.pool)
             .await
@@ -105,7 +105,7 @@ impl MediaRepository {
     pub async fn get_by_id_visible(&self, id: i64) -> sqlx::Result<Option<MediaRow>> {
         let _timing_step = crate::timing::Step::new("repository::media::get_by_id_visible");
         let sql = format!("SELECT {COLUMNS} FROM media WHERE id = ? AND deleted_at IS NULL");
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(&self.pool)
             .await
@@ -241,7 +241,7 @@ impl MediaRepository {
             "SELECT {COLUMNS} FROM media WHERE content_hash = ? AND missing_at IS NOT NULL \
              AND deleted_at IS NULL AND live_companion_of IS NULL ORDER BY id ASC LIMIT 1"
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(hash)
             .fetch_optional(&self.pool)
             .await
@@ -277,7 +277,9 @@ impl MediaRepository {
                AND deleted_at IS NULL AND live_companion_of IS NULL \
              ORDER BY taken_at DESC, id DESC"
         );
-        query_as::<_, MediaRow>(&sql).fetch_all(&self.pool).await
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&self.pool)
+            .await
     }
 
     /// 只补写内容哈希（老库升级后首次扫描/跳过时补算）。
@@ -299,7 +301,7 @@ impl MediaRepository {
              AND deleted_at IS NULL AND live_companion_of IS NULL \
              ORDER BY id ASC LIMIT 1"
         );
-        query_as::<_, MediaRow>(&sql)
+        query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(hash)
             .fetch_optional(&self.pool)
             .await
@@ -326,7 +328,7 @@ impl MediaRepository {
              ORDER BY taken_at ASC, id ASC",
             crate::repository::tag::placeholders(hashes.len())
         );
-        let mut q = query_as::<_, MediaRow>(&sql);
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()));
         for hash in &hashes {
             q = q.bind(hash);
         }

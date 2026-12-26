@@ -27,7 +27,11 @@ export class ErrorBoundary extends Component<Props, State> {
         <h1 className="error-boundary__title">页面出了点问题</h1>
         <p className="error-boundary__detail">{this.state.error.message}</p>
         <div className="upload-auth__form">
-          <button type="button" className="btn btn--primary" onClick={() => window.location.reload()}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => window.location.reload()}
+          >
             刷新页面
           </button>
           <a className="btn" href="/">

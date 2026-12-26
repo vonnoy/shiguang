@@ -11,7 +11,12 @@ interface MissingCardProps {
   onRemoveMissing: (item: MissingItem) => void
 }
 
-export function MissingCard({ missing, busy, onRelocateMissing, onRemoveMissing }: MissingCardProps) {
+export function MissingCard({
+  missing,
+  busy,
+  onRelocateMissing,
+  onRemoveMissing,
+}: MissingCardProps) {
   return (
     <section className="admin-card glass">
       <div className="admin-card__head">

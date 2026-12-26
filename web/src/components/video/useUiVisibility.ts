@@ -2,7 +2,7 @@
 //
 // 计时器 id 放在 ref 里（改它不触发渲染）。scheduleHide 到期时会再确认一次：
 // 「视频真的在播、没有悬停/聚焦在控制层、没有在拖进度条」才隐藏——暂停时控制层必须一直可见。
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { HIDE_DELAY_MS } from './types'
 
 interface UseUiVisibilityOptions {
@@ -13,11 +13,7 @@ interface UseUiVisibilityOptions {
   interactingRef: RefObject<boolean>
 }
 
-export function useUiVisibility({
-  videoRef,
-  draggingRef,
-  interactingRef,
-}: UseUiVisibilityOptions) {
+export function useUiVisibility({ videoRef, draggingRef, interactingRef }: UseUiVisibilityOptions) {
   const [uiVisible, setUiVisible] = useState(true)
   const hideTimerRef = useRef<number | undefined>(undefined)
 

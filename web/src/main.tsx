@@ -1,6 +1,6 @@
+import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MotionConfig } from 'motion/react'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ToastProvider } from './components/ui/Toast'
@@ -14,7 +14,6 @@ import './styles-weather.css'
 import './styles-apple.css'
 import './styles/components.css'
 import './styles/orbit.css'
-import './styles/admin.css'
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

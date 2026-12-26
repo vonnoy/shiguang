@@ -176,9 +176,18 @@ pub fn router(state: AppState) -> Router<AppState> {
 async fn health(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Value> {
     let _timing_step = crate::timing::Step::new("api::health");
     let scan = state.services.scanner.snapshot();
+    let db_path = state.config.db_path();
+    let db_bytes = std::fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
+    let wal_bytes = std::fs::metadata(format!("{}-wal", db_path.display()))
+        .map(|m| m.len())
+        .unwrap_or(0);
     let mut body = json!({
         "ok": true,
         "version": env!("CARGO_PKG_VERSION"),
+        "git_sha": env!("SHIGUANG_GIT_SHA"),
+        "build_epoch": env!("SHIGUANG_BUILD_EPOCH").parse::<u64>().unwrap_or(0),
+        "db_bytes": db_bytes,
+        "wal_bytes": wal_bytes,
         "scan_running": scan.running,
         "scan_processed": scan.processed,
         "scan_total": scan.total,

@@ -3,9 +3,9 @@ import { UploadError } from '../../api/upload'
 import {
   buildUploadItems,
   formatBytes,
+  type UploadApiLike,
   uploadChunkedWithRetry,
   withExtension,
-  type UploadApiLike,
 } from './transfer'
 
 afterEach(() => {
@@ -58,7 +58,14 @@ describe('upload transfer helpers', () => {
       slice: (start: number, end: number) => ({ size: end - start }),
     } as unknown as File
     const progress: number[] = []
-    await uploadChunkedWithRetry(fakeFile, undefined, null, new AbortController().signal, (n) => progress.push(n), api)
+    await uploadChunkedWithRetry(
+      fakeFile,
+      undefined,
+      null,
+      new AbortController().signal,
+      (n) => progress.push(n),
+      api,
+    )
     expect(calls).toEqual(['0:4', '4:4', '8:2'])
     expect(progress).toEqual([0, 4, 8, 10])
     expect(api.chunkComplete).toHaveBeenCalledWith('u1')
@@ -81,7 +88,14 @@ describe('upload transfer helpers', () => {
       slice: (start: number, end: number) => ({ size: end - start }),
     } as unknown as File
     await expect(
-      uploadChunkedWithRetry(fakeFile, undefined, null, new AbortController().signal, undefined, api),
+      uploadChunkedWithRetry(
+        fakeFile,
+        undefined,
+        null,
+        new AbortController().signal,
+        undefined,
+        api,
+      ),
     ).rejects.toBeInstanceOf(UploadError)
     expect(api.chunkAppend).toHaveBeenCalledTimes(1)
   })

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { defineConfig, type Plugin } from 'vitest/config'
 
 /**
  * 构建时把产物指纹写进 dist/sw.js：
@@ -38,6 +38,19 @@ function swVersionPlugin(): Plugin {
 // - 将来前端独立部署：构建时设 VITE_API_BASE 指向后端地址，后端打开 SHIGUANG_CORS_ALLOW_ORIGIN
 export default defineConfig({
   plugins: [react(), swVersionPlugin()],
+  test: {
+    // 纯函数测试默认跑在 node 环境（快）；需要 DOM 的测试文件顶部写 `// @vitest-environment jsdom`
+    environment: 'node',
+    // 只跑单元测试文件；e2e/ 下是 Playwright 用例，不能被 vitest 当成单测
+    include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['./src/test/setup.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'html', 'lcov'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/vite-env.d.ts'],
+    },
+  },
   server: {
     proxy: {
       '/api': {

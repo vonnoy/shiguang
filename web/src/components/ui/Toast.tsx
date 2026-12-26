@@ -1,14 +1,14 @@
+import { AnimatePresence, motion } from 'motion/react'
 import {
   createContext,
+  type ReactNode,
   useCallback,
   useContext,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion } from 'motion/react'
 
 interface ToastAction {
   label: string
@@ -25,7 +25,12 @@ interface ToastItem {
 interface ToastContextValue {
   showToast: (
     message: string,
-    opts?: { actionLabel?: string; onAction?: () => void; duration?: number; tone?: 'default' | 'danger' },
+    opts?: {
+      actionLabel?: string
+      onAction?: () => void
+      duration?: number
+      tone?: 'default' | 'danger'
+    },
   ) => void
 }
 
@@ -52,7 +57,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         id,
         message,
         tone: opts?.tone ?? 'default',
-        action: opts?.actionLabel && opts.onAction ? { label: opts.actionLabel, onClick: opts.onAction } : undefined,
+        action:
+          opts?.actionLabel && opts.onAction
+            ? { label: opts.actionLabel, onClick: opts.onAction }
+            : undefined,
       }
       setToasts((prev) => [...prev.slice(-2), item])
       const duration = opts?.duration ?? (item.action ? 5200 : 2600)

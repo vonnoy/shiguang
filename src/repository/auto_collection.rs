@@ -52,7 +52,7 @@ impl AutoCollectionRepository {
         let sql = format!(
             "SELECT {COLUMNS} FROM auto_collection ORDER BY pinned DESC, kind ASC, label ASC"
         );
-        query_as::<_, AutoCollectionRow>(&sql)
+        query_as::<_, AutoCollectionRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .fetch_all(&self.pool)
             .await
     }
@@ -60,7 +60,7 @@ impl AutoCollectionRepository {
     pub async fn get(&self, id: i64) -> sqlx::Result<Option<AutoCollectionRow>> {
         let _timing_step = crate::timing::Step::new("repository::auto_collection::get");
         let sql = format!("SELECT {COLUMNS} FROM auto_collection WHERE id = ?");
-        query_as::<_, AutoCollectionRow>(&sql)
+        query_as::<_, AutoCollectionRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .fetch_optional(&self.pool)
             .await
@@ -228,7 +228,7 @@ impl AutoCollectionRepository {
             sql.push_str(&crate::repository::not_hidden_condition("id"));
             binds.push(crate::repository::SqlBind::Text(viewer.to_string()));
         }
-        let mut q = query_as::<_, MediaRow>(&sql);
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()));
         for b in binds {
             q = match b {
                 crate::repository::SqlBind::Int(v) => q.bind(v),
@@ -264,7 +264,7 @@ impl AutoCollectionRepository {
                 sql.push_str(&crate::repository::not_hidden_condition("id"));
                 binds.push(crate::repository::SqlBind::Text(viewer.to_string()));
             }
-            let mut q = query_scalar::<_, i64>(&sql);
+            let mut q = query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql.as_str()));
             for b in binds {
                 q = match b {
                     crate::repository::SqlBind::Int(v) => q.bind(v),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiUrl } from '../../api/client'
 import { adminApi } from '../../api/admin'
+import { apiUrl } from '../../api/client'
 import type { HiddenGroup, HiddenItem } from '../../api/types'
 import { formatDateTime } from '../../format'
 
@@ -88,7 +88,8 @@ export function AdminHidden({ password }: { password: string }) {
       )}
       <div className="adm-tip glass">
         浏览者长按（或右键）照片选"不再显示这张"后会出现在这里，按原因分组。隐藏只影响那台设备，原文件还在；
-        <b>恢复</b>让那台设备重新看到，<b>移入回收站</b>会从所有设备上移除（30 天内可在「数据」页恢复）。
+        <b>恢复</b>让那台设备重新看到，<b>移入回收站</b>会从所有设备上移除（30
+        天内可在「数据」页恢复）。
       </div>
 
       {groups === null ? (
@@ -101,7 +102,9 @@ export function AdminHidden({ password }: { password: string }) {
         groups.map((group) => (
           <section key={group.reason} className="admin-card glass hidden-group">
             <div className="admin-card__head">
-              <span className="admin-card__title">{REASON_LABELS[group.reason] ?? group.reason}</span>
+              <span className="admin-card__title">
+                {REASON_LABELS[group.reason] ?? group.reason}
+              </span>
               <span className="adm-badge">{group.items.length} 条</span>
               {REASON_HINTS[group.reason] && (
                 <span className="admin-hint">{REASON_HINTS[group.reason]}</span>
@@ -124,10 +127,16 @@ export function AdminHidden({ password }: { password: string }) {
                     </span>
                     <span className="adm-cell-text">
                       <span className="adm-ellipsis">媒体 #{item.media.id}</span>
-                      <span className="adm-sub">{item.media.kind === 'video' ? '视频' : '照片'}</span>
+                      <span className="adm-sub">
+                        {item.media.kind === 'video' ? '视频' : '照片'}
+                      </span>
                     </span>
                   </span>
-                  <span className="adm-cell-muted" data-label="设备" title={`设备标识：${item.viewer_id}`}>
+                  <span
+                    className="adm-cell-muted"
+                    data-label="设备"
+                    title={`设备标识：${item.viewer_id}`}
+                  >
                     {item.viewer_id.slice(0, 8)}
                   </span>
                   <span className="adm-cell-muted" data-label="隐藏时间">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiUrl } from '../../api/client'
 import { adminApi } from '../../api/admin'
+import { apiUrl } from '../../api/client'
 import type { AdminAutoCollection } from '../../api/types'
 
 const KIND_LABELS: Record<string, string> = {
@@ -68,8 +68,8 @@ export function AdminAuto({ password }: { password: string }) {
         </div>
       )}
       <div className="adm-tip glass">
-        系统根据标签自动整理的合集：同一地点同一个月 ≥ 3 张 →「同月同地点」；同一个事件标签下 ≥ 3 张 →
-        「事件簇」。<b>固定</b>后条件不再满足也保留，<b>忽略</b>后浏览者看不到。
+        系统根据标签自动整理的合集：同一地点同一个月 ≥ 3 张 →「同月同地点」；同一个事件标签下 ≥ 3 张
+        → 「事件簇」。<b>固定</b>后条件不再满足也保留，<b>忽略</b>后浏览者看不到。
       </div>
 
       {list === null ? (
@@ -118,7 +118,9 @@ export function AdminAuto({ password }: { password: string }) {
                   ) : (
                     <span className="status-badge status-badge--draft">自动</span>
                   )}
-                  {item.ignored && <span className="status-badge status-badge--danger">已忽略</span>}
+                  {item.ignored && (
+                    <span className="status-badge status-badge--danger">已忽略</span>
+                  )}
                 </span>
                 <span className="adm-cell-ops">
                   <button

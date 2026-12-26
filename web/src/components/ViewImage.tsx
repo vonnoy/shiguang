@@ -23,9 +23,7 @@ export function ViewImage({ item, className = '', alt = '', loading, draggable }
   const [status, setStatus] = useState<LoadStatus>(view.ready ? 'loading' : 'pending')
   const [attempt, setAttempt] = useState(0)
   const imgRef = useRef<HTMLImageElement>(null)
-  const thumbBg = item.thumb_url
-    ? { backgroundImage: `url(${apiUrl(item.thumb_url)})` }
-    : undefined
+  const thumbBg = item.thumb_url ? { backgroundImage: `url(${apiUrl(item.thumb_url)})` } : undefined
 
   // 切换媒体或代理就绪状态时重置加载状态
   useEffect(() => {
@@ -46,7 +44,11 @@ export function ViewImage({ item, className = '', alt = '', loading, draggable }
 
   if (view.failed) {
     return (
-      <div className={`view-pending view-failed ${className}`} style={thumbBg} aria-label="预览准备失败">
+      <div
+        className={`view-pending view-failed ${className}`}
+        style={thumbBg}
+        aria-label="预览准备失败"
+      >
         <MediaErrorPanel
           icon="photo"
           title="预览准备失败"
@@ -59,16 +61,10 @@ export function ViewImage({ item, className = '', alt = '', loading, draggable }
 
   if (!view.ready) {
     return (
-      <div
-        className={`view-pending ${className}`}
-        style={thumbBg}
-        aria-label="正在准备预览"
-      >
+      <div className={`view-pending ${className}`} style={thumbBg} aria-label="正在准备预览">
         <MediaLoader
           label={
-            typeof view.progress === 'number'
-              ? `正在准备预览… ${view.progress}%`
-              : '正在准备预览…'
+            typeof view.progress === 'number' ? `正在准备预览… ${view.progress}%` : '正在准备预览…'
           }
         />
       </div>
@@ -78,9 +74,7 @@ export function ViewImage({ item, className = '', alt = '', loading, draggable }
   const isLoading = status === 'loading'
   const isError = status === 'error'
   const src =
-    attempt > 0
-      ? `${view.url}${view.url.includes('?') ? '&' : '?'}_r=${attempt}`
-      : view.url
+    attempt > 0 ? `${view.url}${view.url.includes('?') ? '&' : '?'}_r=${attempt}` : view.url
 
   return (
     <div

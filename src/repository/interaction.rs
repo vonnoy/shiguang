@@ -154,7 +154,9 @@ impl InteractionRepository {
              ORDER BY fp.created_at DESC, m.id DESC LIMIT 200",
             media_columns_prefixed("m")
         );
-        let rows: Vec<PickRow> = sqlx::query_as(&sql).fetch_all(&self.pool).await?;
+        let rows: Vec<PickRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(&self.pool)
+            .await?;
         Ok(rows
             .into_iter()
             .map(|r| (r.media, r.added_by, r.created_at))
@@ -255,7 +257,7 @@ impl InteractionRepository {
              ORDER BY fp.created_at DESC, m.id DESC LIMIT ?",
             media_columns_prefixed("m")
         );
-        let rows: Vec<PickRow> = sqlx::query_as(&sql)
+        let rows: Vec<PickRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(limit)
             .fetch_all(&self.pool)
             .await?;

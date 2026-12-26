@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { discoverApi } from '../../api/discover'
-import { UploadError, uploadApi } from '../../api/upload'
 import type { ScanStatus, UploadResponse } from '../../api/types'
+import { UploadError, uploadApi } from '../../api/upload'
 import {
-  CHUNK_THRESHOLD,
-  UPLOAD_CONCURRENCY,
   buildUploadItems,
-  uploadChunkedWithRetry,
-  uploadSmallWithRetry,
+  CHUNK_THRESHOLD,
   type ItemStatus,
+  UPLOAD_CONCURRENCY,
   type UploadItem,
   type UploadSummary,
+  uploadChunkedWithRetry,
+  uploadSmallWithRetry,
 } from './transfer'
 
 const THROTTLE_MS = 120
@@ -385,7 +385,9 @@ export function useUploadQueue({ onAuthExpired }: UploadQueueOptions) {
     const percent = totalBytes > 0 ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100)) : 0
     const doneCount = items.filter((i) => i.status === 'done').length
     const errorCount = items.filter((i) => i.status === 'error').length
-    const canRetry = items.some((it) => it.status === 'error' && !SKIPPED_ERRORS.has(it.error ?? ''))
+    const canRetry = items.some(
+      (it) => it.status === 'error' && !SKIPPED_ERRORS.has(it.error ?? ''),
+    )
     const scanPercent =
       scan && scan.total > 0 ? Math.min(100, Math.round((scan.processed / scan.total) * 100)) : 0
     return { busy, totalBytes, loadedBytes, percent, doneCount, errorCount, canRetry, scanPercent }

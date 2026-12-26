@@ -20,7 +20,7 @@ export function UploadAuthGate({
   onLogin,
 }: UploadAuthGateProps) {
   return (
-    <section className="upload-auth glass" role="region" aria-label="上传口令">
+    <section className="upload-auth glass" aria-label="上传口令">
       <span className="upload-auth__icon" aria-hidden="true">
         <ShieldCheck size={22} strokeWidth={1.8} />
       </span>

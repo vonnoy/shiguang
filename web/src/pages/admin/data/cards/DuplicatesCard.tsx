@@ -15,7 +15,9 @@ export function DuplicatesCard({ duplicates }: { duplicates: DuplicateGroup[] | 
       {duplicates === null ? (
         <div className="admin-empty">加载中…</div>
       ) : duplicates.length === 0 ? (
-        <div className="admin-empty">没有发现内容完全相同的媒体（扫描和上传都会计算 SHA-256）。</div>
+        <div className="admin-empty">
+          没有发现内容完全相同的媒体（扫描和上传都会计算 SHA-256）。
+        </div>
       ) : (
         <div className="dup-groups">
           {duplicates.map((g) => (

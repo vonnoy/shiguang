@@ -79,7 +79,10 @@ impl BackupService {
             "VACUUM INTO '{}'",
             snapshot.to_string_lossy().replace('\'', "''")
         );
-        if let Err(err) = sqlx::query(&sql).execute(&self.pool).await {
+        if let Err(err) = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .execute(&self.pool)
+            .await
+        {
             let _ = tokio::fs::remove_file(&snapshot).await;
             return Err(AppError::Internal(
                 anyhow::Error::new(err).context("数据库快照失败"),
@@ -254,7 +257,10 @@ pub async fn backup_before_migration(config: &Config, pool: &SqlitePool) -> Resu
         "VACUUM INTO '{}'",
         target.to_string_lossy().replace('\'', "''")
     );
-    match sqlx::query(&sql).execute(pool).await {
+    match sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .execute(pool)
+        .await
+    {
         Ok(_) => {
             tracing::info!(backup = %target.display(), applied, latest, "升级迁移前已自动备份数据库")
         }

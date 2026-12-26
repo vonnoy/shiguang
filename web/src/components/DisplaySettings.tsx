@@ -1,6 +1,6 @@
+import { AArrowUp, CloudSun, Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { useState } from 'react'
-import { AArrowUp, Monitor, Moon, Palette, Sun, CloudSun } from 'lucide-react'
-import { useTheme, type ThemeMode } from '../theme'
+import { type ThemeMode, useTheme } from '../theme'
 import { isAutoWeatherEnabled, setAutoWeatherEnabled } from '../weather'
 import { Sheet } from './ui/Sheet'
 
@@ -76,7 +76,9 @@ export function DisplaySettingsContent() {
           </span>
           <span className="setting-row__text">
             <span className="setting-row__title">自动获取实时天气</span>
-            <span className="setting-row__desc">用于电视模式右上角的天气与温度显示；关闭后不定位、不请求 Open-Meteo</span>
+            <span className="setting-row__desc">
+              用于电视模式右上角的天气与温度显示；关闭后不定位、不请求 Open-Meteo
+            </span>
           </span>
           <span className={`switch ${autoWeather ? 'is-on' : ''}`} aria-hidden="true" />
         </button>

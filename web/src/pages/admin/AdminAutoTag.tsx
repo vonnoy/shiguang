@@ -164,7 +164,10 @@ export function AdminAutoTag({ password }: { password: string }) {
     try {
       const res = await adminApi.places.save(next, password)
       setMessage(
-        okMessage + (res.auto_tag_started ? '，已自动开始重新打标' : '（自动打标正在运行，稍后会按新表重算）'),
+        okMessage +
+          (res.auto_tag_started
+            ? '，已自动开始重新打标'
+            : '（自动打标正在运行，稍后会按新表重算）'),
       )
       await load()
       await loadCandidates()
@@ -178,10 +181,7 @@ export function AdminAutoTag({ password }: { password: string }) {
   const addCandidate = (name: string, cand: PlaceCandidate) => {
     const places = data?.places ?? []
     void savePlaces(
-      [
-        ...places,
-        { name, lat: cand.lat, lon: cand.lon, radius_m: cand.radius_m },
-      ],
+      [...places, { name, lat: cand.lat, lon: cand.lon, radius_m: cand.radius_m }],
       `已添加地点「${name}」`,
     )
   }
@@ -190,7 +190,8 @@ export function AdminAutoTag({ password }: { password: string }) {
     const places = data?.places ?? []
     const target = places[index]
     if (!target) return
-    if (!window.confirm(`删除地点「${target.name}」？删除后重新打标会撤销它的自动地点标签。`)) return
+    if (!window.confirm(`删除地点「${target.name}」？删除后重新打标会撤销它的自动地点标签。`))
+      return
     void savePlaces(
       places.filter((_, i) => i !== index),
       `已删除地点「${target.name}」`,
@@ -223,7 +224,8 @@ export function AdminAutoTag({ password }: { password: string }) {
   const running = data?.running ?? false
   const total = data?.total ?? 0
   const processed = data?.processed ?? 0
-  const percent = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : running ? 0 : 100
+  const percent =
+    total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : running ? 0 : 100
   const hasRun = Boolean(data?.started_at)
   const places = data?.places ?? []
   const placesFile = data?.places_file ?? ''
@@ -241,7 +243,8 @@ export function AdminAutoTag({ password }: { password: string }) {
       <div className="adm-tip glass">
         自动打标只写入"自动"标签，<b>不会覆盖</b>你手动打的标签，也<b>不会</b>把照片标成已整理。
         <b>新照片扫描完成后会自动衔接跑一次</b>，也可以在这里手动触发。
-        <br />① 读照片 EXIF 里的 GPS → 在下方地点映射表里找半径内最近的地点 → 自动打上<b>地点</b>标签；
+        <br />① 读照片 EXIF 里的 GPS → 在下方地点映射表里找半径内最近的地点 → 自动打上<b>地点</b>
+        标签；
         <br />② 同一天 + 同一个地点 ≥ 3 张 → 自动打上<b>事件</b>标签（如「客厅 · 2025年3月15日」），
         这些事件标签和地点标签会被自动合集机制收进"自动生成"。
       </div>
@@ -311,7 +314,9 @@ export function AdminAutoTag({ password }: { password: string }) {
                       : `正在处理 ${processed} / ${total}（${percent}%）`
                     : `处理 ${processed} / ${total}（${percent}%）`}
                 </span>
-                {running && data?.current && <span className="autotag-current">{data.current}</span>}
+                {running && data?.current && (
+                  <span className="autotag-current">{data.current}</span>
+                )}
               </div>
             </>
           )}
@@ -365,7 +370,8 @@ export function AdminAutoTag({ password }: { password: string }) {
               </p>
               <pre className="autotag-code">{PLACES_EXAMPLE}</pre>
               <p className="admin-hint">
-                字段：<code>name</code> 会自动变成地点标签名；<code>lat</code> / <code>lon</code> 是经纬度；
+                字段：<code>name</code> 会自动变成地点标签名；<code>lat</code> / <code>lon</code>{' '}
+                是经纬度；
                 <code>radius_m</code> 是匹配半径（米，缺省 200）。
               </p>
             </div>
@@ -417,7 +423,8 @@ export function AdminAutoTag({ password }: { password: string }) {
             <div className="state state--small">正在分析照片位置…</div>
           ) : candidates.length === 0 ? (
             <p className="admin-hint">
-              还没有足够的 GPS 照片（同一个地方附近 ≥ 3 张才会成为候选）。带 GPS 的照片入库后再来看看。
+              还没有足够的 GPS 照片（同一个地方附近 ≥ 3 张才会成为候选）。带 GPS
+              的照片入库后再来看看。
             </p>
           ) : (
             <div className="candidate-list">
@@ -437,8 +444,9 @@ export function AdminAutoTag({ password }: { password: string }) {
         </div>
         <div className="autotag-body">
           <p className="admin-hint autotag-face-note">
-            按人物的自动打标需要 face_id（ONNX + ArcFace）模型文件与 ONNX Runtime 运行库，体积较大且本机离线拿不到，
-            当前版本只提供上面的「位置 + 事件」自动打标；人脸标签仍可在「待整理」里手动打。
+            按人物的自动打标需要 face_id（ONNX + ArcFace）模型文件与 ONNX Runtime
+            运行库，体积较大且本机离线拿不到， 当前版本只提供上面的「位置 +
+            事件」自动打标；人脸标签仍可在「待整理」里手动打。
           </p>
         </div>
       </section>

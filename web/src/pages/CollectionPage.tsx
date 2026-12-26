@@ -1,16 +1,16 @@
+import { Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { apiUrl } from '../api/client'
 import { collectionApi } from '../api/collections'
 import type { CollectionDetail, MediaItem } from '../api/types'
-import { useInfiniteMedia } from '../hooks/useInfiniteMedia'
-import { useScrollRestoration } from '../hooks/useScrollRestoration'
+import { AmbientBackdrop } from '../components/AmbientBackdrop'
 import { useHide } from '../components/HideProvider'
-import { Play } from 'lucide-react'
 import { BackButton } from '../components/IconButtons'
 import { MediaCard } from '../components/MediaCard'
 import { WatchTogether } from '../components/WatchTogether'
-import { AmbientBackdrop } from '../components/AmbientBackdrop'
+import { useInfiniteMedia } from '../hooks/useInfiniteMedia'
+import { useScrollRestoration } from '../hooks/useScrollRestoration'
 
 /**
  * 浏览者看到的"合集"小专题页：
@@ -137,7 +137,13 @@ export function CollectionPage() {
               })()
             }}
           >
-            {watchLoading ? '准备中…' : <><Play size={15} fill="currentColor" strokeWidth={0} /> 一起看</>}
+            {watchLoading ? (
+              '准备中…'
+            ) : (
+              <>
+                <Play size={15} fill="currentColor" strokeWidth={0} /> 一起看
+              </>
+            )}
           </button>
         )}
       </header>
@@ -151,13 +157,19 @@ export function CollectionPage() {
           <>
             <section className="collection-hero">
               {detail.cover?.thumb_url ? (
-                <img className="collection-hero__cover" src={apiUrl(detail.cover.thumb_url)} alt="" />
+                <img
+                  className="collection-hero__cover"
+                  src={apiUrl(detail.cover.thumb_url)}
+                  alt=""
+                />
               ) : (
                 <div className="collection-hero__cover collection-hero__cover--empty">合集</div>
               )}
               <div className="collection-hero__info">
                 <h1 className="collection-hero__title">{detail.value}</h1>
-                {detail.description && <p className="collection-hero__desc">{detail.description}</p>}
+                {detail.description && (
+                  <p className="collection-hero__desc">{detail.description}</p>
+                )}
                 <div className="collection-hero__meta">共 {detail.total} 张</div>
               </div>
             </section>
@@ -198,20 +210,26 @@ export function CollectionPage() {
               )}
             </section>
 
-            {hasMore && <div ref={sentinelRef} className="state state--small">加载更多…</div>}
+            {hasMore && (
+              <div ref={sentinelRef} className="state state--small">
+                加载更多…
+              </div>
+            )}
             {loadingMore && <div className="state state--small">加载中…</div>}
             {listError && items.length > 0 && (
               <div className="state state--small state--error">加载失败：{listError}</div>
             )}
-            {!hasMore && items.length > 0 && (
-              <div className="state state--small">已经到底啦</div>
-            )}
+            {!hasMore && items.length > 0 && <div className="state state--small">已经到底啦</div>}
           </>
         )}
       </div>
 
       {watchItems && (
-        <WatchTogether title={detail?.value ?? '一起看'} items={watchItems} onClose={() => setWatchItems(null)} />
+        <WatchTogether
+          title={detail?.value ?? '一起看'}
+          items={watchItems}
+          onClose={() => setWatchItems(null)}
+        />
       )}
     </div>
   )

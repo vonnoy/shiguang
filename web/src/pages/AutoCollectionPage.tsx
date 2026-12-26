@@ -1,14 +1,14 @@
+import { Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { apiUrl } from '../api/client'
 import { collectionApi } from '../api/collections'
 import type { AutoCollectionDetail } from '../api/types'
+import { AmbientBackdrop } from '../components/AmbientBackdrop'
 import { useHide } from '../components/HideProvider'
+import { BackButton } from '../components/IconButtons'
 import { MediaCard } from '../components/MediaCard'
 import { WatchTogether } from '../components/WatchTogether'
-import { AmbientBackdrop } from '../components/AmbientBackdrop'
-import { Play } from 'lucide-react'
-import { BackButton } from '../components/IconButtons'
 import { useScrollRestoration } from '../hooks/useScrollRestoration'
 
 /**
@@ -28,7 +28,8 @@ export function AutoCollectionPage() {
   useEffect(() => {
     let cancelled = false
     setError(null)
-    collectionApi.autoDetail(Number(id))
+    collectionApi
+      .autoDetail(Number(id))
       .then((d) => {
         if (!cancelled) setDetail(d)
       })
@@ -64,7 +65,11 @@ export function AutoCollectionPage() {
           <>
             <section className="collection-hero">
               {detail.cover?.thumb_url ? (
-                <img className="collection-hero__cover" src={apiUrl(detail.cover.thumb_url)} alt="" />
+                <img
+                  className="collection-hero__cover"
+                  src={apiUrl(detail.cover.thumb_url)}
+                  alt=""
+                />
               ) : (
                 <div className="collection-hero__cover collection-hero__cover--empty">合集</div>
               )}
@@ -74,7 +79,9 @@ export function AutoCollectionPage() {
                   {detail.pinned && <span className="auto-badge auto-badge--pinned">已固定</span>}
                 </div>
                 <h1 className="collection-hero__title">{detail.label}</h1>
-                {detail.description && <p className="collection-hero__desc">{detail.description}</p>}
+                {detail.description && (
+                  <p className="collection-hero__desc">{detail.description}</p>
+                )}
                 <div className="collection-hero__meta">共 {items.length} 张</div>
               </div>
             </section>
@@ -93,7 +100,11 @@ export function AutoCollectionPage() {
       </div>
 
       {watching && (
-        <WatchTogether title={detail?.label ?? '一起看'} items={items} onClose={() => setWatching(false)} />
+        <WatchTogether
+          title={detail?.label ?? '一起看'}
+          items={items}
+          onClose={() => setWatching(false)}
+        />
       )}
     </div>
   )

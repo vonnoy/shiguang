@@ -6,15 +6,15 @@
 // 单击和双击要区分：第一次点下后先等 280ms，若期间来了第二次点击就按双击处理，
 // 并取消第一次的单击计时器（tapRef.timer）。
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
   type Dispatch,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
 } from 'react'
 import { DOUBLE_TAP_MS, DOUBLE_TAP_SEEK, SEEK_STEP } from './types'
 
@@ -85,7 +85,8 @@ export function usePlayerGestures({
 
   /** 点击落在控制层 / 按钮 / 输入框上时不算「点画面」 */
   const isInteractiveTarget = (target: EventTarget | null) =>
-    (target as HTMLElement | null)?.closest('.vp__controls, button, input, a, select, textarea') != null
+    (target as HTMLElement | null)?.closest('.vp__controls, button, input, a, select, textarea') !=
+    null
 
   const onRootPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!controls) return

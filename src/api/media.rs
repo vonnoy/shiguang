@@ -1,7 +1,7 @@
 //! 媒体相关接口：
 //! - GET /api/media               时间轴游标分页
 //! - GET /api/media/{id}          媒体详情
-//! - GET /api/media/{id}/thumb    缩略图（JPEG，二进制流）
+//! - GET /api/media/{id}/thumb    缩略图（JPEG，二进制流；支持 `?w=320|640|1280` 响应式档位）
 //! - GET /api/media/{id}/file     原文件（支持 HTTP Range，视频拖进度条靠它）
 //! - GET /api/media/{id}/view     浏览器可直接显示的版本（HEIC/HEVC 自动返回缓存代理；未就绪返回 202）
 //! - POST /api/media/{id}/prepare 幂等触发显示代理生成，返回 {view_state}
@@ -111,9 +111,16 @@ pub async fn neighbors(
     ))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct ThumbQuery {
+    /// 响应式档位：320 / 640 / 1280（其它值 / 缺省 → 默认 480 缩略图）
+    pub w: Option<String>,
+}
+
 pub async fn thumb(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    Query(q): Query<ThumbQuery>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let _timing_step = crate::timing::Step::new("api::media::thumb");
@@ -125,8 +132,17 @@ pub async fn thumb(
         .media
         .get_any_for_viewer(id, viewer.as_deref(), admin)
         .await?;
-    let etag = format!("\"{:x}-{:x}-{:x}\"", row.id, row.mtime, row.file_size);
     let cache = "private, max-age=86400";
+
+    // 响应式档位：懒生成到 thumbs/{id%256}/{id}@{w}.jpg，每个档位独立 ETag / 缓存。
+    // 生成失败（例如缺 ffmpeg 的 HEIC / 视频）时回退到默认 480 缩略图。
+    if let Some(width) = crate::service::thumbnail::parse_thumb_width(q.w.as_deref())
+        && let Some(resp) = serve_thumb_tier(&state, &row, width, &headers).await?
+    {
+        return Ok(resp);
+    }
+
+    let etag = format!("\"{:x}-{:x}-{:x}\"", row.id, row.mtime, row.file_size);
     if etag_matches(&headers, &etag) {
         return Ok(Response::builder()
             .status(StatusCode::NOT_MODIFIED)
@@ -181,6 +197,94 @@ pub async fn thumb(
         Bytes::from(data),
     )
         .into_response())
+}
+
+/// 按需返回响应式档位缩略图（320 / 640 / 1280）。
+/// 文件不存在时从原图懒生成（singleflight：并发请求只解码一次）；生成失败返回 `None` 让调用方回退默认档。
+async fn serve_thumb_tier(
+    state: &AppState,
+    row: &crate::models::MediaRow,
+    width: u32,
+    headers: &HeaderMap,
+) -> Result<Option<Response>, AppError> {
+    let _timing_step = crate::timing::Step::new("api::media::thumb_tier");
+    let cache = "private, max-age=86400";
+    let rel = crate::service::thumbnail::tier_thumb_rel_path(row.id, width);
+    let out = state.config.data_dir.join(&rel);
+    if !out.is_file() {
+        let src = state.config.media_dir.join(&row.path);
+        if !src.is_file() {
+            return Ok(None);
+        }
+        // 档位文件是同尺寸重新编码，需要重新读一次原图 EXIF 方向（只读文件头，很轻）
+        let orientation = if row.kind == "photo" {
+            let src_meta = src.clone();
+            tokio::task::spawn_blocking(move || {
+                crate::service::metadata::read_photo_meta(&src_meta).orientation
+            })
+            .await
+            .unwrap_or(1)
+        } else {
+            1
+        };
+        match state
+            .services
+            .thumbnail
+            .generate_for_tier(row.id, width, &row.kind, &src, orientation, &out)
+            .await
+        {
+            Ok(()) => {}
+            Err(err) => {
+                tracing::warn!(
+                    media_id = row.id,
+                    width,
+                    error = %err,
+                    "按需生成响应式缩略图失败，回退默认缩略图"
+                );
+                return Ok(None);
+            }
+        }
+    }
+    let meta = match tokio::fs::metadata(&out).await {
+        Ok(m) => m,
+        Err(_) => return Ok(None),
+    };
+    let modified_ns = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    // ETag 带上档位宽度：同一媒体的不同档位缓存互不干扰
+    let etag = format!(
+        "\"{:x}-{:x}-{:x}-{width}\"",
+        row.id,
+        meta.len(),
+        modified_ns
+    );
+    if etag_matches(headers, &etag) {
+        return Ok(Some(
+            Response::builder()
+                .status(StatusCode::NOT_MODIFIED)
+                .header(header::ETAG, etag)
+                .header(header::CACHE_CONTROL, cache)
+                .body(Body::empty())?,
+        ));
+    }
+    let Ok(data) = tokio::fs::read(&out).await else {
+        return Ok(None);
+    };
+    Ok(Some(
+        (
+            [
+                (header::CONTENT_TYPE, "image/jpeg"),
+                (header::CACHE_CONTROL, cache),
+                (header::ETAG, etag.as_str()),
+            ],
+            Bytes::from(data),
+        )
+            .into_response(),
+    ))
 }
 
 /// 原文件流。支持单段 HTTP Range（206），视频播放器靠它 seek；HEAD 由 axum 自动路由到 GET 并去掉 body。

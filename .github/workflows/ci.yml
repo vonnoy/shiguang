@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Linux：全量校验（前端 lint/test/覆盖率/build → Rust fmt/clippy/test → E2E → 依赖审计）
   check:
     runs-on: ubuntu-latest
     steps:
@@ -33,12 +34,21 @@ jobs:
           workspaces: ". -> target"
 
       # 前端先构建：rust-embed 在编译期把 web/dist 嵌入二进制
-      - name: Frontend test & build
+      - name: Frontend lint, test & build
         working-directory: web
         run: |
           npm ci
+          npm run lint
           npm test
+          npm run test:coverage
           npm run build
+
+      - name: Upload frontend coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-frontend
+          path: web/coverage/lcov.info
+          if-no-files-found: ignore
 
       - name: Rust format
         run: cargo fmt --check
@@ -48,3 +58,96 @@ jobs:
 
       - name: Rust tests
         run: cargo test
+
+      # 后端 debug 二进制供 E2E 使用（E2E 走 SHIGUANG_WEB_MODE=static 读取 web/dist）
+      - name: Build backend for E2E
+        run: cargo build
+
+      - name: Install Playwright Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E smoke tests
+        working-directory: web
+        run: npm run e2e
+
+      - name: Upload E2E report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          if-no-files-found: ignore
+
+      - name: npm audit (production dependencies)
+        working-directory: web
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: cargo audit
+        run: cargo audit
+
+  # Windows：覆盖 cfg(windows) 专属代码路径（控制台退出信号、磁盘空间查询、路径规范化等）
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: windows
+
+      - name: Frontend build
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Rust clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Rust tests
+        run: cargo test
+
+  # MSRV：验证 Cargo.toml 声明的 rust-version（1.100.1）确实能编译
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@1.100.1
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: msrv
+
+      - name: Frontend build
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: cargo check (MSRV)
+        run: cargo check --all-targets

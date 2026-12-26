@@ -1,14 +1,14 @@
+import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'motion/react'
-import { apiUrl } from '../api/client'
 import { discoverApi } from '../api/discover'
+import { thumbTierUrl } from '../api/media'
 import type { TvPlaylist } from '../api/types'
-import { useViewUrl } from '../hooks/useViewUrl'
-import { VideoPlayer } from '../components/VideoPlayer'
 import { MediaErrorPanel, MediaLoader } from '../components/MediaState'
+import { VideoPlayer } from '../components/VideoPlayer'
 import { WeatherIcon } from '../components/WeatherIcon'
 import { useCurrentWeather } from '../hooks/useCurrentWeather'
+import { useViewUrl } from '../hooks/useViewUrl'
 import { TvControls } from './tv/TvControls'
 import { useTvInput } from './tv/useTvInput'
 
@@ -31,8 +31,8 @@ export function TvPage() {
   const [playlist, setPlaylist] = useState<TvPlaylist | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(() =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  const [paused, setPaused] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const [muted, setMuted] = useState(true)
   const [uiVisible, setUiVisible] = useState(true)
@@ -79,13 +79,7 @@ export function TvPage() {
     [items.length],
   )
 
-  const {
-    showUi,
-    toggleFullscreen,
-    onPointerDown,
-    onPointerUp,
-    onPointerCancel,
-  } = useTvInput({
+  const { showUi, toggleFullscreen, onPointerDown, onPointerUp, onPointerCancel } = useTvInput({
     go,
     uiVisible,
     idle,
@@ -114,7 +108,7 @@ export function TvPage() {
   const dateText = `${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`
   const showUiClass = uiVisible && !idle ? 'is-ui' : ''
   const thumbStyle = (url: string | null) =>
-    url ? { backgroundImage: `url(${apiUrl(url)})` } : undefined
+    url ? { backgroundImage: `url(${thumbTierUrl(url, 1280)})` } : undefined
 
   return (
     <div
@@ -129,7 +123,7 @@ export function TvPage() {
           <motion.div
             key={`bg-${current.id}`}
             className="tv__backdrop"
-            style={{ backgroundImage: `url(${apiUrl(current.thumb_url)})` }}
+            style={{ backgroundImage: `url(${thumbTierUrl(current.thumb_url, 1280)})` }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.85 }}
             exit={{ opacity: 0 }}
@@ -183,7 +177,7 @@ export function TvPage() {
                   className="tv__video-wrap"
                   videoClassName="tv__media tv__media--video"
                   src={view.url}
-                  poster={current.thumb_url ? apiUrl(current.thumb_url) : undefined}
+                  poster={thumbTierUrl(current.thumb_url, 1280) ?? undefined}
                   autoPlay={!paused}
                   paused={paused}
                   muted={muted}
@@ -207,7 +201,11 @@ export function TvPage() {
       </div>
 
       {!paused && current && current.kind === 'photo' && view.ready && (
-        <div key={`tv-progress-${index}`} className="tv__progress" style={{ animationDuration: `${PHOTO_MS}ms` }} />
+        <div
+          key={`tv-progress-${index}`}
+          className="tv__progress"
+          style={{ animationDuration: `${PHOTO_MS}ms` }}
+        />
       )}
 
       <div className="tv__top">

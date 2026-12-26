@@ -138,7 +138,12 @@ export function usePhotoGestures({
 
   const onPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement | null
-    if (target?.closest('.vp__controls, button, a, input, select, textarea, .sheet-panel, .sheet-mask')) return
+    if (
+      target?.closest(
+        '.vp__controls, button, a, input, select, textarea, .sheet-panel, .sheet-mask',
+      )
+    )
+      return
     const onVideo = !!target?.closest('video')
     if (onVideo && !photoInteractive && !videoInteractive) return
     if (videoInteractive && !target?.closest('.viewer__stage')) return

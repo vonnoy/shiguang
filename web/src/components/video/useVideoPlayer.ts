@@ -110,22 +110,28 @@ export function useVideoPlayer(props: VideoPlayerProps) {
   })
 
   // 5) 画面点击 / 双击 / 键盘快捷键
-  const { seekHint, setSeekHint, onRootPointerDown, onRootPointerUp, onRootKeyDown, pointerDownRef } =
-    usePlayerGestures({
-      rootRef,
-      videoRef,
-      controls,
-      keyboard,
-      volume,
-      togglePlay,
-      seekRelative,
-      changeVolume,
-      toggleMute,
-      toggleFullscreen,
-      togglePip,
-      scheduleHide,
-      setUiVisible,
-    })
+  const {
+    seekHint,
+    setSeekHint,
+    onRootPointerDown,
+    onRootPointerUp,
+    onRootKeyDown,
+    pointerDownRef,
+  } = usePlayerGestures({
+    rootRef,
+    videoRef,
+    controls,
+    keyboard,
+    volume,
+    togglePlay,
+    seekRelative,
+    changeVolume,
+    toggleMute,
+    toggleFullscreen,
+    togglePip,
+    scheduleHide,
+    setUiVisible,
+  })
 
   // 播放中自动隐藏控制层；暂停时清掉计时并强制显示
   useEffect(() => {
@@ -166,8 +172,7 @@ export function useVideoPlayer(props: VideoPlayerProps) {
   const displayTime = dragTime ?? currentTime
   const progressRatio = duration > 0 ? clamp(displayTime / duration, 0, 1) : 0
   const bufferedRatio = duration > 0 ? clamp(buffered / duration, 0, 1) : 0
-  const previewRatio =
-    hoverTime !== null && duration > 0 ? clamp(hoverTime / duration, 0, 1) : null
+  const previewRatio = hoverTime !== null && duration > 0 ? clamp(hoverTime / duration, 0, 1) : null
   const hideUi = !uiVisible && playing && !dragging && controls
 
   const rootClass = [

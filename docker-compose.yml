@@ -21,7 +21,7 @@ services:
       context: .
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-alpine}
-        RUST_IMAGE: ${RUST_IMAGE:-rust:1.100-bookworm}
+        RUST_IMAGE: ${RUST_IMAGE:-rust:1.100.1-bookworm}
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
         CARGO_MIRROR: ${CARGO_MIRROR:-https://mirrors.ustc.edu.cn/crates.io-index/}
         DEBIAN_MIRROR: ${DEBIAN_MIRROR:-http://mirrors.ustc.edu.cn}

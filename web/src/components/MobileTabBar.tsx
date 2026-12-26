@@ -1,5 +1,5 @@
-import { NavLink, useLocation } from 'react-router-dom'
 import { Heart, Images, Tv, Upload } from 'lucide-react'
+import { NavLink, useLocation } from 'react-router-dom'
 
 const TABS = [
   { to: '/', label: '回忆', icon: Images, end: true },

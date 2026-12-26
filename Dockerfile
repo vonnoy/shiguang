@@ -9,7 +9,7 @@
 # 运行：docker compose up -d    （先准备 .env、./photos、./data，详见 DEPLOYMENT.md）
 
 ARG NODE_IMAGE=node:24-alpine
-ARG RUST_IMAGE=rust:1.100-bookworm
+ARG RUST_IMAGE=rust:1.100.1-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
 
 # ---------- 1. 前端 ----------

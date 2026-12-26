@@ -5,16 +5,9 @@
  * 正在上传 / 整理时，在非上传页以悬浮进度胶囊提示，点击可回到上传页。
  */
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useUploadQueue } from './useUploadQueue'
 
 type UploadQueueState = ReturnType<typeof useUploadQueue>
@@ -98,11 +91,7 @@ function UploadQueueDock() {
   const finished = queue.doneCount + queue.errorCount
   const scanTotal = queue.scan?.total ?? 0
   const indeterminate = scanning && scanTotal === 0
-  const percent = scanning
-    ? scanTotal > 0
-      ? queue.scanPercent
-      : 0
-    : queue.percent
+  const percent = scanning ? (scanTotal > 0 ? queue.scanPercent : 0) : queue.percent
   const title = scanning ? '正在整理照片与视频' : `正在上传 ${queue.percent}%`
   const meta = scanning
     ? scanTotal > 0
@@ -127,7 +116,12 @@ function UploadQueueDock() {
           style={indeterminate ? undefined : { width: `${percent}%` }}
         />
       </span>
-      <ChevronRight className="upload-pill__chevron" size={16} strokeWidth={2.2} aria-hidden="true" />
+      <ChevronRight
+        className="upload-pill__chevron"
+        size={16}
+        strokeWidth={2.2}
+        aria-hidden="true"
+      />
     </button>
   )
 }

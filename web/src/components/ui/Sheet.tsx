@@ -1,7 +1,7 @@
-import { useEffect, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { type ReactNode, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useDialogFocus } from './useDialogFocus'
 
 interface SheetProps {
@@ -67,7 +67,11 @@ export function Sheet({
             role="dialog"
             aria-modal="true"
             aria-label={title ?? '面板'}
-            initial={{ y: variant === 'sheet' ? '100%' : 24, opacity: variant === 'sheet' ? 1 : 0, scale: variant === 'sheet' ? 1 : 0.96 }}
+            initial={{
+              y: variant === 'sheet' ? '100%' : 24,
+              opacity: variant === 'sheet' ? 1 : 0,
+              scale: variant === 'sheet' ? 1 : 0.96,
+            }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: variant === 'sheet' ? '100%' : 16, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 420, damping: 38 }}

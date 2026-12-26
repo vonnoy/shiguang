@@ -3,8 +3,16 @@
 // 真实播放由原生 <video> 元素负责（videoRef.current）；这里的 state 只是「镜像」，
 // 用来驱动 React 渲染控制条（比如按钮图标、进度时间）。所以每个动作都是：
 //   先改原生元素 → 再 setState 同步镜像。
-import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { SPEEDS, clamp } from './types'
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
+import { clamp, SPEEDS } from './types'
 
 interface UsePlaybackControlsOptions {
   videoRef: RefObject<HTMLVideoElement | null>

@@ -1,0 +1,139 @@
+# Release 工作流：推送 v* tag 时，为全平台构建单文件二进制并上传到 GitHub Releases。
+#
+# 产物（每个平台一个压缩包，内含可执行文件 + README.md + .env.example）：
+#   - shiguang-<version>-windows-x86_64.zip
+#   - shiguang-<version>-linux-x86_64.tar.gz
+#   - shiguang-<version>-macos-aarch64.tar.gz
+#   - shiguang-<version>-macos-x86_64.tar.gz
+#
+# 说明：
+# - 前端先构建（rust-embed 在 release 构建时把 web/dist 嵌进二进制）；
+# - tag 必须与 Cargo.toml 的 version 一致（v0.1.0 ↔ version = "0.1.0"）；
+# - 不打包 ffmpeg：Windows 用户需自备 tools/ffmpeg/ 或 PATH 中的 ffmpeg（Linux/macOS 可装系统 ffmpeg）；
+# - macOS 二进制未签名，首次运行会被 Gatekeeper 拦截（右键打开或在「隐私与安全性」放行）。
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.asset }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: windows-x86_64
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            asset: linux-x86_64
+          - os: macos-14
+            target: aarch64-apple-darwin
+            asset: macos-aarch64
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            asset: macos-x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: release-${{ matrix.target }}
+
+      - name: Frontend build
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Rust build (release)
+        shell: bash
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          STAGE="stage/shiguang-${VERSION}-${{ matrix.asset }}"
+          mkdir -p "$STAGE"
+          EXT=""
+          if [ "${{ runner.os }}" = "Windows" ]; then EXT=".exe"; fi
+          cp "target/${{ matrix.target }}/release/shiguang${EXT}" "$STAGE/"
+          cp README.md LICENSE .env.example "$STAGE/"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            (cd stage && 7z a "../shiguang-${VERSION}-${{ matrix.asset }}.zip" "shiguang-${VERSION}-${{ matrix.asset }}")
+          else
+            tar -C stage -czf "shiguang-${VERSION}-${{ matrix.asset }}.tar.gz" "shiguang-${VERSION}-${{ matrix.asset }}"
+          fi
+          ls -la shiguang-${VERSION}-*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.asset }}
+          path: shiguang-*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches Cargo.toml version
+        run: |
+          set -euo pipefail
+          VERSION="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          if [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
+            echo "tag ${GITHUB_REF_NAME} 与 Cargo.toml version ${VERSION} 不一致（应为 v${VERSION}）"
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/shiguang-*
+          generate_release_notes: true
+          body: |
+            ## 下载与使用
+
+            1. 下载对应平台的压缩包并解压；
+            2. 首次运行前按 `.env.example` 准备 `.env`（家庭内网使用请设置 `SHIGUANG_DEPLOY_MODE=intranet`）；
+            3. 把 `SHIGUANG_MEDIA_DIR` 指向照片/视频目录后运行 `shiguang`（Windows 为 `shiguang.exe`）；
+            4. 打开 `http://127.0.0.1:8787/`（后台 `/admin`、上传 `/upload`、电视 `/tv`）。
+
+            - 视频缩略图 / 转码需要 `ffmpeg` / `ffprobe`：Windows 请放到可执行文件旁的 `tools/ffmpeg/` 或加入 PATH（不随包分发）；
+            - macOS 二进制未签名，首次打开如被系统拦截，请在「隐私与安全性」中放行；
+            - 备份文件中不含原图，请另行备份媒体目录。

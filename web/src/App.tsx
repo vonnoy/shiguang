@@ -1,13 +1,13 @@
-import { Suspense, lazy, type ReactNode } from 'react'
+import { lazy, type ReactNode, Suspense } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { Timeline } from './pages/Timeline'
-import { CollectionPage } from './pages/CollectionPage'
-import { AutoCollectionPage } from './pages/AutoCollectionPage'
-import { PostPage } from './pages/PostPage'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { HideProvider } from './components/HideProvider'
 import { MobileTabBar } from './components/MobileTabBar'
 import { ViewerGate } from './components/ViewerGate'
+import { AutoCollectionPage } from './pages/AutoCollectionPage'
+import { CollectionPage } from './pages/CollectionPage'
+import { PostPage } from './pages/PostPage'
+import { Timeline } from './pages/Timeline'
 import { UploadQueueProvider } from './pages/upload/UploadQueueContext'
 
 // 体积较大 / 非首屏页面按需加载
@@ -17,9 +17,7 @@ const MediaDetailPage = lazy(() =>
 const AdminPage = lazy(() => import('./pages/Admin').then((m) => ({ default: m.AdminPage })))
 const TvPage = lazy(() => import('./pages/TvPage').then((m) => ({ default: m.TvPage })))
 const UploadPage = lazy(() => import('./pages/UploadPage').then((m) => ({ default: m.UploadPage })))
-const FamilyPage = lazy(() =>
-  import('./pages/FamilyPage').then((m) => ({ default: m.FamilyPage })),
-)
+const FamilyPage = lazy(() => import('./pages/FamilyPage').then((m) => ({ default: m.FamilyPage })))
 
 /** 路由级错误边界：按路径重置，某一页渲染出错时导航到其它页面即可恢复，不必整页刷新。 */
 function RouteBoundary({ children }: { children: ReactNode }) {

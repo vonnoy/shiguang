@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { apiUrl } from '../../api/client'
 import { adminApi } from '../../api/admin'
+import { apiUrl } from '../../api/client'
 import type { AdminPostDetail, AdminPostSummary, MediaItem } from '../../api/types'
 import { formatDateTime, formatTakenRange } from '../../format'
 
@@ -198,7 +198,12 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
         <aside className="admin-card glass admin-card--list">
           <div className="admin-card__head">
             <span className="admin-card__title">帖子列表</span>
-            <button type="button" className="btn btn--primary btn--small" disabled={busy} onClick={() => void newDraft()}>
+            <button
+              type="button"
+              className="btn btn--primary btn--small"
+              disabled={busy}
+              onClick={() => void newDraft()}
+            >
               + 新建草稿
             </button>
           </div>
@@ -212,23 +217,25 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
             <div className="adm-list">
               <div className="adm-list__caption">全部帖子</div>
               {list.map((p) => (
-              <div key={p.id} className={`post-row ${editId === p.id ? 'is-active' : ''}`}>
-                <button type="button" className="post-row__pick" onClick={() => void open(p.id)}>
-                  <span className="post-row__cover">
-                    {p.cover?.thumb_url ? <img src={apiUrl(p.cover.thumb_url)} alt="" /> : null}
-                  </span>
-                  <span className="post-row__text">
-                    <span className="post-row__title">{p.title || '未命名草稿'}</span>
-                    <span className="post-row__meta">
-                      <span className={`status-badge status-badge--${p.status}`}>
-                        {p.status === 'published' ? '已发布' : '草稿'}
-                      </span>
-                      {p.featured && <span className="status-badge status-badge--featured">精选</span>}
-                      <span>{p.media_count} 张</span>
+                <div key={p.id} className={`post-row ${editId === p.id ? 'is-active' : ''}`}>
+                  <button type="button" className="post-row__pick" onClick={() => void open(p.id)}>
+                    <span className="post-row__cover">
+                      {p.cover?.thumb_url ? <img src={apiUrl(p.cover.thumb_url)} alt="" /> : null}
                     </span>
-                  </span>
-                </button>
-              </div>
+                    <span className="post-row__text">
+                      <span className="post-row__title">{p.title || '未命名草稿'}</span>
+                      <span className="post-row__meta">
+                        <span className={`status-badge status-badge--${p.status}`}>
+                          {p.status === 'published' ? '已发布' : '草稿'}
+                        </span>
+                        {p.featured && (
+                          <span className="status-badge status-badge--featured">精选</span>
+                        )}
+                        <span>{p.media_count} 张</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
               ))}
             </div>
           )}
@@ -245,7 +252,9 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
                 <span className={`status-badge status-badge--${detail.status}`}>
                   {detail.status === 'published' ? '已发布' : '草稿'}
                 </span>
-                {detail.featured && <span className="status-badge status-badge--featured">精选</span>}
+                {detail.featured && (
+                  <span className="status-badge status-badge--featured">精选</span>
+                )}
                 {detail.published_at != null && (
                   <span className="admin-hint">{formatDateTime(detail.published_at)} 发布</span>
                 )}
@@ -299,13 +308,21 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
                     const m = mediaLookup.get(id)
                     const isCover = coverId === id || (coverId == null && index === 0)
                     return (
-                      <div key={id} className={`post-media-edit__item ${isCover ? 'is-cover' : ''}`}>
+                      <div
+                        key={id}
+                        className={`post-media-edit__item ${isCover ? 'is-cover' : ''}`}
+                      >
                         <span className="post-media-edit__no">{index + 1}</span>
                         <span className="post-media-edit__thumb">
                           {m?.thumb_url ? <img src={apiUrl(m.thumb_url)} alt="" /> : null}
                         </span>
                         <span className="post-media-edit__ops">
-                          <button type="button" disabled={index === 0} onClick={() => moveMedia(index, -1)} title="前移">
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            onClick={() => moveMedia(index, -1)}
+                            title="前移"
+                          >
                             ↑
                           </button>
                           <button
@@ -324,7 +341,11 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
                         >
                           {isCover ? '封面' : '设为封面'}
                         </button>
-                        <button type="button" className="post-media-edit__del" onClick={() => removeMedia(id)}>
+                        <button
+                          type="button"
+                          className="post-media-edit__del"
+                          onClick={() => removeMedia(id)}
+                        >
                           移除
                         </button>
                       </div>
@@ -338,15 +359,30 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
                   保存
                 </button>
                 {detail.status === 'draft' ? (
-                  <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void onPublish()}>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={busy}
+                    onClick={() => void onPublish()}
+                  >
                     发布
                   </button>
                 ) : (
                   <>
-                    <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void onSave()}>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      disabled={busy}
+                      onClick={() => void onSave()}
+                    >
                       保存修改
                     </button>
-                    <button type="button" className="btn" disabled={busy} onClick={() => void onUnpublish()}>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy}
+                      onClick={() => void onUnpublish()}
+                    >
                       撤回草稿
                     </button>
                   </>
@@ -360,12 +396,18 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
                   {featured ? '★ 已标精选（点击取消）' : '☆ 标为精选'}
                 </button>
                 <div className="topbar__spacer" />
-                <button type="button" className="btn btn--danger" disabled={busy} onClick={() => void onDelete()}>
+                <button
+                  type="button"
+                  className="btn btn--danger"
+                  disabled={busy}
+                  onClick={() => void onDelete()}
+                >
                   删除帖子
                 </button>
               </div>
               <p className="admin-hint">
-                草稿只有后台能看到；发布后出现在前台首页混合流里。精选帖在混合流里每 3 天刷新一次排序时间，不会随时间沉底。
+                草稿只有后台能看到；发布后出现在前台首页混合流里。精选帖在混合流里每 3
+                天刷新一次排序时间，不会随时间沉底。
               </p>
             </>
           )}

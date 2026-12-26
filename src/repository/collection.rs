@@ -58,7 +58,7 @@ impl CollectionRepository {
         }
         sql.push_str(" GROUP BY t.id HAVING COUNT(m.id) > 0");
         sql.push_str(" ORDER BY latest_taken_at DESC, t.dimension ASC, t.value ASC");
-        let mut q = query_as::<_, CollectionAgg>(&sql);
+        let mut q = query_as::<_, CollectionAgg>(sqlx::AssertSqlSafe(sql.as_str()));
         if let Some(viewer) = exclude_viewer {
             q = q.bind(viewer.to_string());
         }
@@ -155,7 +155,7 @@ impl CollectionRepository {
             sql.push_str(" AND ");
             sql.push_str(&not_hidden_condition("m.id"));
         }
-        let mut q = query_scalar::<_, i64>(&sql).bind(tag_id);
+        let mut q = query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql.as_str())).bind(tag_id);
         if let Some(viewer) = exclude_viewer {
             q = q.bind(viewer.to_string());
         }
@@ -178,7 +178,7 @@ impl CollectionRepository {
             sql.push_str(&not_hidden_condition("m.id"));
         }
         sql.push_str(" ORDER BY m.taken_at DESC, m.id DESC LIMIT 1");
-        let mut q = query_as::<_, MediaRow>(&sql).bind(tag_id);
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str())).bind(tag_id);
         if let Some(viewer) = exclude_viewer {
             q = q.bind(viewer.to_string());
         }
@@ -196,7 +196,7 @@ impl CollectionRepository {
              AND deleted_at IS NULL AND live_companion_of IS NULL",
             placeholders(ids.len())
         );
-        let mut q = query_as::<_, MediaRow>(&sql);
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()));
         for id in ids {
             q = q.bind(*id);
         }
@@ -227,7 +227,7 @@ impl CollectionRepository {
             sql.push_str(&not_hidden_condition("media_id"));
             binds.push(SqlBind::Text(viewer.to_string()));
         }
-        let mut q = query_scalar::<_, i64>(&sql);
+        let mut q = query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql.as_str()));
         for b in binds {
             q = match b {
                 SqlBind::Int(v) => q.bind(v),
@@ -284,7 +284,7 @@ impl CollectionRepository {
         );
         let c_taken: Option<i64> = cursor.map(|c| c.0);
         let c_id: Option<i64> = cursor.map(|c| c.1);
-        let mut q = query_as::<_, MediaRow>(&sql)
+        let mut q = query_as::<_, MediaRow>(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(tag_id)
             .bind(c_taken)
             .bind(c_id)
@@ -349,7 +349,7 @@ impl CollectionRepository {
         if let Some(viewer) = exclude_viewer {
             binds.push(SqlBind::Text(viewer.to_string()));
         }
-        let mut q = query_as::<_, TagMediaRow>(&sql);
+        let mut q = query_as::<_, TagMediaRow>(sqlx::AssertSqlSafe(sql.as_str()));
         for b in binds {
             q = match b {
                 SqlBind::Int(v) => q.bind(v),
@@ -387,7 +387,7 @@ impl CollectionRepository {
             sql.push_str(&not_hidden_condition("m.id"));
             binds.push(SqlBind::Text(viewer.to_string()));
         }
-        let mut q = query_as::<_, (i64, i64)>(&sql);
+        let mut q = query_as::<_, (i64, i64)>(sqlx::AssertSqlSafe(sql.as_str()));
         for b in binds {
             q = match b {
                 SqlBind::Int(v) => q.bind(v),

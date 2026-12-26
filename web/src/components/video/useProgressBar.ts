@@ -3,7 +3,7 @@
 //
 // 指针捕获（setPointerCapture）让手指/鼠标拖出进度条范围后仍能持续收到 move/up 事件，
 // 不会因为滑出边界就中断拖拽。
-import { useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { type PointerEvent as ReactPointerEvent, type RefObject, useState } from 'react'
 import { clamp } from './types'
 
 interface UseProgressBarOptions {

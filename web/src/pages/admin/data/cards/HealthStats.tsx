@@ -26,17 +26,26 @@ export function HealthStats({ health }: { health: HealthOverview }) {
         <span className="data-stat__label">回收站（保留 {health.trash_days} 天）</span>
       </div>
       <div className="data-stat">
-        <span className="data-stat__num data-stat__num--sm">{formatBytes(health.data_dir_bytes)}</span>
+        <span className="data-stat__num data-stat__num--sm">
+          {formatBytes(health.data_dir_bytes)}
+        </span>
         <span className="data-stat__label">
-          数据占用 · 代理 {formatBytes(health.proxies_bytes)}
+          数据占用 · 数据库 {formatBytes(health.db_bytes)}（WAL {formatBytes(health.wal_bytes)}）·
+          代理 {formatBytes(health.proxies_bytes)}
           {health.proxy_max_bytes > 0 ? ' / ' + formatBytes(health.proxy_max_bytes) : ''} · 回收站{' '}
           {formatBytes(health.trash_bytes)} · 备份 {formatBytes(health.backups_bytes)}
         </span>
       </div>
       <div className="data-stat">
-        <span className="data-stat__num data-stat__num--sm">{formatBytes(health.disk_free_bytes)}</span>
+        <span className="data-stat__num data-stat__num--sm">
+          {formatBytes(health.disk_free_bytes)}
+        </span>
         <span className="data-stat__label">磁盘剩余空间</span>
       </div>
+      <p className="admin-hint data-version">
+        版本 {health.version} · 构建 {health.git_sha}
+        {health.build_epoch > 0 ? ` · ${new Date(health.build_epoch * 1000).toLocaleString()}` : ''}
+      </p>
     </div>
   )
 }

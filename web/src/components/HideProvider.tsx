@@ -1,14 +1,14 @@
+import { Copy, ImageOff, Lock, Undo2 } from 'lucide-react'
 import {
   createContext,
+  type ReactNode,
   useCallback,
-  useEffect,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from 'react'
-import { Copy, ImageOff, Lock, Undo2 } from 'lucide-react'
 import { apiUrl } from '../api/client'
 import { mediaApi } from '../api/media'
 import type { HideReason, MediaItem } from '../api/types'
@@ -58,9 +58,12 @@ export function HideProvider({ children }: { children: ReactNode }) {
     setUndoItem(null)
   }, [])
 
-  useEffect(() => () => {
-    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
-  }, [])
+  useEffect(
+    () => () => {
+      if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
+    },
+    [],
+  )
 
   const requestHide = useCallback((item: MediaItem) => {
     setError(null)

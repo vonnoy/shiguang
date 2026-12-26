@@ -41,6 +41,10 @@ pub struct HealthOverview {
     pub trash_count: i64,
     /// 整个数据目录占用（字节）
     pub data_dir_bytes: u64,
+    /// 主数据库文件大小（字节，不含 WAL）
+    pub db_bytes: u64,
+    /// WAL 日志文件大小（字节）；长期不截断会明显膨胀
+    pub wal_bytes: u64,
     pub trash_bytes: u64,
     pub proxies_bytes: u64,
     pub proxy_max_bytes: u64,
@@ -52,6 +56,12 @@ pub struct HealthOverview {
     pub trash_days: i64,
     /// 局域网可访问地址（HTTP/HTTPS），用于后台访问二维码
     pub lan_urls: Vec<String>,
+    /// 程序版本（Cargo.toml 的 version）
+    pub version: String,
+    /// 构建时的 git 短哈希（脏工作区带 `-dirty`，无 git 时为 `unknown`）
+    pub git_sha: String,
+    /// 构建时间（Unix 秒）
+    pub build_epoch: u64,
 }
 
 /// 内容相同的媒体分组（按 content_hash）。

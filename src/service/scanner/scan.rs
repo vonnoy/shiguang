@@ -1,16 +1,47 @@
 //! 全量扫描循环与单文件入库（元数据解析、缩略图、感知哈希、实况检测）。
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
+use chrono::Utc;
+
 use super::ScannerService;
-use super::paths::{collect_media_files, kind_for, relative_path};
+use super::paths::{
+    collect_media_files, is_skipped_relative_in_media_dir, kind_for, relative_path,
+};
 use crate::models::MediaRow;
 use crate::repository::media::NewMedia;
 use crate::service::metadata;
 use crate::service::video::VideoMeta;
+
+/// 去掉 Windows 规范化路径前缀 `\\?\`：
+/// config 里的媒体目录经过 `canonicalize` 可能带前缀，而 notify 事件路径通常不带，比较前要统一。
+fn strip_verbatim(p: &Path) -> PathBuf {
+    let s = p.to_string_lossy();
+    PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s).to_string())
+}
+
+/// 把事件路径换算成相对媒体目录的 `/` 分隔相对路径（兼容带 / 不带 `\\?\` 前缀）。
+/// 不在媒体目录内返回 `None`。
+fn relative_to_media(media_dir: &Path, path: &Path) -> Option<String> {
+    let rel = path
+        .strip_prefix(media_dir)
+        .ok()
+        .map(Path::to_path_buf)
+        .or_else(|| {
+            let p = strip_verbatim(path);
+            let base = strip_verbatim(media_dir);
+            p.strip_prefix(&base).ok().map(Path::to_path_buf)
+        })?;
+    let rel = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/");
+    if rel.is_empty() { None } else { Some(rel) }
+}
 
 enum Outcome {
     Added,
@@ -367,6 +398,159 @@ impl ScannerService {
             Outcome::Added
         } else {
             Outcome::Updated
+        })
+    }
+
+    /// 增量扫描：只处理文件监听送来的路径（新增 / 修改 / 删除 / 改名后的新旧路径）。
+    ///
+    /// 与全量扫描的区别：
+    /// - 不遍历媒体目录、不全量载入媒体行：每个路径用 `find_by_path` 单点查询；
+    /// - 不跑全局 `mark_missing_files`：只有「路径已不存在」的记录会被标记缺失；
+    /// - 结束后仍跑一次 `pair_live_photos`（只读可见照片与未配对视频，代价可控），保证配对状态正确。
+    pub(super) async fn run_scan_incremental(
+        self: &Arc<Self>,
+        paths: Vec<PathBuf>,
+    ) -> anyhow::Result<()> {
+        let _timing_step = crate::timing::Step::new("service::scanner::scan::run_scan_incremental");
+        let media_dir = self.config.media_dir.clone();
+        // 数据目录若位于媒体目录内（默认 ./data 就在媒体目录下）：里面的缩略图 / 代理图片一律不处理
+        let data_rel = relative_to_media(&media_dir, &self.config.data_dir);
+
+        // 规整为相对路径并去重：只保留媒体目录内、不在跳过规则里的白名单媒体文件
+        let mut rel_to_path: HashMap<String, PathBuf> = HashMap::new();
+        for p in paths {
+            let Some(rel) = relative_to_media(&media_dir, &p) else {
+                continue;
+            };
+            if is_skipped_relative_in_media_dir(&media_dir, &rel) {
+                continue;
+            }
+            // 与文件监听、全量扫描保持同一口径：数据目录 / 跳过目录（node_modules、隐藏目录等）里的路径忽略
+            if let Some(drel) = data_rel.as_deref()
+                && (rel == drel || rel.starts_with(&format!("{drel}/")))
+            {
+                continue;
+            }
+            let cleaned = rel.replace('\\', "/");
+            if let Some((dirs, _file)) = cleaned.rsplit_once('/')
+                && dirs.split('/').any(super::paths::is_skipped_dir_name)
+            {
+                continue;
+            }
+            // 目录级事件（如新建 / 移动整个文件夹）：枚举目录内文件耗时不可控，直接升级为全量扫描
+            if p.is_dir() {
+                self.ensure_scan_soon();
+                continue;
+            }
+            // 删除 / 改名事件也要靠扩展名判断：只关心白名单媒体文件
+            if kind_for(&p).is_none() {
+                continue;
+            }
+            rel_to_path.insert(rel, p);
+        }
+
+        {
+            let mut st = self.status.lock().unwrap_or_else(|e| e.into_inner());
+            st.total = rel_to_path.len();
+        }
+        tracing::info!(files = rel_to_path.len(), "开始增量扫描");
+
+        // 与全量扫描相同的有限并发（3 路）
+        const SCAN_CONCURRENCY: usize = 3;
+        let mut iter = rel_to_path.into_iter();
+        let mut set: tokio::task::JoinSet<(String, anyhow::Result<Outcome>)> =
+            tokio::task::JoinSet::new();
+        loop {
+            while set.len() < SCAN_CONCURRENCY {
+                let Some((rel, path)) = iter.next() else {
+                    break;
+                };
+                {
+                    let mut st = self.status.lock().unwrap_or_else(|e| e.into_inner());
+                    st.current = Some(rel.clone());
+                }
+                let service = Arc::clone(self);
+                set.spawn(async move {
+                    let outcome = service.process_incremental_path(&path, &rel).await;
+                    (rel, outcome)
+                });
+            }
+            let Some(joined) = set.join_next().await else {
+                break;
+            };
+            let mut st = self.status.lock().unwrap_or_else(|e| e.into_inner());
+            st.processed += 1;
+            match joined {
+                Ok((_rel, Ok(Outcome::Added))) => st.added += 1,
+                Ok((_rel, Ok(Outcome::Updated))) => st.updated += 1,
+                Ok((_rel, Ok(Outcome::Skipped))) => st.skipped += 1,
+                Ok((rel, Err(err))) => {
+                    st.failed += 1;
+                    tracing::warn!("增量处理失败 {rel}：{err:#}");
+                }
+                Err(join_err) => {
+                    st.failed += 1;
+                    tracing::warn!("增量扫描子任务异常终止：{join_err}");
+                }
+            }
+        }
+        // 新增 / 改名后的文件可能与同目录的照片 / 视频形成新的 Live Photo 配对
+        self.pair_live_photos().await?;
+        Ok(())
+    }
+
+    /// 增量路径的单文件处理：
+    /// - 文件存在：走与全量扫描相同的 `process_file`（未变化会自动跳过；之前缺失的文件回来会清掉缺失标记）；
+    /// - 文件不存在：视为删除 / 改名的旧路径，标记记录缺失并解除 Live 伴生视频配对。
+    async fn process_incremental_path(&self, file: &Path, rel: &str) -> anyhow::Result<Outcome> {
+        let exists = tokio::fs::metadata(file)
+            .await
+            .map(|m| m.is_file())
+            .unwrap_or(false);
+        if !exists {
+            return self.mark_removed_path(rel).await;
+        }
+        let existing = self.media_repo.find_by_path(rel).await?;
+        let was_missing = existing.as_ref().and_then(|r| r.missing_at).is_some();
+        let existing_id = existing.as_ref().map(|r| r.id);
+        let outcome = self.process_file(file, rel, existing).await?;
+        if was_missing && let Some(id) = existing_id {
+            self.media_repo.set_missing_at(id, None).await?;
+            tracing::info!(media_id = id, path = %rel, "增量扫描：之前缺失的文件已恢复");
+        }
+        Ok(outcome)
+    }
+
+    /// 路径对应的文件从磁盘消失（删除 / 改名旧路径）：标记缺失；若是 Live 伴生视频则解除配对。
+    /// 数据库里没有这条记录、或记录在回收站里（由回收站流程管理）时直接跳过。
+    async fn mark_removed_path(&self, rel: &str) -> anyhow::Result<Outcome> {
+        let Some(row) = self.media_repo.find_by_path(rel).await? else {
+            return Ok(Outcome::Skipped);
+        };
+        if row.deleted_at.is_some() {
+            return Ok(Outcome::Skipped);
+        }
+        let mut changed = false;
+        if row.missing_at.is_none() {
+            self.media_repo
+                .set_missing_at(row.id, Some(Utc::now().timestamp()))
+                .await?;
+            tracing::warn!(media_id = row.id, path = %rel, "增量扫描：磁盘上找不到媒体文件，已标记缺失");
+            changed = true;
+        }
+        if row.live_companion_of.is_some() {
+            self.trash_repo.clear_live_companion(row.id).await?;
+            tracing::info!(
+                media_id = row.id,
+                path = %rel,
+                "增量扫描：伴生视频已移走，解除 Live Photo 配对"
+            );
+            changed = true;
+        }
+        Ok(if changed {
+            Outcome::Updated
+        } else {
+            Outcome::Skipped
         })
     }
 }

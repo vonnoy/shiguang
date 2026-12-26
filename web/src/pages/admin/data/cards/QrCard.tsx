@@ -2,13 +2,7 @@
 // qrs 是「url → dataURL」映射，由 AdminData 统一生成（生成失败时该地址显示「生成中…」）。
 import type { HealthOverview } from '../../../../api/types'
 
-export function QrCard({
-  health,
-  qrs,
-}: {
-  health: HealthOverview
-  qrs: Record<string, string>
-}) {
+export function QrCard({ health, qrs }: { health: HealthOverview; qrs: Record<string, string> }) {
   return (
     <section className="admin-card glass">
       <div className="admin-card__head">
@@ -32,7 +26,9 @@ export function QrCard({
           ))}
         </div>
       )}
-      <p className="admin-hint">HTTPS 地址使用自签证书，手机首次访问需要信任证书；HTTP 地址可直接访问。</p>
+      <p className="admin-hint">
+        HTTPS 地址使用自签证书，手机首次访问需要信任证书；HTTP 地址可直接访问。
+      </p>
     </section>
   )
 }

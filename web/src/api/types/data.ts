@@ -21,6 +21,9 @@ export interface HealthOverview {
   pending_auto_tag: number
   trash_count: number
   data_dir_bytes: number
+  /** 主数据库文件 / WAL 日志大小（字节） */
+  db_bytes: number
+  wal_bytes: number
   trash_bytes: number
   proxies_bytes: number
   proxy_max_bytes: number
@@ -30,6 +33,10 @@ export interface HealthOverview {
   places_count: number
   trash_days: number
   lan_urls: string[]
+  /** 程序版本与构建信息（build.rs 注入） */
+  version: string
+  git_sha: string
+  build_epoch: number
 }
 
 export interface DuplicateGroup {

@@ -1,13 +1,13 @@
+import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion } from 'motion/react'
 import { apiUrl } from '../api/client'
 import { mediaApi } from '../api/media'
 import type { MediaItem } from '../api/types'
 import { useViewUrl } from '../hooks/useViewUrl'
-import { VideoPlayer } from './VideoPlayer'
 import { CloseButton } from './IconButtons'
 import { MediaErrorPanel, MediaLoader } from './MediaState'
+import { VideoPlayer } from './VideoPlayer'
 
 interface Props {
   title: string
@@ -29,7 +29,9 @@ export function WatchTogether({ title, items, startIndex = 0, onClose }: Props) 
   const [index, setIndex] = useState(() =>
     items.length === 0 ? 0 : Math.min(Math.max(0, startIndex), items.length - 1),
   )
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [paused, setPaused] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
   const current = items[index]
   const view = useViewUrl(current)
 
@@ -103,8 +105,7 @@ export function WatchTogether({ title, items, startIndex = 0, onClose }: Props) 
 
   if (!current) return null
 
-  const backdropUrl =
-    current.thumb_url ?? (current.kind === 'photo' ? current.view_url : null)
+  const backdropUrl = current.thumb_url ?? (current.kind === 'photo' ? current.view_url : null)
   const pendingStyle = current.thumb_url
     ? { backgroundImage: `url(${apiUrl(current.thumb_url)})` }
     : undefined
@@ -193,12 +194,32 @@ export function WatchTogether({ title, items, startIndex = 0, onClose }: Props) 
       </div>
 
       {!paused && current.kind === 'photo' && view.ready && (
-        <div key={`progress-${index}`} className="watch__progress" style={{ animationDuration: `${PHOTO_MS}ms` }} />
+        <div
+          key={`progress-${index}`}
+          className="watch__progress"
+          style={{ animationDuration: `${PHOTO_MS}ms` }}
+        />
       )}
 
       <div className="watch__controls glass">
-        <button type="button" className="watch__btn" onClick={() => go(-1)} aria-label="上一张" title="上一张（←）">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <button
+          type="button"
+          className="watch__btn"
+          onClick={() => go(-1)}
+          aria-label="上一张"
+          title="上一张（←）"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
@@ -219,8 +240,24 @@ export function WatchTogether({ title, items, startIndex = 0, onClose }: Props) 
             </svg>
           )}
         </button>
-        <button type="button" className="watch__btn" onClick={() => go(1)} aria-label="下一张" title="下一张（→）">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <button
+          type="button"
+          className="watch__btn"
+          onClick={() => go(1)}
+          aria-label="下一张"
+          title="下一张（→）"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="M9 5l7 7-7 7" />
           </svg>
         </button>

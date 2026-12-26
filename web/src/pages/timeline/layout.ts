@@ -94,7 +94,11 @@ export function buildRows(
   let used = 0
   const flush = () => {
     if (cells.length > 0) {
-      rows.push({ type: 'grid', key: `g-${rows.length}-${cells[0].item.type}-${cells[0].item.id}`, cells })
+      rows.push({
+        type: 'grid',
+        key: `g-${rows.length}-${cells[0].item.type}-${cells[0].item.id}`,
+        cells,
+      })
       cells = []
       used = 0
     }

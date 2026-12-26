@@ -1,11 +1,11 @@
-import { memo, useCallback, useEffect, useState } from 'react'
 import { Play, Quote, RefreshCw } from 'lucide-react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiUrl } from '../api/client'
 import type { HomeOverview, MediaItem } from '../api/types'
+import { formatMonthDay } from '../format'
 import { MediaCard } from './MediaCard'
 import { WatchTogether } from './WatchTogether'
-import { formatMonthDay } from '../format'
 
 const DISMISS_KEY = 'shiguang.ingest.dismissed'
 
@@ -54,11 +54,15 @@ interface DailyQuote {
 
 async function fetchChineseQuote(signal: AbortSignal): Promise<DailyQuote | null> {
   try {
-    const res = await fetch('https://v1.hitokoto.cn/?c=d&c=e&c=i&c=j&c=f&encode=json', { signal, cache: 'no-store' })
+    const res = await fetch('https://v1.hitokoto.cn/?c=d&c=e&c=i&c=j&c=f&encode=json', {
+      signal,
+      cache: 'no-store',
+    })
     if (!res.ok) return null
     const data = (await res.json()) as { hitokoto?: unknown; from?: unknown; from_who?: unknown }
     if (typeof data.hitokoto !== 'string' || !data.hitokoto.trim()) return null
-    const fromWho = typeof data.from_who === 'string' && data.from_who.trim() ? data.from_who.trim() : ''
+    const fromWho =
+      typeof data.from_who === 'string' && data.from_who.trim() ? data.from_who.trim() : ''
     const from = typeof data.from === 'string' && data.from.trim() ? data.from.trim() : ''
     const source = fromWho && from && fromWho !== from ? `${fromWho} / ${from}` : fromWho || from
     return { text: data.hitokoto.trim(), from: source || undefined }
@@ -88,8 +92,14 @@ async function fetchDailyQuote(signal: AbortSignal): Promise<DailyQuote | null> 
   return (await fetchEnglishQuote(signal)) ?? (await fetchChineseQuote(signal))
 }
 
-export const HomeSections = memo(function HomeSections({ overview }: { overview: HomeOverview | null }) {
-  const [dailyQuote, setDailyQuote] = useState<DailyQuote>(() => FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)])
+export const HomeSections = memo(function HomeSections({
+  overview,
+}: {
+  overview: HomeOverview | null
+}) {
+  const [dailyQuote, setDailyQuote] = useState<DailyQuote>(
+    () => FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)],
+  )
   const [quoteLoading, setQuoteLoading] = useState(false)
 
   const loadQuote = useCallback(() => {
@@ -168,7 +178,12 @@ export const HomeSections = memo(function HomeSections({ overview }: { overview:
             {dailyQuote.text}
             {dailyQuote.from && <span className="home-quote__from">—— {dailyQuote.from}</span>}
           </span>
-          <RefreshCw size={13} strokeWidth={1.8} className="home-quote__refresh" aria-hidden="true" />
+          <RefreshCw
+            size={13}
+            strokeWidth={1.8}
+            className="home-quote__refresh"
+            aria-hidden="true"
+          />
         </button>
       </header>
       {showBanner && (
@@ -212,9 +227,7 @@ export const HomeSections = memo(function HomeSections({ overview }: { overview:
               {overview.today.date ? ` · ${formatMonthDay(overview.today.date)}` : ''}
             </div>
             <h1 className="tv-hero__title">{todayLabel}</h1>
-            <div className="tv-hero__meta">
-              {todayAll.length} 张照片和视频
-            </div>
+            <div className="tv-hero__meta">{todayAll.length} 张照片和视频</div>
             <div className="tv-hero__actions">
               <button
                 type="button"
@@ -367,11 +380,7 @@ export const HomeSections = memo(function HomeSections({ overview }: { overview:
       </div>
 
       {watchOpen && hasToday && (
-        <WatchTogether
-          title={todayLabel}
-          items={todayAll}
-          onClose={() => setWatchOpen(false)}
-        />
+        <WatchTogether title={todayLabel} items={todayAll} onClose={() => setWatchOpen(false)} />
       )}
     </div>
   )

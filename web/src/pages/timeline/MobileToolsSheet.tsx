@@ -14,11 +14,7 @@ import { DisplaySettingsContent } from '../../components/DisplaySettings'
 import { Sheet } from '../../components/ui/Sheet'
 import type { Direction } from '../../hooks/useInfiniteFeed'
 import type { CompactLevel, GridStyle } from './layout'
-import {
-  COMPACT_OPTIONS,
-  GRID_STYLE_OPTIONS,
-  type MobileCols,
-} from './preferences'
+import { COMPACT_OPTIONS, GRID_STYLE_OPTIONS, type MobileCols } from './preferences'
 
 interface MobileToolsSheetProps {
   open: boolean

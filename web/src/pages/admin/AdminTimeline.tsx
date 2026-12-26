@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { apiUrl } from '../../api/client'
 import { adminApi } from '../../api/admin'
+import { apiUrl } from '../../api/client'
 import { mediaApi } from '../../api/media'
 import type { AdminPostSummary, MediaItem } from '../../api/types'
-import { dayKey, dayLabel } from '../../format'
 import { formatDuration } from '../../components/MediaCard'
+import { dayKey, dayLabel } from '../../format'
 
 interface Props {
   password: string
@@ -137,7 +137,8 @@ export function AdminTimeline({ password, targetPost, onCancelTarget, onOpenPost
       {targetPost && (
         <div className="admin-banner glass">
           <span>
-            正在给《{targetPost.title || '未命名草稿'}》追加媒体：点选下面的图片（按点选顺序排到末尾）
+            正在给《{targetPost.title || '未命名草稿'}
+            》追加媒体：点选下面的图片（按点选顺序排到末尾）
           </span>
           <button type="button" className="link-btn" onClick={onCancelTarget}>
             取消
@@ -180,7 +181,9 @@ export function AdminTimeline({ password, targetPost, onCancelTarget, onOpenPost
                         </span>
                       )}
                       {item.kind === 'video' && (
-                        <span className="media-card__badge">{formatDuration(item.duration_ms)}</span>
+                        <span className="media-card__badge">
+                          {formatDuration(item.duration_ms)}
+                        </span>
                       )}
                     </button>
                   </div>
@@ -201,12 +204,22 @@ export function AdminTimeline({ password, targetPost, onCancelTarget, onOpenPost
           </span>
           <div className="timeline-bar__actions">
             {targetPost ? (
-              <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void appendToTarget()}>
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={busy}
+                onClick={() => void appendToTarget()}
+              >
                 追加到《{targetPost.title || '未命名草稿'}》
               </button>
             ) : (
               <>
-                <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void createDraft()}>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  disabled={busy}
+                  onClick={() => void createDraft()}
+                >
                   新建草稿帖
                 </button>
                 {drafts.length > 0 && (

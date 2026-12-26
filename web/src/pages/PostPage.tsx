@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiUrl } from '../api/client'
 import { postApi } from '../api/posts'
 import type { MediaItem, PostDetail } from '../api/types'
-import { formatDateTime, formatTakenRange } from '../format'
-import { WatchTogether } from '../components/WatchTogether'
-import { ViewImage } from '../components/ViewImage'
 import { AmbientBackdrop } from '../components/AmbientBackdrop'
-import { VideoPlayer } from '../components/VideoPlayer'
-import { MediaErrorPanel, MediaLoader } from '../components/MediaState'
-import { InteractionPanel } from '../components/InteractionPanel'
 import { BackButton } from '../components/IconButtons'
-import { useViewUrl } from '../hooks/useViewUrl'
+import { InteractionPanel } from '../components/InteractionPanel'
+import { MediaErrorPanel, MediaLoader } from '../components/MediaState'
+import { VideoPlayer } from '../components/VideoPlayer'
+import { ViewImage } from '../components/ViewImage'
+import { WatchTogether } from '../components/WatchTogether'
+import { formatDateTime, formatTakenRange } from '../format'
 import { useScrollRestoration } from '../hooks/useScrollRestoration'
+import { useViewUrl } from '../hooks/useViewUrl'
 
 function PostVideo({ item }: { item: MediaItem }) {
   const view = useViewUrl(item)
@@ -40,9 +40,7 @@ function PostVideo({ item }: { item: MediaItem }) {
       >
         <MediaLoader
           label={
-            typeof view.progress === 'number'
-              ? `正在准备视频… ${view.progress}%`
-              : '正在准备视频…'
+            typeof view.progress === 'number' ? `正在准备视频… ${view.progress}%` : '正在准备视频…'
           }
         />
       </div>
@@ -78,7 +76,8 @@ export function PostPage() {
     setPost(null)
     setError(null)
     window.scrollTo?.(0, 0)
-    postApi.detail(Number(id))
+    postApi
+      .detail(Number(id))
       .then((d) => {
         if (!cancelled) setPost(d)
       })
@@ -94,9 +93,7 @@ export function PostPage() {
 
   return (
     <div className="timeline">
-      <AmbientBackdrop
-        src={post?.media[0]?.thumb_url ? apiUrl(post.media[0].thumb_url) : null}
-      />
+      <AmbientBackdrop src={post?.media[0]?.thumb_url ? apiUrl(post.media[0].thumb_url) : null} />
       <header className="topbar">
         <BackButton onClick={() => navigate(-1)} />
         <div className="topbar__spacer" />
@@ -158,7 +155,11 @@ export function PostPage() {
       </div>
 
       {watching && post && (
-        <WatchTogether title={post.title || '一起看'} items={post.media} onClose={() => setWatching(false)} />
+        <WatchTogether
+          title={post.title || '一起看'}
+          items={post.media}
+          onClose={() => setWatching(false)}
+        />
       )}
     </div>
   )

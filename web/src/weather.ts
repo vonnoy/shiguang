@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from 'react'
  * 可通过 registerWeatherProvider 接入异步天气源，启动时及之后每 30 分钟刷新一次。
  */
 
-export type Weather = 'sunny' | 'cloudy' | 'rainy' | 'thunder' | 'snowy' | 'foggy' | 'sunset' | 'starry'
+export type Weather =
+  'sunny' | 'cloudy' | 'rainy' | 'thunder' | 'snowy' | 'foggy' | 'sunset' | 'starry'
 
 export const WEATHERS: Weather[] = [
   'sunny',

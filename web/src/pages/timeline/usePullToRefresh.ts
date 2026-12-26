@@ -3,7 +3,7 @@
 // 拆成 Hook 的原因：Timeline 组件里原本用 4 个 ref/state + 3 个 touch 回调完成这件事，
 // 分散在 30 多行代码里；收拢成一个 Hook 后，组件只需要把 onTouchStart/Move/End 绑到滚动容器上，
 // 并把 pull 值拿去渲染下拉指示器。
-import { useRef, useState, type RefObject, type TouchEvent } from 'react'
+import { type RefObject, type TouchEvent, useRef, useState } from 'react'
 
 /** 松手时下拉距离超过这个像素值才真正触发刷新 */
 export const PULL_READY_PX = 54

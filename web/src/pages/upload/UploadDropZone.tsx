@@ -74,7 +74,9 @@ export function UploadDropZone({
       </div>
 
       <div className="upload-actions">
-        <label className={`btn btn--primary upload-btn upload-btn--main ${busy ? 'is-disabled' : ''}`}>
+        <label
+          className={`btn btn--primary upload-btn upload-btn--main ${busy ? 'is-disabled' : ''}`}
+        >
           <Images size={17} strokeWidth={2} aria-hidden="true" />
           <span>选择照片和视频</span>
           <input
@@ -158,7 +160,9 @@ export function UploadDropZone({
       )}
       {isIOS && (
         <div className="upload-drop__hint upload-drop__hint--ios">
-          iPhone：点「选择照片和视频」后在系统菜单选「照片图库」可多选；想保留原始 HEIC 或避免转换卡顿，可在相册选择器右上角「选项 → 格式」选「当前」。录像请点「录像」再选「拍照或录像」，保留原始画质。
+          iPhone：点「选择照片和视频」后在系统菜单选「照片图库」可多选；想保留原始 HEIC
+          或避免转换卡顿，可在相册选择器右上角「选项 →
+          格式」选「当前」。录像请点「录像」再选「拍照或录像」，保留原始画质。
         </div>
       )}
     </section>
