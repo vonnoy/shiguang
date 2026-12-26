@@ -1,17 +1,28 @@
 // 播放器状态与交互逻辑 hook（由 VideoPlayerImpl 消费）。
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { enterVideoFullscreen } from '../../fullscreen'
+//
+// 本文件是对外的「门面」：外部只调用 useVideoPlayer(props)，拿到一个扁平的大对象
+// （返回结构是 VideoPlayerImpl 的契约，保持不变）。
+//
+// 内部按关注点拆成 5 个子 Hook（都在本目录），调用顺序即依赖顺序：
+//   1. useUiVisibility      控制层自动隐藏 / 唤醒计时
+//   2. usePlaybackControls  播放 / 暂停、音量、静音、倍速、seek（依赖 1 的 wakeControls）
+//   3. useProgressBar       进度条拖拽与悬停时间预览（依赖 2 的 seekTo）
+//   4. useFullscreenPip     全屏与画中画
+//   5. usePlayerGestures    根节点点击 / 双击快进 / 键盘快捷键（依赖 1/2/4）
+// 本文件自己负责「加载与时间镜像」：duration / currentTime / buffered / waiting / failed、换源重置。
+//
+// 几个 ref 的分工（ref 不触发渲染，适合保存「随时要读、但变了不需要重画」的东西）：
+//   - rootRef / videoRef / progressRef：三个 DOM 节点的引用；
+//   - interactingRef / draggingRef：自动隐藏逻辑要读的「当前是否交互中 / 是否在拖进度条」；
+//   - onEndedRef：父组件回调的最新值，避免 <video> 事件里拿到旧闭包。
+import { useEffect, useRef, useState } from 'react'
 import type { VideoPlayerProps } from './types'
-import {
-  PIP_SUPPORTED,
-  SPEEDS,
-  HIDE_DELAY_MS,
-  DOUBLE_TAP_MS,
-  SEEK_STEP,
-  DOUBLE_TAP_SEEK,
-  clamp,
-  isIOS,
-} from './types'
+import { clamp, isIOS } from './types'
+import { useFullscreenPip } from './useFullscreenPip'
+import { usePlaybackControls } from './usePlaybackControls'
+import { usePlayerGestures } from './usePlayerGestures'
+import { useProgressBar } from './useProgressBar'
+import { useUiVisibility } from './useUiVisibility'
 
 export function useVideoPlayer(props: VideoPlayerProps) {
   const {
@@ -30,178 +41,103 @@ export function useVideoPlayer(props: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const progressRef = useRef<HTMLDivElement>(null)
 
-  const [playing, setPlaying] = useState(false)
-  const [mutedState, setMutedState] = useState(Boolean(muted))
-  const [volume, setVolume] = useState(() => clamp(initialVolume, 0, 1))
+  // 加载状态与时间镜像
   const [duration, setDuration] = useState(0)
   const [currentTime, setCurrentTime] = useState(0)
   const [buffered, setBuffered] = useState(0)
   const [waiting, setWaiting] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [rate, setRate] = useState(defaultPlaybackRate)
-  const [dragging, setDragging] = useState(false)
-  const [dragTime, setDragTime] = useState<number | null>(null)
-  const [hoverTime, setHoverTime] = useState<number | null>(null)
-  const [uiVisible, setUiVisible] = useState(true)
-  const [fullscreen, setFullscreen] = useState(false)
-  const [pipActive, setPipActive] = useState(false)
-  const [seekHint, setSeekHint] = useState<{ dir: 'back' | 'forward'; key: number } | null>(null)
 
-  const lastVolumeRef = useRef(initialVolume > 0 ? initialVolume : 1)
-  const hideTimerRef = useRef<number | undefined>(undefined)
-  const hintTimerRef = useRef<number | undefined>(undefined)
-  const interactingRef = useRef(false)
+  // 跨子 Hook 共享的两个标志（用 ref：写它不触发渲染，读到的永远是最新值）
   const draggingRef = useRef(false)
-  const tapRef = useRef<{ x: number; y: number; t: number; timer?: number } | null>(null)
-  const lastTapRef = useRef<{ x: number; y: number; t: number } | null>(null)
-  const pointerDownRef = useRef<{ x: number; y: number; t: number } | null>(null)
-
+  const interactingRef = useRef(false)
   const onEndedRef = useRef(onEnded)
-  const onPlayingChangeRef = useRef(onPlayingChange)
   onEndedRef.current = onEnded
-  onPlayingChangeRef.current = onPlayingChange
 
-  const showSeekHint = useCallback((dir: 'back' | 'forward') => {
-    setSeekHint({ dir, key: Date.now() })
-    if (hintTimerRef.current !== undefined) window.clearTimeout(hintTimerRef.current)
-    hintTimerRef.current = window.setTimeout(() => setSeekHint(null), 650)
-  }, [])
+  // 1) 控制层显隐计时
+  const { uiVisible, setUiVisible, scheduleHide, cancelHide, wakeControls } = useUiVisibility({
+    videoRef,
+    draggingRef,
+    interactingRef,
+  })
 
-  const scheduleHide = useCallback((delay = HIDE_DELAY_MS) => {
-    if (hideTimerRef.current !== undefined) window.clearTimeout(hideTimerRef.current)
-    hideTimerRef.current = window.setTimeout(() => {
-      const v = videoRef.current
-      if (v && !v.paused && !v.ended && !interactingRef.current && !draggingRef.current) {
-        setUiVisible(false)
-      }
-    }, delay)
-  }, [])
+  // 2) 播放 / 暂停 / 音量 / 静音 / 倍速 / seek
+  const {
+    playing,
+    mutedState,
+    volume,
+    rate,
+    lastVolumeRef,
+    togglePlay,
+    seekTo,
+    seekRelative,
+    toggleMute,
+    changeVolume,
+    cycleSpeed,
+    syncPlayState,
+    setMutedState,
+    setVolume,
+    setRate,
+  } = usePlaybackControls({
+    videoRef,
+    wakeControls,
+    setCurrentTime,
+    setFailed,
+    src,
+    paused,
+    muted,
+    initialVolume,
+    defaultPlaybackRate,
+    onPlayingChange,
+  })
 
-  const wakeControls = useCallback(() => {
-    setUiVisible(true)
-    if (!interactingRef.current) scheduleHide()
-  }, [scheduleHide])
+  // 3) 进度条拖拽与悬停预览
+  const {
+    dragging,
+    dragTime,
+    hoverTime,
+    setDragTime,
+    setHoverTime,
+    onProgressDown,
+    onProgressMove,
+    finishProgress,
+  } = useProgressBar({ progressRef, draggingRef, duration, seekTo, wakeControls })
 
-  const togglePlay = useCallback(() => {
-    const v = videoRef.current
-    if (!v) return
-    if (v.paused || v.ended) {
-      setFailed(false)
-      void v.play().catch(() => {})
-    } else {
-      v.pause()
+  // 4) 全屏与画中画
+  const { fullscreen, pipActive, toggleFullscreen, togglePip } = useFullscreenPip({
+    videoRef,
+    rootRef,
+  })
+
+  // 5) 画面点击 / 双击 / 键盘快捷键
+  const { seekHint, setSeekHint, onRootPointerDown, onRootPointerUp, onRootKeyDown, pointerDownRef } =
+    usePlayerGestures({
+      rootRef,
+      videoRef,
+      controls,
+      keyboard,
+      volume,
+      togglePlay,
+      seekRelative,
+      changeVolume,
+      toggleMute,
+      toggleFullscreen,
+      togglePip,
+      scheduleHide,
+      setUiVisible,
+    })
+
+  // 播放中自动隐藏控制层；暂停时清掉计时并强制显示
+  useEffect(() => {
+    if (uiVisible && playing && !dragging) scheduleHide()
+    if (!playing) {
+      cancelHide()
+      setUiVisible(true)
     }
-    wakeControls()
-  }, [wakeControls])
+    return () => cancelHide()
+  }, [playing, dragging, uiVisible, scheduleHide, cancelHide, setUiVisible])
 
-  const seekTo = useCallback(
-    (time: number) => {
-      const v = videoRef.current
-      if (!v) return
-      const max = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : time
-      v.currentTime = clamp(time, 0, max)
-      setCurrentTime(v.currentTime)
-    },
-    [],
-  )
-
-  const seekRelative = useCallback(
-    (delta: number) => {
-      const v = videoRef.current
-      if (!v) return
-      seekTo(v.currentTime + delta)
-      wakeControls()
-    },
-    [seekTo, wakeControls],
-  )
-
-  const toggleMute = useCallback(() => {
-    const v = videoRef.current
-    if (!v) return
-    const next = !v.muted
-    v.muted = next
-    if (!next && v.volume === 0) v.volume = lastVolumeRef.current
-    setMutedState(next)
-    wakeControls()
-  }, [wakeControls])
-
-  const changeVolume = useCallback(
-    (value: number) => {
-      const v = videoRef.current
-      if (!v) return
-      const next = clamp(value, 0, 1)
-      v.volume = next
-      v.muted = next === 0
-      if (next > 0) lastVolumeRef.current = next
-      setVolume(next)
-      setMutedState(next === 0)
-      wakeControls()
-    },
-    [wakeControls],
-  )
-
-  const cycleSpeed = useCallback(() => {
-    const v = videoRef.current
-    if (!v) return
-    const idx = SPEEDS.indexOf(rate)
-    const next = SPEEDS[(idx + 1) % SPEEDS.length] ?? 1
-    setRate(next)
-    v.playbackRate = next
-    wakeControls()
-  }, [rate, wakeControls])
-
-  const toggleFullscreen = useCallback(() => {
-    const v = videoRef.current
-    const root = rootRef.current
-    if (!v) return
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => {})
-      return
-    }
-    void enterVideoFullscreen(v, root)
-  }, [])
-
-  const togglePip = useCallback(async () => {
-    const v = videoRef.current
-    if (!v || !PIP_SUPPORTED) return
-    try {
-      if (document.pictureInPictureElement) await document.exitPictureInPicture()
-      else await v.requestPictureInPicture()
-    } catch {
-      // 浏览器拒绝时忽略
-    }
-  }, [])
-
-  // 受控 paused / muted 与倍速、音量同步
-  useEffect(() => {
-    const v = videoRef.current
-    if (!v || paused === undefined) return
-    if (paused) v.pause()
-    else void v.play().catch(() => {})
-  }, [paused])
-
-  useEffect(() => {
-    const v = videoRef.current
-    if (!v || muted === undefined) return
-    v.muted = muted
-    setMutedState(muted)
-  }, [muted])
-
-  useEffect(() => {
-    const v = videoRef.current
-    if (!v) return
-    v.playbackRate = rate
-  }, [rate])
-
-  useEffect(() => {
-    const v = videoRef.current
-    if (!v) return
-    v.volume = clamp(initialVolume, 0, 1)
-    // 仅在挂载/换源时应用初始音量
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src])
-
-  // src 变化时重置播放状态
+  // 换源时重置所有播放相关状态
   useEffect(() => {
     setFailed(false)
     setWaiting(false)
@@ -211,43 +147,11 @@ export function useVideoPlayer(props: VideoPlayerProps) {
     setDragTime(null)
     setHoverTime(null)
     setSeekHint(null)
+    // 只在 src 变化时重置（setState 函数本身是稳定的）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src])
 
-  useEffect(() => {
-    if (uiVisible && playing && !dragging) scheduleHide()
-    if (!playing) {
-      if (hideTimerRef.current !== undefined) window.clearTimeout(hideTimerRef.current)
-      setUiVisible(true)
-    }
-    return () => {
-      if (hideTimerRef.current !== undefined) window.clearTimeout(hideTimerRef.current)
-    }
-  }, [playing, dragging, uiVisible, scheduleHide])
-
-  useEffect(() => {
-    const v = videoRef.current
-    if (!v) return
-    const onEnter = () => setPipActive(true)
-    const onLeave = () => setPipActive(false)
-    v.addEventListener('enterpictureinpicture', onEnter)
-    v.addEventListener('leavepictureinpicture', onLeave)
-    return () => {
-      v.removeEventListener('enterpictureinpicture', onEnter)
-      v.removeEventListener('leavepictureinpicture', onLeave)
-    }
-  }, [])
-
-  useEffect(() => {
-    const onFs = () => setFullscreen(document.fullscreenElement === rootRef.current)
-    document.addEventListener('fullscreenchange', onFs)
-    return () => {
-      document.removeEventListener('fullscreenchange', onFs)
-      if (hideTimerRef.current !== undefined) window.clearTimeout(hideTimerRef.current)
-      if (hintTimerRef.current !== undefined) window.clearTimeout(hintTimerRef.current)
-      if (tapRef.current?.timer !== undefined) window.clearTimeout(tapRef.current.timer)
-    }
-  }, [])
-
+  /** 从 <video>.buffered 里取最远已缓冲位置（浏览器可能给出多个不连续区间） */
   const updateBuffered = () => {
     const v = videoRef.current
     if (!v) return
@@ -256,167 +160,9 @@ export function useVideoPlayer(props: VideoPlayerProps) {
     setBuffered(end)
   }
 
-  const syncPlayState = (value: boolean) => {
-    setPlaying(value)
-    onPlayingChangeRef.current?.(value)
-  }
-
-  // 进度条：点击/拖动 seek，悬停显示时间预览
-  const timeFromPointer = (clientX: number): number => {
-    const el = progressRef.current
-    if (!el) return 0
-    const rect = el.getBoundingClientRect()
-    if (rect.width <= 0 || duration <= 0) return 0
-    return clamp(((clientX - rect.left) / rect.width) * duration, 0, duration)
-  }
-
-  const onProgressDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (duration <= 0) return
-    e.stopPropagation()
-    e.preventDefault()
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId)
-    } catch {
-      // ignore
-    }
-    draggingRef.current = true
-    setDragging(true)
-    const t = timeFromPointer(e.clientX)
-    setDragTime(t)
-    setHoverTime(t)
-  }
-
-  const onProgressMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (duration <= 0) return
-    const t = timeFromPointer(e.clientX)
-    if (draggingRef.current) {
-      setDragTime(t)
-      setHoverTime(t)
-    } else {
-      setHoverTime(t)
-    }
-  }
-
-  const finishProgress = (e: React.PointerEvent<HTMLDivElement>, commit: boolean) => {
-    if (!draggingRef.current) return
-    const t = timeFromPointer(e.clientX)
-    draggingRef.current = false
-    setDragging(false)
-    if (commit) {
-      seekTo(t)
-      wakeControls()
-    }
-    setDragTime(null)
-    if (e.pointerType !== 'mouse') setHoverTime(null)
-  }
-
-  const onRootPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!controls) return
-    e.stopPropagation()
-    const target = e.target as HTMLElement | null
-    if (target?.closest('.vp__controls, button, input, a, select, textarea')) return
-    if (e.pointerType === 'mouse') rootRef.current?.focus({ preventScroll: true })
-    pointerDownRef.current = { x: e.clientX, y: e.clientY, t: performance.now() }
-  }
-
-  const onRootPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!controls) return
-    e.stopPropagation()
-    const target = e.target as HTMLElement | null
-    if (target?.closest('.vp__controls, button, input, a, select, textarea')) return
-    const down = pointerDownRef.current
-    pointerDownRef.current = null
-    if (!down) return
-    const dx = e.clientX - down.x
-    const dy = e.clientY - down.y
-    const dt = performance.now() - down.t
-    if (Math.abs(dx) > 10 || Math.abs(dy) > 10 || dt > 450) return
-
-    if (e.pointerType === 'mouse') {
-      togglePlay()
-      return
-    }
-
-    // 触摸：单指轻点显示/隐藏控制层；双击左右快退/快进 10 秒，双击中间播放/暂停
-    const now = performance.now()
-    const last = lastTapRef.current
-    const isDouble =
-      last !== null && now - last.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 48
-    if (isDouble) {
-      if (tapRef.current?.timer !== undefined) window.clearTimeout(tapRef.current.timer)
-      tapRef.current = null
-      lastTapRef.current = null
-      const root = rootRef.current
-      const rect = root?.getBoundingClientRect()
-      const ratio = rect && rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5
-      if (ratio < 0.35) {
-        seekRelative(-DOUBLE_TAP_SEEK)
-        showSeekHint('back')
-      } else if (ratio > 0.65) {
-        seekRelative(DOUBLE_TAP_SEEK)
-        showSeekHint('forward')
-      } else {
-        togglePlay()
-      }
-      return
-    }
-    lastTapRef.current = { x: e.clientX, y: e.clientY, t: now }
-    if (tapRef.current?.timer !== undefined) window.clearTimeout(tapRef.current.timer)
-    tapRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      t: now,
-      timer: window.setTimeout(() => {
-        tapRef.current = null
-        lastTapRef.current = null
-        setUiVisible((visible) => {
-          const next = !visible
-          if (next) scheduleHide()
-          return next
-        })
-      }, 280),
-    }
-  }
-
-  const onRootKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!keyboard) return
-    const target = e.target as HTMLElement | null
-    const inInput = target?.closest('input, textarea, select')
-    const inButton = target?.closest('button, a')
-    const key = e.key
-    const handle = (fn: () => void) => {
-      e.preventDefault()
-      e.stopPropagation()
-      fn()
-    }
-    if (key === ' ' || key === 'k' || key === 'K') {
-      if (inInput) return
-      if (key === ' ' && inButton) return
-      handle(togglePlay)
-    } else if (key === 'ArrowLeft') {
-      if (inInput) return
-      handle(() => seekRelative(-SEEK_STEP))
-    } else if (key === 'ArrowRight') {
-      if (inInput) return
-      handle(() => seekRelative(SEEK_STEP))
-    } else if (key === 'ArrowUp') {
-      if (inInput) return
-      handle(() => changeVolume((videoRef.current?.volume ?? volume) + 0.1))
-    } else if (key === 'ArrowDown') {
-      if (inInput) return
-      handle(() => changeVolume((videoRef.current?.volume ?? volume) - 0.1))
-    } else if (key === 'm' || key === 'M') {
-      if (inInput) return
-      handle(toggleMute)
-    } else if (key === 'f' || key === 'F') {
-      handle(toggleFullscreen)
-    } else if (key === 'p' || key === 'P') {
-      if (inInput) return
-      handle(() => void togglePip())
-    }
-  }
-
+  // ---- 以下都是给 VideoPlayerImpl 渲染用的派生值 ----
   const ios = isIOS()
+  // 拖动中显示拖动位置的时间，否则显示真实播放时间
   const displayTime = dragTime ?? currentTime
   const progressRatio = duration > 0 ? clamp(displayTime / duration, 0, 1) : 0
   const bufferedRatio = duration > 0 ? clamp(buffered / duration, 0, 1) : 0

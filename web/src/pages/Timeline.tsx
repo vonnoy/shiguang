@@ -1,4 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+// 首页时间轴：混合流（媒体 + 帖子）+ 首页聚合 + 虚拟滚动 + 多选/隐藏 + 年月跳转 + 搜索。
+//
+// 为了好读，这个组件按「关注点」拆成了几个同目录的小模块：
+//   - timeline/layout.ts            纯布局计算：屏幕宽度 → 列数 / 格子尺寸 / 虚拟滚动行切分（有单测）
+//   - timeline/preferences.ts       视图偏好：localStorage 读写 + 选项文案（密度 / 样式 / 挡位）
+//   - timeline/DensityPopover.tsx   桌面端「网格布局」弹层（受控展示组件）
+//   - timeline/MobileToolsSheet.tsx 手机端「更多工具」抽屉（受控展示组件）
+//   - timeline/useMediaSelection.ts 多选与批量操作（自定义 Hook）
+//   - timeline/usePullToRefresh.ts  手机下拉刷新手势（自定义 Hook）
+//   - timeline/ArchivePanel.tsx     年月跳转面板
+//
+// 本文件只保留「编排」：读 URL 参数 → 拉数据 → 算布局 → 组装 JSX。
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -7,7 +19,6 @@ import {
   Bookmark,
   CalendarDays,
   Check,
-  ChevronRight,
   Download,
   EyeOff,
   Grid2x2,
@@ -19,9 +30,7 @@ import {
   X,
 } from 'lucide-react'
 import { discoverApi } from '../api/discover'
-import { interactionApi } from '../api/interactions'
-import { mediaApi } from '../api/media'
-import type { ArchiveYear, MediaItem } from '../api/types'
+import type { ArchiveYear } from '../api/types'
 import { useInfiniteFeed } from '../hooks/useInfiniteFeed'
 import { useScrollRestoration } from '../hooks/useScrollRestoration'
 import { useHome } from '../hooks/useHome'
@@ -31,16 +40,14 @@ import { PostTile } from '../components/PostTile'
 import { HomeSections } from '../components/HomeSections'
 import { SearchOverlay } from '../components/SearchOverlay'
 import { BrandMark } from '../components/BrandMark'
-import { DisplaySettingsButton, DisplaySettingsContent } from '../components/DisplaySettings'
+import { DisplaySettingsButton } from '../components/DisplaySettings'
 import { useToast } from '../components/ui/Toast'
-import { Sheet } from '../components/ui/Sheet'
 import {
   buildRows,
   compactColumns,
   compactLayout,
   densityLayout,
   layoutFor,
-  COMPACT_LEVELS,
   HOME_ESTIMATE,
   type CompactLevel,
   type GridDensity,
@@ -48,74 +55,25 @@ import {
   type Row,
 } from './timeline/layout'
 import { ArchivePanel } from './timeline/ArchivePanel'
+import { DensityPopover } from './timeline/DensityPopover'
+import { MobileToolsSheet } from './timeline/MobileToolsSheet'
+import {
+  COMPACT_OPTIONS,
+  DENSITY_OPTIONS,
+  readCompactLevel,
+  readDensity,
+  readGridStyle,
+  readMobileCols,
+  saveCompactLevel,
+  saveDensity,
+  saveGridStyle,
+  saveMobileCols,
+} from './timeline/preferences'
+import { useMediaSelection } from './timeline/useMediaSelection'
+import { PULL_READY_PX, usePullToRefresh } from './timeline/usePullToRefresh'
 
-const MOBILE_COLS_KEY = 'shiguang.mobileCols'
-const DENSITY_KEY = 'shiguang.gridDensity'
-const GRID_STYLE_KEY = 'shiguang.gridStyle'
-const COMPACT_LEVEL_KEY = 'shiguang.compactLevel'
-
-function readMobileCols(): 2 | 3 {
-  try {
-    return localStorage.getItem(MOBILE_COLS_KEY) === '2' ? 2 : 3
-  } catch {
-    return 3
-  }
-}
-
-const DENSITY_OPTIONS: { id: GridDensity; label: string; hint: string; cells: number }[] = [
-  { id: 'dense', label: '超紧凑', hint: '一屏看更多照片', cells: 8 },
-  { id: 'compact', label: '紧凑', hint: '小尺寸缩略图', cells: 6 },
-  { id: 'comfortable', label: '舒适', hint: '默认均衡尺寸', cells: 4 },
-  { id: 'spacious', label: '宽松', hint: '大图沉浸浏览', cells: 4 },
-]
-
-const GRID_STYLE_OPTIONS: { id: GridStyle; label: string; hint: string }[] = [
-  { id: 'card', label: '卡片画廊', hint: '留白圆角，慢慢欣赏' },
-  { id: 'compact', label: '紧凑相册', hint: '照片紧挨排列，翻找更快' },
-]
-
-const COMPACT_OPTIONS: { id: CompactLevel; label: string; hint: string }[] = [
-  { id: 'large', label: '大图', hint: '缩略图大，一眼看清' },
-  { id: 'medium', label: '标准', hint: '日常浏览' },
-  { id: 'small', label: '小图', hint: '一屏看更多' },
-  { id: 'tiny', label: '超小', hint: '照片多时快速定位' },
-]
-
-/** 弹层里的示意图格子列数（与真实屏宽列数无关，仅用于示意疏密） */
-const COMPACT_PREVIEW_COLS: Record<CompactLevel, number> = {
-  large: 3,
-  medium: 4,
-  small: 5,
-  tiny: 6,
-}
-
-function readDensity(): GridDensity {
-  try {
-    const v = localStorage.getItem(DENSITY_KEY)
-    if (v === 'dense' || v === 'compact' || v === 'comfortable' || v === 'spacious') return v
-  } catch {
-    // ignore
-  }
-  return 'comfortable'
-}
-
-function readGridStyle(): GridStyle {
-  try {
-    return localStorage.getItem(GRID_STYLE_KEY) === 'compact' ? 'compact' : 'card'
-  } catch {
-    return 'card'
-  }
-}
-
-function readCompactLevel(): CompactLevel {
-  try {
-    const v = localStorage.getItem(COMPACT_LEVEL_KEY)
-    if (v && (COMPACT_LEVELS as string[]).includes(v)) return v as CompactLevel
-  } catch {
-    // ignore
-  }
-  return 'large'
-}
+// 「视图偏好」的键名、选项表与读写函数都在 ./timeline/preferences.ts，
+// 「布局计算」在 ./timeline/layout.ts；这里的组件只负责把它们串起来。
 
 export function Timeline() {
   // 帖子详情里"在时间轴中查看"会带 ?focus=media:{id}：从这张媒体开始取流并高亮
@@ -143,8 +101,6 @@ export function Timeline() {
   const [densityOpen, setDensityOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const densityRef = useRef<HTMLDivElement>(null)
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
-  const [selecting, setSelecting] = useState(false)
   const { showToast } = useToast()
 
   // 年月跳转面板的数据延迟到第一次打开时再拉（全表分组统计，不必在首屏就占用请求与数据库）
@@ -279,39 +235,25 @@ export function Timeline() {
     [items, columns, anchorTs, isCompact],
   )
 
+  // 改偏好 = 更新 state（立即重渲染）+ 写 localStorage（刷新后保持）；
+  // 具体键名和容错都在 timeline/preferences.ts。
   const chooseMobileCols = (next: 2 | 3) => {
     setMobileCols(next)
-    try {
-      localStorage.setItem(MOBILE_COLS_KEY, String(next))
-    } catch {
-      // ignore
-    }
+    saveMobileCols(next)
   }
   const toggleMobileCols = () => chooseMobileCols(mobileCols === 3 ? 2 : 3)
   const chooseDensity = (next: GridDensity) => {
     setDensity(next)
     setDensityOpen(false)
-    try {
-      localStorage.setItem(DENSITY_KEY, next)
-    } catch {
-      // ignore
-    }
+    saveDensity(next)
   }
   const chooseGridStyle = (next: GridStyle) => {
     setGridStyle(next)
-    try {
-      localStorage.setItem(GRID_STYLE_KEY, next)
-    } catch {
-      // ignore
-    }
+    saveGridStyle(next)
   }
   const chooseCompactLevel = (next: CompactLevel) => {
     setCompactLevel(next)
-    try {
-      localStorage.setItem(COMPACT_LEVEL_KEY, next)
-    } catch {
-      // ignore
-    }
+    saveCompactLevel(next)
   }
 
   useEffect(() => {
@@ -358,137 +300,19 @@ export function Timeline() {
   }
 
   // ---- 下拉刷新（手机）：滚动到顶部继续下拉超过阈值松手刷新 ----
-  const pullStartRef = useRef<number | null>(null)
-  const [pull, setPull] = useState(0)
-  const refreshingRef = useRef(false)
-  const onTouchStart = (e: React.TouchEvent) => {
-    if (scrollRef.current && scrollRef.current.scrollTop <= 0) {
-      pullStartRef.current = e.touches[0]?.clientY ?? null
-    } else {
-      pullStartRef.current = null
-    }
-  }
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (pullStartRef.current === null) return
-    const dy = (e.touches[0]?.clientY ?? 0) - pullStartRef.current
-    if (dy > 0 && (scrollRef.current?.scrollTop ?? 0) <= 0) {
-      setPull(Math.min(84, dy * 0.45))
-    } else {
-      setPull(0)
-    }
-  }
-  const onTouchEnd = () => {
-    const trigger = pull > 54 && !refreshingRef.current
-    pullStartRef.current = null
-    setPull(0)
-    if (trigger) {
-      refreshingRef.current = true
+  // 手势状态（按下位置 / 下拉距离 / 冷却）都封装在 usePullToRefresh 里，这里只提供刷新动作。
+  const { pull, onTouchStart, onTouchMove, onTouchEnd } = usePullToRefresh({
+    scrollRef,
+    onRefresh: () => {
       if (overview) setIngestBase({ date: overview.today_date, count: overview.ingest.count })
       reloadFeed()
       reloadHome()
-      window.setTimeout(() => {
-        refreshingRef.current = false
-      }, 900)
-    }
-  }
+    },
+  })
 
-  // ---- 多选 ----
-  const mediaItemsById = useMemo(() => {
-    const map = new Map<number, MediaItem>()
-    for (const it of items) {
-      if (it.type === 'media') map.set(it.id, it)
-    }
-    return map
-  }, [items])
-
-  const selectionMode = selecting || selectedIds.size > 0
-  // 稳定引用：配合 MediaCard 的 React.memo，翻页追加 / 多选变化时未受影响的卡片不重渲染
-  const enterSelect = useCallback((item: MediaItem) => {
-    setSelecting(true)
-    setSelectedIds((prev) => new Set(prev).add(item.id))
-  }, [])
-  const toggleSelect = useCallback((item: MediaItem) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(item.id)) next.delete(item.id)
-      else next.add(item.id)
-      return next
-    })
-  }, [])
-  const exitSelect = () => {
-    setSelecting(false)
-    setSelectedIds(new Set())
-  }
-  const selectedMedia = () =>
-    Array.from(selectedIds)
-      .map((id) => mediaItemsById.get(id))
-      .filter((x): x is MediaItem => !!x)
-
-  const batchPick = async () => {
-    const list = selectedMedia()
-    if (list.length === 0) return
-    try {
-      const current = new Set((await interactionApi.picks()).map((p) => p.id))
-      const toAdd = list.filter((it) => !current.has(it.id))
-      if (toAdd.length === 0) {
-        showToast('选中的照片都已在家庭片单中')
-      } else {
-        await Promise.all(toAdd.map((it) => interactionApi.togglePick(it.id)))
-        showToast(`已把 ${toAdd.length} 张加入家庭片单`)
-      }
-      exitSelect()
-    } catch (e) {
-      showToast(`加入片单失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
-    }
-  }
-
-  const batchDownload = () => {
-    const list = selectedMedia()
-    if (list.length === 0) return
-    for (const it of list) {
-      const a = document.createElement('a')
-      a.href = it.file_url
-      a.download = `${it.kind === 'video' ? 'video' : 'photo'}-${it.id}`
-      a.rel = 'noopener'
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-    }
-    showToast(`已开始下载 ${list.length} 个原文件`)
-    exitSelect()
-  }
-
-  const batchHide = async () => {
-    const list = selectedMedia()
-    if (list.length === 0) return
-    try {
-      await Promise.all(list.map((it) => mediaApi.hide(it.id, 'private')))
-      exitSelect()
-      reloadFeed()
-      reloadHome()
-      try {
-        navigator.vibrate?.(10)
-      } catch {
-        // ignore
-      }
-      showToast(`已在这台设备上隐藏 ${list.length} 张`, {
-        actionLabel: '撤销',
-        duration: 6500,
-        onAction: async () => {
-          try {
-            await Promise.all(list.map((it) => mediaApi.unhide(it.id)))
-            reloadFeed()
-            reloadHome()
-            showToast('已撤销隐藏')
-          } catch {
-            showToast('撤销失败，请刷新页面重试', { tone: 'danger' })
-          }
-        },
-      })
-    } catch (e) {
-      showToast(`隐藏失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
-    }
-  }
+  // ---- 多选：选中集合 + 批量加片单 / 下载 / 隐藏（逻辑封装在 useMediaSelection）----
+  const { selectionMode, selectedIds, enterSelect, toggleSelect, exitSelect, batchPick, batchDownload, batchHide } =
+    useMediaSelection({ items, reloadFeed, reloadHome, showToast })
 
   const anchorLabel = parsedDate
     ? `${Number(parsedDate.slice(0, 4))}年${Number(parsedDate.slice(5, 7))}月`
@@ -629,85 +453,16 @@ export function Timeline() {
                 )}
               </button>
               {densityOpen && width >= 560 && (
-                <div className="density-pop" role="group" aria-label="网格布局">
-                  <div className="density-pop__title">显示样式</div>
-                  <div className="segmented segmented--sm density-pop__styles" role="group" aria-label="显示样式">
-                    {GRID_STYLE_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className={`segmented__item ${gridStyle === opt.id ? 'is-active' : ''}`}
-                        onClick={() => chooseGridStyle(opt.id)}
-                        aria-pressed={gridStyle === opt.id}
-                        title={opt.hint}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="density-pop__title density-pop__title--row">
-                    <span>{isCompact ? '缩略图大小' : '网格密度'}</span>
-                    {isCompact && <span className="density-pop__meta">每行 {columns} 张</span>}
-                  </div>
-                  {isCompact
-                    ? COMPACT_OPTIONS.map((opt) => {
-                        const cols = compactColumns(width, opt.id)
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={compactLevel === opt.id}
-                            className={`density-option ${compactLevel === opt.id ? 'is-active' : ''}`}
-                            onClick={() => chooseCompactLevel(opt.id)}
-                          >
-                            <span
-                              className={`density-option__preview density-option__preview--album-${opt.id}`}
-                              aria-hidden="true"
-                            >
-                              {Array.from({ length: COMPACT_PREVIEW_COLS[opt.id] * 3 }, (_, i) => (
-                                <i key={i} />
-                              ))}
-                            </span>
-                            <span className="density-option__text">
-                              <span className="density-option__label">{opt.label}</span>
-                              <span className="density-option__hint">
-                                每行 {cols} 张 · {opt.hint}
-                              </span>
-                            </span>
-                            {compactLevel === opt.id && (
-                              <Check size={16} strokeWidth={2.2} className="density-option__check" aria-hidden="true" />
-                            )}
-                          </button>
-                        )
-                      })
-                    : DENSITY_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={density === opt.id}
-                          className={`density-option ${density === opt.id ? 'is-active' : ''}`}
-                          onClick={() => chooseDensity(opt.id)}
-                        >
-                          <span
-                            className={`density-option__preview density-option__preview--${opt.id}`}
-                            aria-hidden="true"
-                          >
-                            {Array.from({ length: opt.cells }, (_, i) => (
-                              <i key={i} />
-                            ))}
-                          </span>
-                          <span className="density-option__text">
-                            <span className="density-option__label">{opt.label}</span>
-                            <span className="density-option__hint">{opt.hint}</span>
-                          </span>
-                          {density === opt.id && (
-                            <Check size={16} strokeWidth={2.2} className="density-option__check" aria-hidden="true" />
-                          )}
-                        </button>
-                      ))}
-                </div>
+                <DensityPopover
+                  width={width}
+                  gridStyle={gridStyle}
+                  density={density}
+                  compactLevel={compactLevel}
+                  columns={columns}
+                  onChooseGridStyle={chooseGridStyle}
+                  onChooseDensity={chooseDensity}
+                  onChooseCompactLevel={chooseCompactLevel}
+                />
               )}
             </div>
             <button
@@ -750,132 +505,25 @@ export function Timeline() {
           />
         )}
 
-        <Sheet
+        <MobileToolsSheet
           open={toolsOpen}
           onClose={() => setToolsOpen(false)}
-          title="更多"
-          subtitle="视图、排序与外观"
-          className="mobile-tools"
-        >
-          <div className="display-settings__section">
-            <button
-              type="button"
-              className="setting-row mobile-tools__jump"
-              onClick={() => {
-                setToolsOpen(false)
-                setArchiveOpen(true)
-              }}
-            >
-              <span className="setting-row__icon" aria-hidden="true">
-                <CalendarDays size={19} strokeWidth={1.8} />
-              </span>
-              <span className="setting-row__text">
-                <span className="setting-row__title">按年月跳转</span>
-                <span className="setting-row__desc">
-                  {parsedDate ? `当前：${anchorLabel}，点击切换` : '选择年月回到那段时光'}
-                </span>
-              </span>
-              <ChevronRight className="setting-row__chevron" size={17} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="display-settings__section">
-            <div className="display-settings__label">显示样式</div>
-            <div className="segmented" role="group" aria-label="显示样式">
-              {GRID_STYLE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`segmented__item ${gridStyle === opt.id ? 'is-active' : ''}`}
-                  onClick={() => chooseGridStyle(opt.id)}
-                  aria-pressed={gridStyle === opt.id}
-                >
-                  {opt.id === 'compact' ? (
-                    <Grid3x3 size={16} strokeWidth={1.8} />
-                  ) : (
-                    <Grid2x2 size={16} strokeWidth={1.8} />
-                  )}
-                  <span>{opt.label}</span>
-                </button>
-              ))}
-            </div>
-            <p className="display-settings__hint">
-              {GRID_STYLE_OPTIONS.find((o) => o.id === gridStyle)?.hint}
-            </p>
-          </div>
-
-          {isCompact ? (
-            <div className="display-settings__section">
-              <div className="display-settings__label">缩略图大小</div>
-              <div className="segmented" role="group" aria-label="缩略图大小">
-                {COMPACT_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`segmented__item ${compactLevel === opt.id ? 'is-active' : ''}`}
-                    onClick={() => chooseCompactLevel(opt.id)}
-                    aria-pressed={compactLevel === opt.id}
-                  >
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="display-settings__hint">
-                照片紧挨排列，当前每行 {columns} 张；照片多了选「小图」或「超小」找起来更快。
-              </p>
-            </div>
-          ) : (
-            <div className="display-settings__section">
-              <div className="display-settings__label">网格布局</div>
-              <div className="segmented" role="group" aria-label="每行缩略图数量">
-                <button
-                  type="button"
-                  className={`segmented__item ${mobileCols === 2 ? 'is-active' : ''}`}
-                  onClick={() => chooseMobileCols(2)}
-                  aria-pressed={mobileCols === 2}
-                >
-                  <Grid2x2 size={16} strokeWidth={1.8} />
-                  <span>2 列大图</span>
-                </button>
-                <button
-                  type="button"
-                  className={`segmented__item ${mobileCols === 3 ? 'is-active' : ''}`}
-                  onClick={() => chooseMobileCols(3)}
-                  aria-pressed={mobileCols === 3}
-                >
-                  <Grid3x3 size={16} strokeWidth={1.8} />
-                  <span>3 列紧凑</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="display-settings__section">
-            <div className="display-settings__label">排序方向</div>
-            <div className="segmented" role="group" aria-label="排序方向">
-              <button
-                type="button"
-                className={`segmented__item ${direction === 'desc' ? 'is-active' : ''}`}
-                onClick={() => setDirection('desc')}
-                aria-pressed={direction === 'desc'}
-              >
-                <ArrowDownWideNarrow size={16} strokeWidth={1.8} />
-                <span>最新在前</span>
-              </button>
-              <button
-                type="button"
-                className={`segmented__item ${direction === 'asc' ? 'is-active' : ''}`}
-                onClick={() => setDirection('asc')}
-                aria-pressed={direction === 'asc'}
-              >
-                <ArrowUpNarrowWide size={16} strokeWidth={1.8} />
-                <span>最早在前</span>
-              </button>
-            </div>
-          </div>
-
-          <DisplaySettingsContent />
-        </Sheet>
+          parsedDate={parsedDate}
+          anchorLabel={anchorLabel}
+          gridStyle={gridStyle}
+          compactLevel={compactLevel}
+          mobileCols={mobileCols}
+          columns={columns}
+          direction={direction}
+          onOpenArchive={() => {
+            setToolsOpen(false)
+            setArchiveOpen(true)
+          }}
+          onChooseGridStyle={chooseGridStyle}
+          onChooseCompactLevel={chooseCompactLevel}
+          onChooseMobileCols={chooseMobileCols}
+          onSetDirection={setDirection}
+        />
 
         {freshCount > 0 && (
           <button type="button" className="new-media-pill glass" onClick={refreshNew}>
@@ -893,11 +541,11 @@ export function Timeline() {
         >
           {pull > 0 && (
             <div
-              className={`pull-refresh ${pull > 54 ? 'is-ready' : ''}`}
+              className={`pull-refresh ${pull > PULL_READY_PX ? 'is-ready' : ''}`}
               style={{ height: pull, opacity: Math.min(1, pull / 40) }}
               role="status"
             >
-              {pull > 54 ? '松开刷新' : '下拉刷新'}
+              {pull > PULL_READY_PX ? '松开刷新' : '下拉刷新'}
             </div>
           )}
           {initialLoading ? (

@@ -233,6 +233,12 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// 装配全局状态。只在启动时（`bootstrap::lifecycle::build_state`）调用一次；
+    /// 之后每个请求 clone 一份 `AppState`（`Arc` 引用计数 +1，开销很小）。
+    ///
+    /// 不变量：`WebMode::Static` ⇒ `web_dir` 一定为 `Some`——由 `Config::from_env`
+    /// （static 模式解析时校验目录存在）和 `Config::for_test` 共同保证，
+    /// 所以这里用 `expect` 直接断言。这是整个 `src/` 非测试代码里唯一一处 `expect`。
     pub fn new(config: Arc<Config>, pool: SqlitePool) -> Self {
         let web = Arc::new(match config.web_mode {
             WebMode::Static => {

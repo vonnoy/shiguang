@@ -5,7 +5,9 @@ import { BackButton } from '../components/IconButtons'
 import { uploadApi } from '../api/upload'
 import { buildUploadItems, formatBytes, withExtension, type UploadItem } from './upload/transfer'
 import { useUploadQueueContext } from './upload/UploadQueueContext'
-import { UploadAuthGate, UploadDropZone, UploadSections } from './upload/UploadSections'
+import { UploadAuthGate } from './upload/UploadAuthGate'
+import { UploadDropZone } from './upload/UploadDropZone'
+import { UploadSections } from './upload/UploadSections'
 
 /**
  * 多端上传页 `/upload`。

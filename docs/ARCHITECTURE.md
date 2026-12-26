@@ -15,7 +15,7 @@
         │  HTTP 8787 (明文)   HTTPS 8443 (HTTP/1.1 + HTTP/2)   UDP 8443 (HTTP/3/QUIC)
         ▼
 ┌────────────────────────── shiguang（Rust 单二进制）──────────────────────────┐
-│ bootstrap.rs  启动：日志/配置 → 实例锁 → SQLite 检查/迁移 → 后台任务 → 监听   │
+│ bootstrap/    启动：日志/配置 → 实例锁 → SQLite 检查/迁移 → 后台任务 → 监听   │
 │ http/router    /api → api::router；其余 → 内嵌前端(web/dist) + SPA fallback    │
 │ api/          handler：解析参数 → 调 service → 统一信封 {code,message,data}    │
 │ service/      业务：认证 / 上传 / 扫描 / 代理 / 活图 / 备份 / 互动 / 打标…     │
@@ -44,7 +44,7 @@
 
 ## 2. 启动链路
 
-`src/main.rs` 只有入口，`src/bootstrap.rs::run()` 按步骤编排：
+`src/main.rs` 只有入口，`src/bootstrap/mod.rs::run()` 按步骤编排（实现按阶段拆在同目录子模块：`logging` 日志、`lifecycle` 初始化步骤、`servers` HTTPS/HTTP3 与后台服务、`shutdown` 优雅退出）：
 
 `init_tracing → init_crypto → load_config → prepare_data_dir → apply_pending_backup → open_database → build_state → build_app → bind_http → start_extra_servers → serve → shutdown_gracefully`
 
@@ -173,7 +173,7 @@ GET /api/media/42/view
 3. `web/src/api/client.ts`：`apiRequest` 统一 fetch（`cache: 'no-store'`、超时 AbortController、拆信封、抛 `ApiError`；`VITE_API_BASE` 跨域部署时 `credentials: 'include'`）；`apiGet` 并发去重（inflight map）。上传请求不走这里：`api/upload.ts` 全部走 XHR。
 4. `web/src/api/types/`：与后端 `models/` 对应的 TS 类型；`api/*.ts` 按业务域封装。
 5. `web/src/hooks/`：`useInfiniteMedia` / `useInfiniteFeed`（游标分页、取消、去重）、`useViewUrl`（轮询 `/view` 准备状态）、`useCurrentWeather`、`useScrollRestoration`、`useMediaQuery`。
-6. 页面与组件：`pages/Timeline.tsx`（`@tanstack/react-virtual` 虚拟滚动、网格密度、多选、下拉刷新、Hero、内容架）+ `pages/timeline/layout.ts`（纯函数布局，有单测）；`pages/MediaDetail.tsx` + `mediaDetail/usePhotoGestures.ts`（手势状态机）；`components/video/useVideoPlayer.ts`（自研控制条逻辑）；`components/SearchOverlay.tsx`、`pages/timeline/ArchivePanel.tsx`（毛玻璃浮层，Portal 挂 body）；`pages/upload/`（待上传宫格 / 进度环 / 重试 / 队列 Context）。
+6. 页面与组件：`pages/Timeline.tsx`（编排：`@tanstack/react-virtual` 虚拟滚动、Hero、内容架）+ `pages/timeline/`（`layout.ts` 纯函数布局（有单测）、`preferences.ts` 本地视图偏好、`DensityPopover.tsx` / `MobileToolsSheet.tsx` 受控弹层、`useMediaSelection.ts` 多选批量操作、`usePullToRefresh.ts` 下拉刷新、`ArchivePanel.tsx` 年月跳转）；`pages/MediaDetail.tsx` + `mediaDetail/usePhotoGestures.ts`（手势状态机）；`components/video/`（`useVideoPlayer.ts` 门面 + `useUiVisibility` / `usePlaybackControls` / `useProgressBar` / `useFullscreenPip` / `usePlayerGestures` 五个子 Hook，`VideoPlayerImpl.tsx` 纯渲染）；`components/SearchOverlay.tsx`；`pages/upload/`（`UploadPage` + `UploadAuthGate` / `UploadDropZone` / `UploadSections`、待上传宫格 / 进度环 / 重试 / 队列 Context）。
 7. 状态：`theme.tsx`（localStorage + matchMedia + `?theme=` 查询参数 + 写 `<html data-*>`）、`viewer.ts`（设备标识）、`weather.ts` / `weatherProvider.ts`。
 
 **关键实现点**：
@@ -246,15 +246,15 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 想改什么 | 先看这里 |
 | --- | --- |
 | 环境变量 / 部署模式 / 口令校验 | `src/core/config.rs`、`.env.example` |
-| 启动顺序 / 后台任务 / HTTPS 启动 | `src/bootstrap.rs`、`src/main.rs` |
+| 启动顺序 / 后台任务 / HTTPS 启动 | `src/bootstrap/`、`src/main.rs` |
 | 路由表 / 统一响应 / 错误码 | `src/http/router.rs`、`src/api/mod.rs`、`src/api/response.rs`、`src/core/error.rs` |
 | 服务装配（新增 Service 从这里接） | `src/core/state.rs` |
 | 媒体列表 / 详情 / 缩略图 / 原文件 / Range | `src/api/media.rs`、`src/service/media.rs`、`src/repository/media/`、`src/utils/stream.rs` |
-| 上传（流式 / 分片 / 秒传 / 配额） | `src/api/upload.rs`、`src/service/upload/` |
+| 上传（流式 / 分片 / 秒传 / 配额） | `src/api/upload/`（`session` 鉴权 / `direct` 直传 / `chunk` 分片）、`src/service/upload/` |
 | 扫描 / 监听 / 跳过规则 | `src/service/scanner/`、`src/service/watcher.rs` |
 | 缩略图 / 代理 / 活图 | `src/service/thumbnail.rs`、`src/service/proxy/`、`src/service/live/`、`src/client/ffmpeg.rs` |
 | 认证 / 会话 / 限流 / 代理 IP / TLS / HTTP3 | `src/service/auth.rs`、`src/service/rate_limit.rs`、`src/api/admin/mod.rs`、`src/http/{tls,http3,client_ip}.rs` |
-| 后台各页面接口 | `src/api/admin/{tags,auto_tag,collections,posts,data}.rs` |
+| 后台各页面接口 | `src/api/admin/{tags,auto_tag,collections,posts}.rs`、`src/api/admin/data/`（`hidden_trash` / `backups` / `media_health`） |
 | 数据库结构 / 查询 / 迁移 | `migrations/`、`src/repository/` |
 | 备份 / 恢复 | `src/service/backup/{mod,archive,restore}.rs` |
 | 首页时间轴 / 详情 / 上传 / 后台 / TV | `web/src/pages/{Timeline,MediaDetail,UploadPage,Admin,TvPage}.tsx` 及对应子目录 |

@@ -19,8 +19,8 @@
 
 ## 已知技术债
 
-- **CSS 层叠体系**：`web/src/styles/orbit.css` 作为全站最终覆盖层已累积到约 9000 行（含编号小节），`styles/admin.css` 再叠加一层；已识别精确重复约 1.7KB，但大扫除需要独立评估视觉回归。后续方向：按页面 / 组件拆分作用域，逐步移除旧文件中的死规则与 `!important`。
-- **单文件体积**：`styles/orbit.css`（约 240KB）、`pages/Timeline.tsx` 等文件偏大，改动需谨慎回归。
+- **CSS 层叠体系**：`web/src/styles/orbit.css` 作为全站最终覆盖层已累积到约 1.1 万行（含编号小节，文件头已加章节索引），`styles/admin.css` 再叠加一层；已识别精确重复约 1.7KB，但大扫除需要独立评估视觉回归。后续方向：按页面 / 组件拆分作用域，逐步移除旧文件中的死规则与 `!important`。
+- **单文件体积**：`styles/orbit.css`（约 240KB）仍是最大的单体文件，改动需谨慎回归；前端/后端此前偏大的文件（`Timeline.tsx`、`useVideoPlayer.ts`、`UploadSections.tsx`、`DataSections.tsx`、`bootstrap.rs`、`api/upload.rs`、`api/admin/data.rs`、`service/trash.rs`、`core/config.rs`）已按职责拆分并补充注释。
 - **前后端类型手写对齐**：`web/src/api/types/` 与 Rust `models/` 手动同步。
 - **无账号体系**：`X-Viewer-Id` 仅用于设备隐藏与家庭身份；会话保存在内存，重启需重新登录。
 - **第三方外发**：首页语录请求一言 / DummyJSON；TV 天气默认使用浏览器定位请求 Open-Meteo（可在「外观与显示」关闭自动天气）；CSP `connect-src` 只放行这三处。
