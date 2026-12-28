@@ -43,7 +43,7 @@ tokio = { version = "1", features = [
     "signal",          # Ctrl+C / SIGTERM / Windows 控制台事件
 ] }
 tokio-util = { version = "0.7", features = ["io"] } # ReaderStream：流式发送大文件/视频
-tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip", "compression-br"] } # CORS 预留 + 请求日志 + 静态资源压缩
+tower-http = { version = "0.7", features = ["cors", "trace", "compression-gzip", "compression-br"] } # CORS 预留 + 请求日志 + 静态资源压缩
 
 # --- 数据库 ---
 # 只用运行时 sqlx::query* / query_as，不用 query! 编译期检查宏，所以编译不需要 DATABASE_URL。
