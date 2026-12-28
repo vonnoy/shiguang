@@ -15,11 +15,18 @@ use crate::{http3, repository, router, tls};
 pub(super) struct Servers {
     pub(super) handles: Vec<JoinHandle<()>>,
     pub(super) h3_shutdown: Option<tokio::sync::oneshot::Sender<()>>,
+    /// HTTPS 是否实际启动成功（启动横幅展示用）
+    pub(super) https_started: bool,
+    /// HTTP/3 是否实际启动成功（启动横幅展示用）
+    pub(super) http3_started: bool,
+    /// TLS 证书来源描述（启动横幅展示用）
+    pub(super) tls_source: Option<String>,
 }
 
 /// 启动 HTTPS / HTTP3、自动备份调度与数据库周期维护任务。
 pub(super) async fn start_extra_servers(state: &AppState, config: &Config) -> Servers {
-    let (mut handles, h3_shutdown) = start_https(state, config).await;
+    let (mut handles, h3_shutdown, https_started, http3_started, tls_source) =
+        start_https(state, config).await;
     if let Some(handle) = state.services.backup.spawn_scheduler() {
         handles.push(handle);
     }
@@ -27,31 +34,39 @@ pub(super) async fn start_extra_servers(state: &AppState, config: &Config) -> Se
     Servers {
         handles,
         h3_shutdown,
+        https_started,
+        http3_started,
+        tls_source,
     }
 }
 
 /// 启动 HTTPS（TCP：HTTP/1.1 + HTTP/2）与 HTTP/3（UDP）。失败只记录警告，不影响原 HTTP 服务。
 ///
-/// 返回 (后台任务句柄列表, HTTP/3 关闭信号发送端)；HTTPS 端口为 0 时直接返回空。
+/// 返回 (后台任务句柄列表, HTTP/3 关闭信号发送端, HTTPS 是否启动, HTTP/3 是否启动, TLS 来源)；
+/// HTTPS 端口为 0 时直接返回空。
 async fn start_https(
     state: &AppState,
     config: &Config,
 ) -> (
     Vec<JoinHandle<()>>,
     Option<tokio::sync::oneshot::Sender<()>>,
+    bool,
+    bool,
+    Option<String>,
 ) {
     let mut handles = Vec::new();
     if config.https_port == 0 {
-        return (handles, None);
+        return (handles, None, false, false, None);
     }
     let tls_identity = match tls::load_or_generate(config) {
         Ok(identity) => identity,
         Err(err) => {
             tracing::warn!(error = %format!("{err:#}"), "TLS 证书准备失败，HTTPS / HTTP/3 未启动");
-            return (handles, None);
+            return (handles, None, false, false, None);
         }
     };
-    tracing::info!(source = %tls_identity.source, "TLS 证书已加载");
+    let tls_source = tls_identity.source.clone();
+    tracing::debug!(source = %tls_source, "TLS 证书已加载");
 
     // HTTPS 路由比 HTTP 路由多两样：Alt-Svc 响应头（告诉浏览器同端口 UDP 提供 HTTP/3）
     // 和 HttpsRequest 扩展（中间件据此判定请求是直连 HTTPS，用于 HSTS 与真实 IP 解析）。
@@ -59,7 +74,7 @@ async fn start_https(
         Ok(app) => app,
         Err(err) => {
             tracing::warn!(error = %format!("{err:#}"), "构造 HTTPS 路由失败");
-            return (handles, None);
+            return (handles, None, false, false, Some(tls_source));
         }
     };
     // HTTP/3 用同一套路由，克隆一份给 QUIC 监听用
@@ -74,7 +89,7 @@ async fn start_https(
         Ok(cfg) => cfg,
         Err(err) => {
             tracing::warn!(error = %err, "加载 HTTPS TLS 配置失败");
-            return (handles, None);
+            return (handles, None, false, false, Some(tls_source));
         }
     };
 
@@ -89,13 +104,14 @@ async fn start_https(
         }
     });
     handles.push(https_handle);
-    tracing::info!(
+    tracing::debug!(
         port = config.https_port,
         "HTTPS (HTTP/1.1 + HTTP/2) 已启动：https://127.0.0.1:{}/",
         config.https_port
     );
 
     let mut h3_shutdown = None;
+    let mut http3_started = false;
     if config.http3_enabled {
         let (tx, rx) = tokio::sync::oneshot::channel();
         match http3::spawn(
@@ -108,14 +124,15 @@ async fn start_https(
             Ok((local, handle)) => {
                 h3_shutdown = Some(tx);
                 handles.push(handle);
-                tracing::info!(%local, port = config.https_port, "HTTP/3 (QUIC) 已启动，Alt-Svc 已开启");
+                http3_started = true;
+                tracing::debug!(%local, port = config.https_port, "HTTP/3 (QUIC) 已启动，Alt-Svc 已开启");
             }
             Err(err) => {
                 tracing::warn!(error = %format!("{err:#}"), "HTTP/3 启动失败，HTTPS 仍可用");
             }
         }
     }
-    (handles, h3_shutdown)
+    (handles, h3_shutdown, true, http3_started, Some(tls_source))
 }
 
 /// 对外提供 HTTP 服务，直到收到退出信号；返回退出原因。

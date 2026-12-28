@@ -190,7 +190,7 @@ impl ScannerService {
                 st.running = false;
                 st.current = None;
                 st.finished_at = Some(Utc::now().timestamp());
-                tracing::info!(
+                tracing::debug!(
                     total = st.total,
                     added = st.added,
                     updated = st.updated,
@@ -205,7 +205,7 @@ impl ScannerService {
             }
             // 补跑：全量请求优先（覆盖所有路径）；否则把扫描期间攒下的增量路径再跑一轮
             if service.pending_scan.swap(false, Ordering::AcqRel) {
-                tracing::info!("扫描期间有全量请求，补跑一次全量扫描");
+                tracing::debug!("扫描期间有全量请求，补跑一次全量扫描");
                 service.try_start();
             } else {
                 let has_pending = !service
@@ -214,7 +214,7 @@ impl ScannerService {
                     .unwrap_or_else(|e| e.into_inner())
                     .is_empty();
                 if has_pending {
-                    tracing::info!("扫描期间有新变化，补跑一次增量扫描");
+                    tracing::debug!("扫描期间有新变化，补跑一次增量扫描");
                     service.try_start_incremental();
                 }
             }

@@ -111,7 +111,7 @@ impl WatcherService {
             }
         });
 
-        tracing::info!("文件监听已启动：{}", media_dir.display());
+        tracing::debug!("文件监听已启动：{}", media_dir.display());
         Ok(())
     }
 }

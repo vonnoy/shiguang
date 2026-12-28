@@ -204,7 +204,7 @@ impl BackupService {
     /// 定时备份调度：按间隔检查并在到期时自动创建，保留最近 N 份。
     pub fn spawn_scheduler(self: &Arc<Self>) -> Option<tokio::task::JoinHandle<()>> {
         if self.config.backup_interval_hours == 0 {
-            tracing::info!("自动备份已关闭（SHIGUANG_BACKUP_HOURS=0）");
+            tracing::debug!("自动备份已关闭（SHIGUANG_BACKUP_HOURS=0）");
             return None;
         }
         let interval_secs = self.config.backup_interval_hours.saturating_mul(3600);
@@ -262,7 +262,7 @@ pub async fn backup_before_migration(config: &Config, pool: &SqlitePool) -> Resu
         .await
     {
         Ok(_) => {
-            tracing::info!(backup = %target.display(), applied, latest, "升级迁移前已自动备份数据库")
+            tracing::debug!(backup = %target.display(), applied, latest, "升级迁移前已自动备份数据库")
         }
         Err(err) => tracing::warn!(error = %err, "迁移前自动备份失败（继续迁移）"),
     }

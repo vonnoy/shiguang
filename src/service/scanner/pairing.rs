@@ -130,7 +130,7 @@ impl ScannerService {
             }
             used_videos.insert(v.id);
             self.trash_repo.set_live_companion(v.id, photo_id).await?;
-            tracing::info!(
+            tracing::debug!(
                 video_id = v.id,
                 photo_id,
                 "Live Photo 配对：{} ↔ {}",
@@ -203,7 +203,7 @@ impl ScannerService {
             used_photos.insert(photo_id);
             used_videos.insert(v.id);
             self.trash_repo.set_live_companion(v.id, photo_id).await?;
-            tracing::info!(
+            tracing::debug!(
                 video_id = v.id,
                 photo_id,
                 "Live Photo 配对（内容标识）：{}",
@@ -240,7 +240,7 @@ impl ScannerService {
             }
             self.live_service.remove_cached(row.id).await;
             self.media_repo.delete_returning(row.id).await?;
-            tracing::info!(
+            tracing::debug!(
                 media_id = row.id,
                 path = %row.path,
                 "忽略 web/dist 或 web/public 下的图片并移出媒体库"

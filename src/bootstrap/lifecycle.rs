@@ -34,7 +34,7 @@ pub(super) fn load_config() -> anyhow::Result<Config> {
 /// 把「用户最该知道」的启动配置写进日志，并对危险组合给出警告：
 /// intranet 免密暴露公网、public 明文监听所有网卡、只配了可信代理但没走代理等。
 fn log_config_summary(config: &Config) {
-    tracing::info!(
+    tracing::debug!(
         media_dir = %config.media_dir.display(),
         data_dir = %config.data_dir.display(),
         deploy_mode = config.deploy_mode.as_str(),
@@ -58,7 +58,7 @@ fn log_config_summary(config: &Config) {
                 "检测到 SHIGUANG_TRUST_PROXY，但请求仍需经过可信代理转发才会采信 X-Forwarded-*"
             );
         }
-        tracing::info!(
+        tracing::debug!(
             viewer_gate = if config.viewer_password.is_some() {
                 "已开启（浏览端需要访问口令）"
             } else {
@@ -68,8 +68,8 @@ fn log_config_summary(config: &Config) {
         );
     }
     match config.web_mode {
-        WebMode::Embed => tracing::info!("前端资源模式：embed（已编译进可执行文件）"),
-        WebMode::Static => tracing::info!(
+        WebMode::Embed => tracing::debug!("前端资源模式：embed（已编译进可执行文件）"),
+        WebMode::Static => tracing::debug!(
             dir = %config
                 .web_dir
                 .as_ref()
@@ -83,7 +83,7 @@ fn log_config_summary(config: &Config) {
         .as_ref()
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| "未找到（视频不会有缩略图/时长；安装 ffmpeg 后重启即可）".to_string());
-    tracing::info!(ffmpeg = %ffmpeg_desc, "外部工具");
+    tracing::debug!(ffmpeg = %ffmpeg_desc, "外部工具");
 }
 
 /// 准备数据目录：加单实例独占锁 + 检查写权限。
@@ -132,13 +132,13 @@ pub(super) async fn apply_pending_backup(config: &Config) {
         .await
         .context("应用待恢复备份失败")
     {
-        Ok(true) => tracing::info!("已应用待恢复备份"),
+        Ok(true) => tracing::debug!("已应用待恢复备份"),
         Ok(false) => {}
         Err(err) => tracing::error!(error = %format!("{err:#}"), "应用待恢复备份失败"),
     }
     let cleaned_pre = cleanup_old_pre_backups(config);
     if cleaned_pre > 0 {
-        tracing::info!(count = cleaned_pre, "清理旧的迁移/恢复前快照");
+        tracing::debug!(count = cleaned_pre, "清理旧的迁移/恢复前快照");
     }
 }
 
@@ -164,7 +164,7 @@ pub(super) async fn open_database(config: &Config) -> anyhow::Result<SqlitePool>
 async fn check_database(pool: &SqlitePool) -> anyhow::Result<()> {
     match repository::db::quick_check(pool).await {
         Ok(true) => {
-            tracing::info!("数据库完整性检查通过");
+            tracing::debug!("数据库完整性检查通过");
             Ok(())
         }
         Ok(false) => anyhow::bail!(
@@ -178,7 +178,9 @@ async fn check_database(pool: &SqlitePool) -> anyhow::Result<()> {
 
 /// 装配全部业务服务（`AppState::new` 里的 Composition Root），并启动启动期的后台任务：
 /// 残留分片清理、首次扫描、文件监听、回收站定期清理、代理缓存限额。
-pub(super) async fn build_state(config: &Config, pool: SqlitePool) -> AppState {
+///
+/// 返回 `(AppState, watcher_ok)`：文件监听是否启动成功（启动横幅展示用）。
+pub(super) async fn build_state(config: &Config, pool: SqlitePool) -> (AppState, bool) {
     let state = AppState::new(Arc::new(config.clone()), pool);
     state
         .services
@@ -186,12 +188,16 @@ pub(super) async fn build_state(config: &Config, pool: SqlitePool) -> AppState {
         .cleanup_stale_partials(Duration::from_secs(24 * 3600))
         .await;
     state.services.scanner.try_start();
-    if let Err(err) = state.services.watcher.spawn() {
-        tracing::warn!("文件监听启动失败（不影响手动扫描 POST /api/scan）：{err:#}");
-    }
+    let watcher_ok = match state.services.watcher.spawn() {
+        Ok(()) => true,
+        Err(err) => {
+            tracing::warn!("文件监听启动失败（不影响手动扫描 POST /api/scan）：{err:#}");
+            false
+        }
+    };
     state.services.trash.spawn_trash_janitor();
     state.services.proxy.enforce_cache_limit().await;
-    state
+    (state, watcher_ok)
 }
 
 /// 装配 HTTP 路由（/api + 静态前端 + SPA fallback + 安全头 / 压缩 / 追踪中间件）。
@@ -199,21 +205,13 @@ pub(super) fn build_app(state: &AppState) -> anyhow::Result<Router> {
     router::build_router(state.clone()).context("构造路由失败")
 }
 
-/// 绑定并监听 HTTP 端口，打印访问地址。
+/// 绑定并监听 HTTP 端口（启动横幅会打印访问地址）。
 /// 绑定失败（端口被占用 / 无权限）直接中止启动。
 pub(super) async fn bind_http(config: &Config) -> anyhow::Result<TcpListener> {
     let addr = config.bind_addr();
     let listener = TcpListener::bind(addr)
         .await
         .with_context(|| format!("端口 {addr} 绑定失败"))?;
-    let bind_ip = config.bind_ip();
-    if bind_ip.is_unspecified() {
-        tracing::info!(
-            "拾光已启动：http://127.0.0.1:{}/ （绑定 {bind_ip}，局域网用本机 IP 访问）",
-            config.port
-        );
-    } else {
-        tracing::info!("拾光已启动：http://{bind_ip}:{}/", config.port);
-    }
+    tracing::debug!(%addr, "HTTP 端口绑定成功");
     Ok(listener)
 }

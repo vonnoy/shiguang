@@ -120,7 +120,7 @@ pub fn is_current_proxy(row: &MediaRow) -> bool {
 }
 
 /// 同时进行的 ffmpeg 转码上限。
-const PROXY_MAX_CONCURRENCY: usize = 2;
+pub(crate) const PROXY_MAX_CONCURRENCY: usize = 2;
 
 /// 显示代理当前状态（/prepare 接口与前端轮询用）。
 #[derive(Debug, Clone, PartialEq, Eq)]

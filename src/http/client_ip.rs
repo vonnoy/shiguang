@@ -25,6 +25,11 @@ impl TrustedProxies {
         self.entries.is_empty()
     }
 
+    /// 可信代理规则条数（启动横幅展示用）。
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
     /// 解析逗号分隔的 IP / CIDR 列表，例如 `127.0.0.1,172.16.0.0/12,::1`。
     pub fn parse(raw: &str) -> anyhow::Result<Self> {
         let mut entries = Vec::new();

@@ -96,7 +96,7 @@ impl ScannerService {
             let mut st = self.status.lock().unwrap_or_else(|e| e.into_inner());
             st.total = files.len();
         }
-        tracing::info!(
+        tracing::debug!(
             total = files.len(),
             "开始扫描 {}",
             self.config.media_dir.display()
@@ -453,7 +453,7 @@ impl ScannerService {
             let mut st = self.status.lock().unwrap_or_else(|e| e.into_inner());
             st.total = rel_to_path.len();
         }
-        tracing::info!(files = rel_to_path.len(), "开始增量扫描");
+        tracing::debug!(files = rel_to_path.len(), "开始增量扫描");
 
         // 与全量扫描相同的有限并发（3 路）
         const SCAN_CONCURRENCY: usize = 3;

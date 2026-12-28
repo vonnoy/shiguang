@@ -12,20 +12,29 @@ use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt;
 use tracing_subscriber::prelude::*;
 
+/// `SHIGUANG_LOG_FORMAT=json` 是否开启。
+pub(super) fn json_format_enabled() -> bool {
+    std::env::var("SHIGUANG_LOG_FORMAT")
+        .map(|v| v.eq_ignore_ascii_case("json"))
+        .unwrap_or(false)
+}
+
+/// `SHIGUANG_LOG_FILE` 配置的滚动日志文件路径（空 = 仅控制台）。
+pub(super) fn log_file_path() -> Option<PathBuf> {
+    std::env::var("SHIGUANG_LOG_FILE")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+}
+
 /// 初始化日志。返回的 `WorkerGuard` 必须活到进程结束（Drop 时 flush 异步写入的文件日志）；
 /// 只输出到控制台时返回 `None`。
 pub(super) fn init_tracing() -> Option<tracing_appender::non_blocking::WorkerGuard> {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("shiguang=info,tower_http=warn"));
-    let json = std::env::var("SHIGUANG_LOG_FORMAT")
-        .map(|v| v.eq_ignore_ascii_case("json"))
-        .unwrap_or(false);
-    let log_file = std::env::var("SHIGUANG_LOG_FILE")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    if let Some(path) = log_file {
-        let path = PathBuf::from(path);
+    let json = json_format_enabled();
+    if let Some(path) = log_file_path() {
         // 没有父目录（例如只写了文件名）时落在当前目录
         let dir = path
             .parent()
