@@ -2,6 +2,7 @@
 //! 真实建库 → 真实扫描临时媒体目录 → 用 axum Router 发 HTTP 请求。
 
 mod admin;
+mod archive_counts;
 mod auto_tag;
 mod common;
 mod data;

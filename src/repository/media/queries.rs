@@ -239,31 +239,45 @@ impl MediaRepository {
             .await
     }
 
+    /// 归档计数读预聚合表 `media_archive_counts`（migrations/0014，由触发器随 media 增删改维护），
+    /// 查询代价与媒体总数无关；排除某设备隐藏媒体时减去该设备的隐藏条数即可。
     pub async fn archive_counts(
         &self,
         exclude_viewer: Option<&str>,
     ) -> sqlx::Result<Vec<ArchiveCountRow>> {
         let _timing_step = crate::timing::Step::new("repository::media::queries::archive_counts");
-        // 表达式部分索引与 GROUP BY / ORDER BY 表达式一致 → 分组与排序直接走索引顺序
-        let mut sql = String::from(
-            "SELECT taken_local_year AS year, substr(taken_local_md, 1, 2) AS month, COUNT(*) AS count \
-             FROM media INDEXED BY idx_media_visible_archive \
-             WHERE deleted_at IS NULL AND live_companion_of IS NULL \
-               AND taken_local_year IS NOT NULL AND taken_local_md IS NOT NULL",
-        );
-        if exclude_viewer.is_some() {
-            sql.push_str(" AND ");
-            sql.push_str(&not_hidden_condition("id"));
+        match exclude_viewer {
+            None => {
+                query_as::<_, ArchiveCountRow>(
+                    "SELECT taken_local_year AS year, month, count \
+                     FROM media_archive_counts WHERE count > 0 \
+                     ORDER BY taken_local_year DESC, month DESC",
+                )
+                .fetch_all(&self.pool)
+                .await
+            }
+            Some(viewer) => {
+                query_as::<_, ArchiveCountRow>(
+                    "SELECT a.taken_local_year AS year, a.month AS month, \
+                            a.count - COALESCE(h.hidden_count, 0) AS count \
+                     FROM media_archive_counts a \
+                     LEFT JOIN ( \
+                         SELECT m.taken_local_year AS y, substr(m.taken_local_md, 1, 2) AS mo, \
+                                COUNT(*) AS hidden_count \
+                         FROM hidden_media hm JOIN media m ON m.id = hm.media_id \
+                         WHERE hm.viewer_id = ? \
+                           AND m.deleted_at IS NULL AND m.live_companion_of IS NULL \
+                           AND m.taken_local_year IS NOT NULL AND m.taken_local_md IS NOT NULL \
+                         GROUP BY 1, 2 \
+                     ) h ON h.y = a.taken_local_year AND h.mo = a.month \
+                     WHERE a.count > 0 AND a.count - COALESCE(h.hidden_count, 0) > 0 \
+                     ORDER BY a.taken_local_year DESC, a.month DESC",
+                )
+                .bind(viewer)
+                .fetch_all(&self.pool)
+                .await
+            }
         }
-        sql.push_str(
-            " GROUP BY taken_local_year, substr(taken_local_md, 1, 2) \
-             ORDER BY year DESC, month DESC",
-        );
-        let mut q = query_as::<_, ArchiveCountRow>(sqlx::AssertSqlSafe(sql.as_str()));
-        if let Some(viewer) = exclude_viewer {
-            q = q.bind(viewer.to_string());
-        }
-        q.fetch_all(&self.pool).await
     }
 
     pub async fn list_scan_paths(&self) -> sqlx::Result<Vec<ScanPathRow>> {

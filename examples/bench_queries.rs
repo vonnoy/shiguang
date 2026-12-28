@@ -136,6 +136,11 @@ async fn main() -> anyhow::Result<()> {
         async move { repo.archive_counts(None).await }
     })
     .await;
+    time_it("archive_counts + 排除隐藏设备", iters, || {
+        let repo = &repo;
+        async move { repo.archive_counts(viewer).await }
+    })
+    .await;
     time_it("on_this_day_years（那年今日）", iters, || {
         let repo = &repo;
         async move { repo.on_this_day_years("12-26", 2027, 5, None).await }
@@ -180,11 +185,9 @@ async fn main() -> anyhow::Result<()> {
     }
     println!("EXPLAIN QUERY PLAN（archive_counts）：");
     let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(
-        "EXPLAIN QUERY PLAN SELECT taken_local_year AS year, substr(taken_local_md, 1, 2) AS month, \
-         COUNT(*) FROM media INDEXED BY idx_media_visible_archive \
-         WHERE deleted_at IS NULL AND live_companion_of IS NULL \
-           AND taken_local_year IS NOT NULL AND taken_local_md IS NOT NULL \
-         GROUP BY taken_local_year, substr(taken_local_md, 1, 2) ORDER BY year DESC, month DESC",
+        "EXPLAIN QUERY PLAN SELECT taken_local_year AS year, month, count \
+         FROM media_archive_counts WHERE count > 0 \
+         ORDER BY taken_local_year DESC, month DESC",
     )
     .fetch_all(&pool)
     .await?;
