@@ -69,7 +69,7 @@ kamadak-exif = "0.6" # EXIF 拍摄时间 / 方向（库名是 exif）
 mime_guess = "2"
 
 # --- 扫描 ---
-walkdir = "2"
+walkdir = "3"
 notify = "8" # 文件监听：媒体目录有新文件时自动触发增量扫描（阶段二新入库横幅）
 
 # --- 静态托管 ---
