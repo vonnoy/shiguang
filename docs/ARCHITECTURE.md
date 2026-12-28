@@ -44,9 +44,11 @@
 
 ## 2. 启动链路
 
-`src/main.rs` 只有入口，`src/bootstrap/mod.rs::run()` 按步骤编排（实现按阶段拆在同目录子模块：`logging` 日志、`lifecycle` 初始化步骤、`servers` HTTPS/HTTP3 与后台服务、`shutdown` 优雅退出）：
+`src/main.rs` 只有入口，`src/bootstrap/mod.rs::run()` 按步骤编排（实现按阶段拆在同目录子模块：`logging` 日志、`banner` 启动横幅、`lifecycle` 初始化步骤、`servers` HTTPS/HTTP3 与后台服务、`shutdown` 优雅退出）：
 
-`init_tracing → init_crypto → load_config → prepare_data_dir → apply_pending_backup → open_database → build_state → build_app → bind_http → start_extra_servers → serve → shutdown_gracefully`
+`init_tracing → init_crypto → load_config → prepare_data_dir → apply_pending_backup → open_database → build_state → build_app → bind_http → start_extra_servers → print_startup_banner → serve → shutdown_gracefully`
+
+- **启动横幅**（`src/bootstrap/banner.rs`）：全部服务就绪后打印 ASCII 标题 + 四组参数表（运行环境 / 网络与协议 / 存储与外部工具 / 后台任务与功能）；交互式终端带 ANSI 颜色（Windows 自动开启 VT 处理，`NO_COLOR` / `TERM=dumb` / 非 TTY 退化为同布局纯文本）；`SHIGUANG_LOG_FORMAT=json` 时改为输出一条结构化「拾光已就绪」事件；开启文件日志时额外写一条简短的就绪记录。启动步骤的逐条 `info` 日志已降为 `debug`，告警 / 错误仍正常输出。
 
 - **配置**（`src/core/config.rs`）：所有环境变量集中定义。`SHIGUANG_DEPLOY_MODE`（`intranet` / `public`）决定口令校验与限流策略；`find_tool` 自动查找 ffmpeg / ffprobe；`SHIGUANG_SLOW_STEP_MS` / `SHIGUANG_SLOW_REQUEST_MS` 控制慢步骤 / 慢请求告警阈值。
 - **服务装配**（`src/core/state.rs`）：Composition Root。`Services::new` 按依赖顺序手动构造 repo → 工具 → service，是理解整张依赖图最快的地方。
@@ -236,7 +238,8 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 | 表（迁移） | 作用 | 读代码时注意 |
 | --- | --- | --- |
-| `media`（0001 起，0002~0012 多次加列） | 媒体主表：路径、类型、拍摄时间、本地月日/年、宽高、大小、mtime、哈希、dHash、EXIF/GPS、`proxy_path`、`live_companion_of`、`live_video_path`、`deleted_at`、`trash_path`、`missing_at` | 隐藏过滤、软删、Live Photo 伴生行、代理都靠这里字段；`visible_media_condition` 是查询前提 |
+| `media`（0001 起，0002~0011 多次加列） | 媒体主表：路径、类型、拍摄时间、本地月日/年、宽高、大小、mtime、哈希、dHash、EXIF/GPS、`proxy_path`、`live_companion_of`、`live_video_path`、`deleted_at`、`trash_path`、`missing_at` | 隐藏过滤、软删、Live Photo 伴生行、代理都靠这里字段；`visible_media_condition` 是查询前提 |
+| `media_archive_counts`（0014） | 归档年 / 月计数预聚合表（`taken_local_year, month, count`） | 由 `media` 的 INSERT / UPDATE / DELETE 触发器增量维护（可见性、年月变更、伴生视频、物理删除）；`archive_counts` 直接读表，排除某设备隐藏时减去该设备隐藏条数。旧的归档表达式部分索引 `idx_media_visible_archive` 已随 0014 删除 |
 | `tag` / `media_tag` / `media_auto_tag` | 标签定义、媒体-标签关联、自动打标记录 | 浏览者端不暴露「标签」概念，只暴露由标签聚合出来的合集 |
 | `collection_meta` | 合集元数据 | 「合集」是标签聚合后的逻辑对象 |
 | `auto_collection` | 自动合集（同月同地点、事件簇）与固定 / 忽略标记 | 由 `AutoCollectionService` 标脏重建 |
@@ -257,7 +260,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 想改什么 | 先看这里 |
 | --- | --- |
 | 环境变量 / 部署模式 / 口令校验 | `src/core/config.rs`、`.env.example` |
-| 启动顺序 / 后台任务 / HTTPS 启动 | `src/bootstrap/`、`src/main.rs` |
+| 启动顺序 / 后台任务 / HTTPS 启动 / 启动横幅 | `src/bootstrap/`（`banner.rs`）、`src/main.rs` |
 | 路由表 / 统一响应 / 错误码 | `src/http/router.rs`、`src/api/mod.rs`、`src/api/response.rs`、`src/core/error.rs` |
 | 服务装配（新增 Service 从这里接） | `src/core/state.rs` |
 | 媒体列表 / 详情 / 缩略图 / 原文件 / Range | `src/api/media.rs`、`src/service/media.rs`、`src/repository/media/`、`src/utils/stream.rs` |
@@ -277,15 +280,15 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 ## 9. 测试、构建与发布
 
-- **后端单测**（89 项）：写在对应模块的 `#[cfg(test)] mod tests` 中（`stream.rs`、`config.rs`、`auth.rs`、`timing.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs` 等）。
-- **后端集成测试**（35 项）：`tests/api/*.rs`，用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP）；`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。`robustness.rs` 覆盖 Range / 条件请求 / 安全头 / 损坏备份 / 重定位穿越 / 并发回收站 / 响应式缩略图；`incremental.rs` 覆盖增量扫描的新增 / 修改 / 删除 / 恢复 / 改名。缺少 `tools/ffmpeg` 时，需要转码的测试自动跳过。**新增 `Config` 字段时需同步** `tests/api/common.rs`、`src/service/backup/restore.rs`、`src/service/proxy/tests.rs`、`src/service/upload/tests.rs` 中的结构体字面量。
+- **后端单测**（93 项）：写在对应模块的 `#[cfg(test)] mod tests` 中（`stream.rs`、`config.rs`、`auth.rs`、`timing.rs`、`bootstrap/banner.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs` 等）。
+- **后端集成测试**（36 项）：`tests/api/*.rs`，用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP）；`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。`robustness.rs` 覆盖 Range / 条件请求 / 安全头 / 损坏备份 / 重定位穿越 / 并发回收站 / 响应式缩略图；`incremental.rs` 覆盖增量扫描的新增 / 修改 / 删除 / 恢复 / 改名；`archive_counts.rs` 覆盖归档预聚合表触发器在新增 / 软删 / 恢复 / 年月变更 / Live 伴生 / 物理删除 / 设备隐藏下的计数一致性。缺少 `tools/ffmpeg` 时，需要转码的测试自动跳过。**新增 `Config` 字段时需同步** `tests/api/common.rs`、`src/service/backup/restore.rs`、`src/service/proxy/tests.rs`、`src/service/upload/tests.rs` 中的结构体字面量。
 - **前端单测**（15 个文件 66 项）：Vitest + jsdom + Testing Library（Hook / 组件测试，文件顶部写 `// @vitest-environment jsdom`）；覆盖偏好读写、下拉刷新、多选批量操作、上传队列、无限滚动 Hook、播放器 Hook、api client、上传传输规则、sha256、布局计算、weather、format 等。`npm run test:coverage` 生成覆盖率报告。
 - **E2E**（Playwright 5 条）：`web/e2e/smoke.spec.ts`，`webServer` 启动真实 debug 二进制（`SHIGUANG_WEB_MODE=static` 指向 `web/dist`，临时目录 `web/e2e/.tmp/`，夹具 PNG 由脚本生成）。
 - **Lint**：前端 `npm run lint`（Biome：lint + 格式 + import 排序）；后端 `cargo fmt --check` + `cargo clippy --all-targets -- -D warnings`；依赖审计 `cargo audit`（忽略项见 `.cargo/audit.toml`）与 `npm audit --omit=dev --audit-level=high`。
 - **构建**：`npm run build` = `tsc --noEmit` + Vite；Vite 插件给 `dist/sw.js` 写入产物指纹；Rust release 开启 `lto = "thin"` / `codegen-units = 1` / `strip`，`rust-embed` 把整个 `web/dist` 编进二进制（首次约 4 分钟）。
 - **发布**：推送 `v*` tag 时 `.github/workflows/release.yml` 自动构建 Windows x64 / Linux x64 / macOS aarch64 / macOS x86_64 压缩包并发布到 GitHub Releases（校验 tag 与 `Cargo.toml` version 一致）；本地也可 `cargo build --release` 后复制 `target/release/shiguang(.exe)`（运行中占用时用 `CARGO_TARGET_DIR=target2`）。
 - **CI**：`.github/workflows/ci.yml`——Ubuntu 全量（前端 lint / test / coverage / build → Rust fmt / clippy / test → E2E → npm audit + cargo audit）、Windows（clippy + test）、MSRV（1.100.1 `cargo check --all-targets`）；`.github/dependabot.yml` 每周检查依赖更新。
-- **性能基准**：`cargo run --release --example bench_queries -- 100000 20` 生成 10 万条合成媒体并测高频查询（时间轴、归档、那年今日、邻居、今天新增）耗时与查询计划。
+- **性能基准**：`cargo run --release --example bench_queries -- 1000000 20` 生成 100 万条合成媒体并测高频查询（时间轴、归档、那年今日、邻居、今天新增）耗时与查询计划（小规模可用 `100000`）。`archive_counts` 走 `media_archive_counts` 预聚合表，查询耗时与媒体总量无关（100 万条约 0.1ms）。
 
 ---
 
@@ -293,8 +296,8 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 - **CSS 权重 / 加载顺序**：`orbit.css` 最后加载，浅色覆盖先查是否已有规则命中 `.topbar` 这类宽选择器；`admin.css` / `upload-orbit.css` 随对应路由懒加载（仍排在 `orbit.css` 之后生效）。
 - **新增 `Config` 字段**：同步 4 处测试结构体字面量（见上节）。
-- **迁移不可修改**：已发布库跑过 0001~0013，只能新增 0014。
-- **索引选择**：时间轴相关查询显式 `INDEXED BY idx_media_visible_taken` / `idx_media_visible_archive`，并把 `(taken_at = ? AND id > ?)` 写成行值比较 `(taken_at, id) > (?, ?)`——否则 SQLite 会偏好 `idx_media_live_companion` + 临时 B 树排序（10 万行约慢一个数量级）。
+- **迁移不可修改**：已发布库跑过 0001~0014，只能新增 0015。
+- **索引选择**：时间轴相关查询显式 `INDEXED BY idx_media_visible_taken`，并把 `(taken_at = ? AND id > ?)` 写成行值比较 `(taken_at, id) > (?, ?)`——否则 SQLite 会偏好 `idx_media_live_companion` + 临时 B 树排序（10 万行约慢一个数量级）。归档统计不走大表扫描，读预聚合表 `media_archive_counts`（写入时由触发器维护，新增计数逻辑记得同步检查 `migrations/0014` 的触发器条件）。
 - **内网模式的隐藏过滤**：`is_authenticated(Admin)` 在 intranet 恒为 true，判断后台预览必须用 `has_explicit_credentials`。
 - **public 模式启动失败**：检查 `.env` 的 `SHIGUANG_ADMIN_PASSWORD` 是否 ≥ 8 位；局域网免口令用 `SHIGUANG_DEPLOY_MODE=intranet`。
 - **Windows 路径**：跳过规则用规范路径比较；在 `web/` 下误启动会自动回退上级目录。

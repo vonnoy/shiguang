@@ -318,7 +318,7 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 1. 停掉 shiguang 进程（恢复在启动阶段应用）；
 2. 后台「数据」页上传 / 选择备份并点恢复（或手动把 `.sgbackup` 导入为待恢复）；程序会把待恢复内容暂存并在**下次启动前**校验数据库 `quick_check`；
 3. 启动 `shiguang.exe`：先保留当前数据库到 `data/backups/pre-restore-<时间>/`，再替换数据库、还原 `tls/` 与 `trash/` 等，并清理待恢复目录；
-4. 启动日志出现「已应用待恢复备份」「备份恢复完成」即成功；
+4. 启动日志出现「备份恢复完成」即成功（`RUST_LOG=shiguang=debug` 可看到「已应用待恢复备份」等启动步骤细节）；
 5. **注意**：备份恢复不包含原图；只恢复数据库后若原图已被移走，后台「数据」页会用「缺失文件」列出并支持重定位。跨版本恢复已做保护：备份清单记录数据库迁移版本，来自更新版本程序的备份会被拒绝恢复并提示（旧版无版本字段的备份仍兼容）；恢复较旧版本的备份后，启动时会自动执行未应用迁移。升级前仍建议先做 `.sgbackup` + 原图目录备份。
 
 ---
@@ -327,9 +327,10 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 
 | 项 | 配置 / 位置 |
 | --- | --- |
-| 日志级别 | `RUST_LOG=shiguang=info,tower_http=warn`（默认）；排查时 `shiguang=debug` |
-| 日志文件 | `SHIGUANG_LOG_FILE=data/logs/shiguang.log`（按天滚动 `shiguang.YYYY-MM-DD`；启动时按 `SHIGUANG_LOG_KEEP_DAYS`（默认 30 天）清理过期日志，0 = 不清理） |
-| JSON 日志 | `SHIGUANG_LOG_FORMAT=json`（便于 ELK / Loki 采集） |
+| 日志级别 | `RUST_LOG=shiguang=info,tower_http=warn`（默认）；排查时 `shiguang=debug`。启动步骤的逐条日志（配置摘要、数据库检查、监听启动、扫描开始 / 结束、Live 配对、迁移前备份等）默认降为 `debug`，启动时 `info` 级别只看到启动横幅与告警 / 错误 |
+| 启动横幅 | 启动完成时在 stdout 打印 Rocket 风格横幅：ASCII 标题 + 分组参数表（运行环境：版本 / 构建时间 / 平台 / PID / 启动耗时 / CPU 逻辑核心 / Tokio Worker；网络与协议：部署模式 / HTTP·HTTPS·HTTP3 实际状态 / 可信代理 / 口令 / 限流；存储与外部工具：媒体 / 数据目录、数据库大小与 WAL、磁盘可用空间、配额、前端资源模式、ffmpeg；后台任务与功能：文件监听、扫描状态、自动备份、数据库维护、上传并发、代理缓存、回收站、日志输出）。交互式终端带颜色（Windows 自动开启 VT），`NO_COLOR` / `TERM=dumb` / 非 TTY 输出同布局纯文本 |
+| 日志文件 | `SHIGUANG_LOG_FILE=data/logs/shiguang.log`（按天滚动 `shiguang.YYYY-MM-DD`；启动时按 `SHIGUANG_LOG_KEEP_DAYS`（默认 30 天）清理过期日志，0 = 不清理）。开启后启动横幅仍写 stdout，并在日志中额外记录一条「服务已就绪」 |
+| JSON 日志 | `SHIGUANG_LOG_FORMAT=json`（便于 ELK / Loki 采集）；不打印装饰性横幅，改为输出一条结构化「拾光已就绪」事件（version / git_sha / deploy_mode / http_url / https / http3 / cpu_cores / tokio_workers / pid / media_dir / data_dir / watcher / backup / startup_ms） |
 | 请求追踪 | 每个请求响应带 `X-Request-Id`。所有 `/api/*` 请求完成以结构化事件 `event=http.request.completed` 记 info（target `shiguang::timing`，字段 `request_id / http_method / http_route / http_target / http_status / scheme / client_ip / duration_ms / duration_us`）；handler / service / repository 各步骤以 `event=step.completed` 记 debug（`RUST_LOG=shiguang::timing=debug` 看全部步骤）；步骤超过 `SHIGUANG_SLOW_STEP_MS`（默认 100ms）记 `step.slow`、请求超过 `SHIGUANG_SLOW_REQUEST_MS`（默认 500ms）记 `http.request.slow`（带 `threshold_ms`），默认日志级别即可定位慢 API 与慢步骤 |
 | 优雅退出 | SIGTERM / Ctrl+C / Windows 控制台关闭·注销·关机触发；关闭控制台时后台等待窗口缩短到约 0.8s，随后 `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`（强制结束进程时依赖 SQLite WAL 自身恢复） |
 | 健康检查 | `GET /api/health`（`ok / version / scan_running / scan_processed / scan_total / proxy_active / admin_enabled / upload_required / viewer_required`；管理员会话额外带 `media_dir / data_dir`） |
@@ -356,7 +357,7 @@ robocopy D:\Photos\data\backups E:\ShiguangData\backups /E /R:2 /W:3
 | 上传大文件失败 / 中断 | 代理 `client_max_body_size` / 超时；浏览器网络中断 | 确认代理配置；前端小文件 XHR 30s、分片 120s 无进度停滞看门狗，会自动重试并从服务端偏移续传（最多 4 次 / 409 冲突先重新 init 对齐）；分片发送前先转内存 Blob（规避 iOS Safari XHR 对 `File.slice()` 不触发响应事件的问题）；上传中切页不会中止；完成页可点「重试失败项」（保留已成功项）；刷新后重新选择同一文件也会按指纹续传 |
 | 上传进度中途停住不动 | 连接被静默掐断 / 网络抖动 / 代理超时 | 分片连续 120 秒无进度（小文件 30 秒）自动中断重试（最多 4 次），仍失败则把该项标为失败并继续其余文件；可看服务端日志有无「收到上传文件 / 分片上传完成」；完成后点「重试失败项」。**iPhone 锁屏 / 切到其他 App 会暂停网页上传**（页面已申请 Screen Wake Lock），需保持屏幕常亮并停留在上传页 |
 | iPhone 相册选多个视频后要等一会才开始上传 | iOS 在系统层导出 / 转码 HEVC、iCloud 原片需先下载 | 属 iOS 相册 / Safari 行为；页面显示等待提示（最长 180s）；可让相册选择器「选项 → 格式」选「当前」、减少单次选择数量或关闭 iCloud 优化存储 |
-| 视频无法播放 / 一直「预览准备中」 | ffmpeg 未找到 / 代理转码失败冷却中 | 看启动日志「外部工具」与 `data/proxies`；检查 `tools/ffmpeg/`；稍后重试或 `?force=1` |
+| 视频无法播放 / 一直「预览准备中」 | ffmpeg 未找到 / 代理转码失败冷却中 | 看启动横幅的 `ffmpeg` 一行与 `data/proxies`；检查 `tools/ffmpeg/`；稍后重试或 `?force=1` |
 | 缩略图缺失 | ffmpeg 缺失或原文件损坏 | 看后台「数据→缺失」；检查原文件与扩展名 |
 | iPhone 打不开 HTTPS | 自签证书未信任 | 安装并信任证书，或使用正式证书（`SHIGUANG_TLS_CERT/KEY`），内网可用 8787 |
 | 手机打不开页面 | 防火墙 / 不同网段 / 路由器 AP 隔离 | 放行 8787；确认同一局域网；公司 Wi-Fi 常有客户端隔离 |

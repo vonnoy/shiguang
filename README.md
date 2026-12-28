@@ -99,6 +99,8 @@ export SHIGUANG_DATA_DIR=./data
 | 上传 | `/upload` | 手机扫码（后台「数据」页有二维码） |
 | 客厅电视 | `/tv` | 全屏轮播与遥控器操作 |
 
+> 启动完成会打印一张 Rocket 风格的启动横幅：ASCII 标题 + 分组参数表（版本 / CPU 与 Tokio Worker / HTTP·HTTPS·HTTP3 / 目录与存储 / 后台任务等）。`SHIGUANG_LOG_FORMAT=json` 时不打印装饰文本，改为输出一条结构化的「拾光已就绪」日志；启动步骤细节默认降为 debug（`RUST_LOG=shiguang=debug` 查看）。
+
 > 对外提供访问请使用 `SHIGUANG_DEPLOY_MODE=public` + HTTPS 反向代理（并建议设置 `SHIGUANG_VIEWER_PASSWORD`），详见 [DEPLOYMENT.md](DEPLOYMENT.md)。
 
 ### Docker
@@ -152,7 +154,7 @@ docker compose up -d --build
 
 - 原文件、缩略图、显示代理严格分离：浏览端永远读取派生缓存或原文件流，不修改原始媒体。
 - 后端分层铁律：`api`（不写 SQL）→ `service` → `repository`；所有 SQL 集中在 `src/repository/`。
-- 源码模块：`bootstrap/`（启动 / 运行 / 退出步骤编排：`logging` / `lifecycle` / `servers` / `shutdown`，`main.rs` 只负责调用）、`core/{config,error,state}`、`http/{router,http3,tls,client_ip}`、`utils/{stream,timing}`、`api` / `service` / `repository` / `client` / `models`。
+- 源码模块：`bootstrap/`（启动 / 运行 / 退出步骤编排：`logging` / `banner` / `lifecycle` / `servers` / `shutdown`，`main.rs` 只负责调用）、`core/{config,error,state}`、`http/{router,http3,tls,client_ip}`、`utils/{stream,timing}`、`api` / `service` / `repository` / `client` / `models`。
 - 所有请求带 `X-Request-Id` 与耗时追踪：`shiguang::timing` 输出结构化日志，按 `request_id` 串起请求（`http.request.completed` / `http.request.slow`）与 handler → service → repository 各步骤（`step.completed` / `step.slow`），耗时字段为 `duration_ms` / `duration_us`。
 
 ## 📚 文档
@@ -169,9 +171,9 @@ docker compose up -d --build
 ```bash
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                              # 89 单测 + 35 集成测试
+cargo test                              # 93 单测 + 36 集成测试
 cargo audit                             # 依赖漏洞审计（忽略项见 .cargo/audit.toml）
-cargo run --release --example bench_queries -- 100000 20   # 10 万条媒体查询基准
+cargo run --release --example bench_queries -- 1000000 20  # 100 万条媒体查询基准（10 万改 100000）
 
 cd web
 npm run lint                            # Biome（lint + 格式 + import 排序）

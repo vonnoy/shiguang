@@ -27,8 +27,8 @@
 | `SHIGUANG_BACKUP_HOURS` | `24` | 自动备份间隔小时（0 = 关闭） |
 | `SHIGUANG_BACKUP_KEEP` | `7` | 自动备份保留份数（至少 1） |
 | `SHIGUANG_TRASH_DAYS` | `30` | 回收站保留天数 |
-| `SHIGUANG_LOG_FORMAT` | `text` | 日志格式：`text` 或 `json` |
-| `SHIGUANG_LOG_FILE` | 空 | 按天滚动日志文件（如 `data/logs/shiguang.log`）；空 = 仅控制台 |
+| `SHIGUANG_LOG_FORMAT` | `text` | 日志格式：`text` 或 `json`。`text` 模式启动完成时在 stdout 打印 Rocket 风格启动横幅（ASCII 标题 + 运行环境 / 网络与协议 / 存储与外部工具 / 后台任务与功能 分组表；交互式终端带 ANSI 颜色，`NO_COLOR` / `TERM=dumb` / 非 TTY 自动输出纯文本）；`json` 模式不打印装饰文本，改为输出一条结构化「拾光已就绪」事件（字段含 version / git_sha / deploy_mode / http_url / https / http3 / cpu_cores / tokio_workers / pid / media_dir / data_dir / watcher / backup / startup_ms） |
+| `SHIGUANG_LOG_FILE` | 空 | 按天滚动日志文件（如 `data/logs/shiguang.log`）；空 = 仅控制台。开启时启动横幅仍写 stdout，并额外在日志中记录一条「服务已就绪」 |
 | `SHIGUANG_LOG_KEEP_DAYS` | `30` | 启动时清理早于该天数的滚动日志（0 = 不清理） |
 | `SHIGUANG_CORS_ALLOW_ORIGIN` | 空 | 跨域前端源；空 = 同源。配置后允许带凭据跨域（`allow_credentials` + 显式请求头），前端需以 `VITE_API_BASE` 构建（请求使用 `credentials: 'include'`）；仍推荐同域反向代理 |
 | `SHIGUANG_FFMPEG` / `SHIGUANG_FFPROBE` | 自动查找 `tools/ffmpeg/` | 工具路径 |
@@ -37,7 +37,7 @@
 | `SHIGUANG_HTTPS_PORT` | `8443` | HTTPS(TCP) + HTTP/3(UDP) 同端口；`0/off` 关闭 |
 | `SHIGUANG_HTTP3` | `on` | HTTPS 端口同时开 UDP HTTP/3 |
 | `SHIGUANG_TLS_CERT` / `SHIGUANG_TLS_KEY` | 空 | 自定义 PEM 证书 / 私钥（需同时设置）；空则自动生成自签证书到 `data/tls/` |
-| `RUST_LOG` | `shiguang=info` | 日志级别（API 请求带 `X-Request-Id`；`shiguang::timing` 目标记录请求与步骤耗时，`=debug` 可看完整链路） |
+| `RUST_LOG` | `shiguang=info` | 日志级别（API 请求带 `X-Request-Id`；`shiguang::timing` 目标记录请求与步骤耗时，`=debug` 可看完整链路）。启动步骤的逐条日志（配置摘要、数据库完整性检查、数据目录 / 监听启动、扫描开始与结束、Live 配对、迁移前备份等）默认降为 `debug`，启动时 `info` 级别只看到启动横幅与告警 / 错误；`RUST_LOG=shiguang=debug` 可查看全部细节 |
 
 ## 2. API 摘要
 
@@ -91,7 +91,7 @@ npm run e2e              # Playwright 冒烟（先在仓库根 cargo build 且�
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test               # 单元测试 + tests/api 集成测试
-cargo run --release --example bench_queries -- 100000 20   # 10 万条合成媒体的查询基准
+cargo run --release --example bench_queries -- 1000000 20  # 100 万条合成媒体的查询基准（10 万改 100000）
 cargo audit              # 依赖漏洞审计（忽略项与原因见 .cargo/audit.toml）
 ```
 
