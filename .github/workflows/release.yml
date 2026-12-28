@@ -65,6 +65,7 @@ jobs:
           key: release-${{ matrix.target }}
 
       - name: Frontend build
+        shell: bash
         working-directory: web
         run: |
           npm ci
