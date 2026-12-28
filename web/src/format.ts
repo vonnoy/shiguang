@@ -27,12 +27,6 @@ export function formatDateTime(unixSec: number): string {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-/** "2026年12月14日" */
-export function formatDate(unixSec: number): string {
-  const d = new Date(unixSec * 1000)
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
-}
-
 /** 帖子卡片和详情里的"拍摄于 X 年 X 月"（跨月/跨年自动变成范围） */
 export function formatTakenRange(from: number | null | undefined, to?: number | null): string {
   if (from == null) return ''
@@ -48,4 +42,12 @@ export function formatTakenRange(from: number | null | undefined, to?: number | 
     return `拍摄于 ${ya} 年 ${m1} 月 – ${m2} 月`
   }
   return `拍摄于 ${ya} 年 ${ma} 月 – ${yb} 年 ${mb} 月`
+}
+
+/** 字节数 → 人类可读单位（B / KB / MB / GB），全站共用 */
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
+  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
 }

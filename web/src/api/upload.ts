@@ -24,7 +24,7 @@ const CHUNK_INIT_TIMEOUT_MS = 30_000
 /** 分片完成（服务端要对整文件做 SHA-256 校验与落盘）允许的较长等待时间 */
 const CHUNK_COMPLETE_TIMEOUT_MS = 5 * 60_000
 
-export interface UploadCallbacks {
+interface UploadCallbacks {
   /** 上传进度（字节） */
   onProgress?: (loaded: number, total: number) => void
   /** 客户端预计算的 SHA-256（有则服务端校验内容） */

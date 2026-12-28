@@ -10,8 +10,8 @@ import type {
   SimilarGroup,
   TrashItem,
 } from '../../api/types'
+import { formatBytes } from '../../format'
 import { AdminDataSections } from './data/DataSections'
-import { formatBytes } from './data/helpers'
 
 /**
  * 后台「数据」：

@@ -3,7 +3,7 @@ import { interactionApi } from '../api/interactions'
 import type { InteractionSummary } from '../api/types'
 import { formatDateTime } from '../format'
 
-export const REACTION_EMOJIS = ['❤️', '😂', '👍', '😮', '🎉', '👏']
+const REACTION_EMOJIS = ['❤️', '😂', '👍', '😮', '🎉', '👏']
 
 const REACTION_LABELS: Record<string, string> = {
   '❤️': '喜欢',
@@ -45,7 +45,7 @@ function formatRelative(unixSec: number): string {
   return formatDateTime(unixSec)
 }
 
-export interface InteractionPanelProps {
+interface InteractionPanelProps {
   targetType: 'post' | 'media'
   targetId: number
   /** 媒体详情：显示"加入家庭片单"按钮 */

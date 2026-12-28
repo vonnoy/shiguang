@@ -6,22 +6,8 @@
   --font-ui: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont,
     'Segoe UI Variable Display', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
     sans-serif;
-}
-
-/* ---------- 叠层修复：所有固定浮层都在 .app 同一层叠上下文里，按层级排清楚 ---------- */
-.app:has(.admin-shell) .weather-switch,
-.app:has(.watch) .weather-switch,
-.app:has(.hide-overlay) .weather-switch {
+}.app:has(.watch) .mobile-tabbar {
   display: none;
-}
-
-.app:has(.watch) .mobile-tabbar,
-.app:has(.hide-overlay) .mobile-tabbar {
-  display: none;
-}
-
-.weather-switch {
-  z-index: 35;
 }
 
 .mobile-tabbar {
@@ -36,10 +22,6 @@
   z-index: 85;
 }
 
-.hide-overlay {
-  z-index: 90;
-}
-
 .search-mask {
   z-index: 95;
 }
@@ -50,12 +32,6 @@
   position: sticky;
   top: 0;
   z-index: 30;
-}
-
-/* 天气选项展开时的小弹出动画（现在只在展开时渲染，不会留下叠层残影） */
-.weather-switch.is-open .weather-options {
-  max-width: none;
-  animation: weather-pop 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @keyframes weather-pop {
@@ -83,19 +59,7 @@ body {
 
 body {
   -webkit-tap-highlight-color: transparent;
-}
-
-.topbar,
-.shelf,
-.tv-hero,
-.mobile-tabbar,
-.weather-switch,
-.media-card,
-.collection-card,
-.post-tile,
-.otd-item,
-.shelf-item,
-.viewer__meta {
+}.topbar, .shelf, .tv-hero, .mobile-tabbar, .media-card, .collection-card, .post-tile, .otd-item, .shelf-item {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -130,11 +94,6 @@ body {
   filter: drop-shadow(0 0 7px rgba(255, 210, 150, 0.32));
 }
 
-.topnav {
-  margin-left: 10px;
-  gap: 4px;
-}
-
 .topnav__item {
   height: 34px;
   padding: 0 14px;
@@ -142,14 +101,6 @@ body {
   font-weight: 600;
   color: rgba(235, 235, 245, 0.56);
   border-radius: 999px;
-}
-
-.topnav__item--today {
-  font-size: 15px;
-  font-weight: 700;
-  padding: 0 12px;
-  color: #ffffff;
-  background: transparent;
 }
 
 .topnav__item:hover {
@@ -160,14 +111,6 @@ body {
 .topnav__item.is-active {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.12);
-}
-
-.topbar__ghost {
-  opacity: 0.78;
-}
-
-.topbar__ghost:hover {
-  opacity: 1;
 }
 
 /* ---------- 首页：tvOS 大画幅 ---------- */
@@ -404,21 +347,6 @@ body {
 
 .viewer__nav--next {
   right: max(20px, env(safe-area-inset-right));
-}
-
-.viewer__hint {
-  display: none;
-  font-family: var(--font-ui);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  color: rgba(235, 235, 245, 0.36);
-  margin-top: 2px;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .viewer__hint {
-    display: block;
-  }
 }
 
 /* ---------- 上传页：去掉网页虚线框，改成 tvOS 大圆角玻璃卡 ---------- */
@@ -1051,11 +979,7 @@ label.upload-btn:focus-within {
 
 .viewer__body.is-zoomed {
   touch-action: none;
-}
-
-.viewer.is-zoomed .viewer__nav,
-.viewer.is-zoomed .viewer__mobile-nav,
-.viewer.is-zoomed .viewer__hint {
+}.viewer.is-zoomed .viewer__nav {
   opacity: 0;
   pointer-events: none;
 }
@@ -1068,53 +992,6 @@ label.upload-btn:focus-within {
   align-items: center;
   justify-content: center;
   max-width: 100%;
-}
-
-.viewer__fs-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  background: rgba(20, 20, 24, 0.55);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
-  color: #ffffff;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.18s ease, transform 0.15s ease;
-}
-
-.viewer__fs-btn:hover {
-  background: rgba(56, 56, 64, 0.72);
-}
-
-.viewer__fs-btn:active {
-  transform: scale(0.95);
-}
-
-.post-media__fs-btn {
-  top: 10px;
-  right: 10px;
-}
-
-@media (max-width: 640px) {
-  .viewer__fs-btn span {
-    display: none;
-  }
-  .viewer__fs-btn {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 
 .viewer__video-wrap:fullscreen,
@@ -1140,11 +1017,6 @@ label.upload-btn:focus-within {
   background: #000;
 }
 
-.viewer__video-wrap:fullscreen .viewer__fs-btn,
-.post-media__video-wrap:fullscreen .viewer__fs-btn {
-  display: none;
-}
-
 @media (orientation: landscape) and (max-height: 560px) {
   .viewer__body {
     padding: 6px 16px 14px;
@@ -1153,83 +1025,16 @@ label.upload-btn:focus-within {
   .viewer__media {
     max-height: calc(100vh - 24px);
   }
-  .viewer__meta {
-    padding: 0;
-  }
-}
-
-.viewer__mobile-nav {
-  display: none;
-  position: fixed;
-  left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 45;
-  align-items: center;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 999px;
-  background: rgba(28, 28, 32, 0.55);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  backdrop-filter: blur(32px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  transition: opacity 0.25s ease;
-}
-
-.viewer__mobile-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  cursor: pointer;
-  transition: background-color 0.18s ease, transform 0.15s ease;
-}
-
-.viewer__mobile-btn:active:not(:disabled) {
-  transform: scale(0.93);
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.viewer__mobile-btn:disabled {
-  opacity: 0.28;
 }
 
 @media (hover: none), (pointer: coarse) {
   .viewer__nav {
     display: none;
   }
-  .viewer__mobile-nav {
-    display: flex;
-  }
-}
-
-@media (min-width: 641px) and (hover: hover) and (pointer: fine) {
-  .viewer__mobile-nav {
-    display: none;
-  }
-}
-
-/* 沉浸模式：轻点图片后隐藏所有界面元素 */
-.viewer .topbar,
-.viewer__meta,
-.viewer__nav,
-.viewer__mobile-nav,
-.viewer__hint {
+}/* 沉浸模式：轻点图片后隐藏所有界面元素 */
+.viewer .topbar, .viewer__nav {
   transition: opacity 0.25s ease;
-}
-
-.viewer.is-immersive .topbar,
-.viewer.is-immersive .viewer__meta,
-.viewer.is-immersive .viewer__nav,
-.viewer.is-immersive .viewer__mobile-nav,
-.viewer.is-immersive .viewer__hint {
+}.viewer.is-immersive .topbar, .viewer.is-immersive .viewer__nav {
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
@@ -1266,71 +1071,6 @@ input,
 textarea,
 select {
   font-family: var(--font-ping);
-}
-
-/* 鼠标光晕：更小（90px）、去掉 blur 与混合模式，pointerrawupdate 直接写 transform，零延迟 */
-.cursor-halo {
-  width: 90px;
-  height: 90px;
-  margin: -45px 0 0 -45px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 214, 160, 0.5) 0%,
-    rgba(255, 196, 130, 0.28) 28%,
-    rgba(255, 184, 116, 0.1) 56%,
-    rgba(255, 180, 110, 0) 74%
-  );
-  filter: none;
-  mix-blend-mode: normal;
-  transform: translate3d(-200px, -200px, 0);
-  will-change: transform;
-  contain: strict;
-  transition:
-    opacity 0.22s ease,
-    scale 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-/* 天气选项：8 种天气排成 4 列 × 2 行面板；手机 4 列圆形图标 */
-.weather-switch .weather-options {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px;
-  width: max-content;
-  max-width: none !important;
-  padding: 6px;
-  border-radius: 22px;
-  opacity: 1 !important;
-  transform: none !important;
-  background: rgba(28, 28, 32, 0.58);
-  -webkit-backdrop-filter: blur(34px) saturate(180%);
-  backdrop-filter: blur(34px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 18px 46px rgba(0, 0, 0, 0.5);
-}
-
-.weather-switch .weather-btn {
-  height: 34px;
-  padding: 0 11px;
-  justify-content: flex-start;
-  min-width: 72px;
-}
-
-@media (max-width: 768px) {
-  .weather-switch .weather-options {
-    gap: 2px;
-    padding: 5px;
-    border-radius: 22px;
-  }
-  .weather-switch .weather-btn {
-    width: 38px;
-    height: 38px;
-    min-width: 0;
-    padding: 0;
-    justify-content: center;
-  }
 }
 
 /* 新天气主题的页面底色变量（天气背景 canvas 会完整绘制，这里是首帧/兜底） */
@@ -1387,28 +1127,7 @@ html[data-weather='foggy'] {
   overflow: hidden;
 }
 
-.mobile-tabbar__pill {
-  display: none;
-}
-
 @media (max-width: 768px) {
-  .mobile-tabbar__pill {
-    display: block;
-    position: absolute;
-    top: 6px;
-    bottom: 6px;
-    left: 6px;
-    width: calc((100% - 12px - 6px) / 4);
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.14);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      0 6px 18px rgba(0, 0, 0, 0.25);
-    transform: translateX(calc(var(--tab-index, 0) * (100% + 2px)));
-    transition: transform 0.44s cubic-bezier(0.32, 0.72, 0, 1);
-    pointer-events: none;
-    z-index: 0;
-  }
 
   .mobile-tabbar__item {
     position: relative;
@@ -1446,24 +1165,10 @@ html[data-weather='foggy'] {
   animation: app-page-in 0.38s cubic-bezier(0.22, 0.8, 0.22, 1) both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mobile-tabbar__pill,
-  .mobile-tabbar__icon,
-  .app .timeline > .timeline__scroll,
-  .app .viewer > .viewer__body {
+@media (prefers-reduced-motion: reduce) {.mobile-tabbar__icon, .app .timeline > .timeline__scroll, .app .viewer > .viewer__body {
     animation: none !important;
     transition: none !important;
   }
-}
-
-.viewer__download {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  text-decoration: none;
-}
-.viewer__download svg {
-  flex: none;
 }
 
 /* ---------- 统一视频播放器（VideoPlayer，零依赖自研） ---------- */
@@ -1564,16 +1269,6 @@ html[data-weather='foggy'] {
 
 .vp__big-play:active {
   transform: scale(0.95);
-}
-
-.vp__spinner {
-  display: block;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.24);
-  border-top-color: #fff;
-  animation: vp-spin 0.8s linear infinite;
 }
 
 @keyframes vp-spin {
@@ -1726,11 +1421,7 @@ html[data-weather='foggy'] {
 
 .vp__btn:active {
   transform: scale(0.92);
-}
-
-.vp__btn:focus-visible,
-.vp__big-play:focus-visible,
-.vp__retry:focus-visible {
+}.vp__btn:focus-visible, .vp__big-play:focus-visible {
   outline: 2px solid var(--vp-accent);
   outline-offset: 2px;
 }
@@ -1817,36 +1508,6 @@ html[data-weather='foggy'] {
   background: #fff;
 }
 
-.vp__error {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  border-radius: inherit;
-  background: rgba(4, 6, 12, 0.72);
-  color: #f3f6fc;
-  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif);
-  font-size: 13px;
-}
-
-.vp__retry {
-  padding: 7px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.vp__retry:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
-
 /* 各页面宿主布局 */
 .watch__video-wrap,
 .tv__video-wrap {
@@ -1920,9 +1581,6 @@ html[data-weather='foggy'] {
   .vp__big-play,
   .vp__volume-slider {
     transition: none;
-  }
-  .vp__spinner {
-    animation-duration: 1.6s;
   }
 }
 

@@ -252,10 +252,6 @@ impl Config {
         self.data_dir.join("shiguang.db")
     }
 
-    pub fn thumbs_dir(&self) -> PathBuf {
-        self.data_dir.join("thumbs")
-    }
-
     pub fn proxies_dir(&self) -> PathBuf {
         self.data_dir.join("proxies")
     }

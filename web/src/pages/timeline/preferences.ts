@@ -16,7 +16,7 @@ const COMPACT_LEVEL_KEY = 'shiguang.compactLevel'
 /** 手机端普通网格的列数（2 = 大图，3 = 紧凑） */
 export type MobileCols = 2 | 3
 
-export interface DensityOption {
+interface DensityOption {
   id: GridDensity
   label: string
   hint: string

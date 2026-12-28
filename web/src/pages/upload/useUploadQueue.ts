@@ -49,7 +49,7 @@ async function computeFileHash(file: File): Promise<string | null> {
   }
 }
 
-export interface UploadQueueOptions {
+interface UploadQueueOptions {
   /** 上传会话失效（401）时通知页面重新要求口令 */
   onAuthExpired: () => void
 }

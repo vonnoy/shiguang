@@ -4,9 +4,9 @@
 
 ## 当前状态（v0.1.0）
 
-- **后端**：分层 `api → service → repository`，SQLite WAL + 迁移 `0001~0014`（`0013` 为时间轴可见媒体部分索引与「今天新增」索引；`0014` 为归档计数预聚合表 `media_archive_counts` + 触发器增量维护，并移除不再使用的 `idx_media_visible_archive`）；启动 `quick_check`、迁移前快照、运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint、退出收尾、单实例锁。文件监听触发**事件级增量扫描**（新增 / 修改 / 删除 / 改名；队列溢出退回全量）。启动完成打印 Rocket 风格启动横幅（版本 / CPU 与 Tokio Worker / 网络与协议 / 存储与外部工具 / 后台任务与功能），JSON 日志模式输出结构化就绪事件。
+- **后端**：分层 `api → service → repository`，SQLite WAL + 迁移 `0001~0015`（`0013` 为时间轴可见媒体部分索引与「今天新增」索引；`0014` 为归档计数预聚合表 `media_archive_counts` + 触发器增量维护，并移除不再使用的 `idx_media_visible_archive`；`0015` 清理被覆盖的冗余索引 `idx_media_tag_tag` / `idx_media_taken_at` / `idx_media_created_at`）；启动 `quick_check`、迁移前快照、运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint、退出收尾、单实例锁。文件监听触发**事件级增量扫描**（新增 / 修改 / 删除 / 改名；队列溢出退回全量）。启动完成打印 Rocket 风格启动横幅（版本 / CPU 与 Tokio Worker / 网络与协议 / 存储与外部工具 / 后台任务与功能），JSON 日志模式输出结构化就绪事件。
 - **前端**：React 19 + TypeScript + Vite 8 + lucide-react + motion；深/浅双主题 + 大字模式；移动端 4 Tab；搜索浮层、年月跳转面板、上传队列跨页续传、TV 模式与一起看；缩略图按 `srcSet` 加载 320 / 640 / 1280 响应式档位；上传页与后台专属 CSS 随路由懒加载。
-- **验证**：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（95 单测 + 36 集成；缺少 `tools/ffmpeg` 时转码类用例自动跳过）、`cargo audit`（忽略项见 `.cargo/audit.toml`）、`npm run lint`（Biome）、`npm test`（16 文件 71 项）、`npm run test:coverage`、`npm run build`、`npm run e2e`（Playwright 冒烟 5 条）。CI：Ubuntu 全量 + Windows（`cfg(windows)` 路径）+ MSRV（1.100.1）+ 依赖审计；推送 `v*` tag 自动构建全平台二进制发布到 GitHub Releases。真机兼容性见下方「待验证」。
+- **验证**：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（95 单测 + 37 集成；缺少 `tools/ffmpeg` 时转码类用例自动跳过）、`cargo audit`（忽略项见 `.cargo/audit.toml`）、`npm run lint`（Biome）、`npm test`（16 文件 70 项）、`npm run test:coverage`、`npm run build`、`npm run e2e`（Playwright 冒烟 5 条）。CI：Ubuntu 全量 + Windows（`cfg(windows)` 路径）+ MSRV（1.100.1）+ 依赖审计；推送 `v*` tag 自动构建全平台二进制发布到 GitHub Releases。真机兼容性见下方「待验证」。
 
 ## 下一步计划
 
@@ -19,7 +19,7 @@
 
 ## 已知技术债
 
-- **CSS 层叠体系**：上传页专属样式（约 1700 行）已拆到 `styles/upload-orbit.css` 随上传路由懒加载，`styles/admin.css` 随后台路由懒加载；`web/src/styles/orbit.css` 仍是全站最终覆盖层（约 9500 行 / 220KB，含编号小节与文件头章节索引），首页仍承载详情 / TV / 列表等全局规则，已识别精确重复约 1.7KB。后续方向：配合截图回归继续按页面 / 组件拆作用域，逐步移除死规则与 `!important`。
+- **CSS 层叠体系**：上传页专属样式（约 1700 行）已拆到 `styles/upload-orbit.css` 随上传路由懒加载，`styles/admin.css` 随后台路由懒加载；`web/src/styles/orbit.css` 仍是全站最终覆盖层（约 8850 行 / 200KB，含编号小节与文件头章节索引），首页仍承载详情 / TV / 列表等全局规则，已识别精确重复约 1.7KB。后续方向：配合截图回归继续按页面 / 组件拆作用域，逐步移除死规则与 `!important`。
 - **单文件体积**：`styles/orbit.css`（约 220KB）仍是最大的单体文件，改动需谨慎回归；此前偏大的前端 / 后端文件（`Timeline.tsx`、`useVideoPlayer.ts`、`UploadSections.tsx`、`DataSections.tsx`、`bootstrap.rs`、`api/upload.rs`、`api/admin/data.rs`、`service/trash.rs`、`core/config.rs`）已按职责拆分并补充注释。
 - **前后端类型手写对齐**：`web/src/api/types/` 与 Rust `models/` 手动同步。
 - **无账号体系**：`X-Viewer-Id` 仅用于设备隐藏与家庭身份；会话保存在内存，重启需重新登录。

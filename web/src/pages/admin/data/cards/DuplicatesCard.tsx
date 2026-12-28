@@ -3,7 +3,7 @@
 import { Link } from 'react-router-dom'
 import { apiUrl } from '../../../../api/client'
 import type { DuplicateGroup } from '../../../../api/types'
-import { formatBytes } from '../helpers'
+import { formatBytes } from '../../../../format'
 
 export function DuplicatesCard({ duplicates }: { duplicates: DuplicateGroup[] | null }) {
   return (

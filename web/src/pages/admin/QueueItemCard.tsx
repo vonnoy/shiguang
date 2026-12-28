@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { apiUrl } from '../../api/client'
 import { formatDuration } from '../../components/MediaCard'
 
-export interface QueueThumbItem {
+interface QueueThumbItem {
   id: number
   thumb_url: string | null
   kind: string

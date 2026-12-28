@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type Direction = 'desc' | 'asc'
 
-export interface CursorPage<T> {
+interface CursorPage<T> {
   items: T[]
   next_cursor: string | null
 }
 
 /** 加载一页数据：cursor 为 null 表示第一页；signal 用于取消过期请求 */
-export type PageLoader<T> = (
+type PageLoader<T> = (
   cursor: string | null,
   direction: Direction,
   signal: AbortSignal,

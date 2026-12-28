@@ -43,7 +43,7 @@ function parseEnvelope<T>(text: string): ApiEnvelope<T> | null {
   return null
 }
 
-export interface ApiRequestOptions {
+interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** JSON 请求体 */
   body?: unknown

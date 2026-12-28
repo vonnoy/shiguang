@@ -13,4 +13,5 @@ mod media;
 mod posts;
 mod proxies;
 mod robustness;
+mod schema;
 mod uploads;

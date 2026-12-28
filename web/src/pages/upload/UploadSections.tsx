@@ -18,7 +18,8 @@ import {
 } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import type { ScanStatus } from '../../api/types'
-import { formatBytes, type UploadItem, type UploadSummary } from './transfer'
+import { formatBytes } from '../../format'
+import type { UploadItem, UploadSummary } from './transfer'
 
 /** 这两类错误是本地预检直接跳过的文件，重试也不会成功，所以不显示「重试失败项」 */
 const SKIPPED_ERRORS = new Set(['不支持的文件类型（已跳过）', '空文件（已跳过）'])

@@ -171,13 +171,13 @@ docker compose up -d --build
 ```bash
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                              # 95 单测 + 36 集成测试
+cargo test                              # 95 单测 + 37 集成测试
 cargo audit                             # 依赖漏洞审计（忽略项见 .cargo/audit.toml）
 cargo run --release --example bench_queries -- 1000000 20  # 100 万条媒体查询基准（10 万改 100000）
 
 cd web
 npm run lint                            # Biome（lint + 格式 + import 排序）
-npm test                                # Vitest（16 个文件 71 项，含 Hook / 组件测试）
+npm test                                # Vitest（16 个文件 70 项，含 Hook / 组件测试）
 npm run test:coverage                   # 覆盖率报告（coverage/lcov.info）
 npm run build                           # tsc --noEmit + Vite
 npm run e2e                             # Playwright 冒烟（需先在根目录 cargo build）
@@ -200,7 +200,7 @@ CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）在每次提交与 P
 - 无账号体系（`X-Viewer-Id` 仅用于设备隐藏与家庭身份）；会话保存在内存，重启后需重新登录。
 - Windows 托盘 / 系统服务尚未提供（提供登录自启脚本 `tools/install-autostart.ps1`，仅 Windows）。
 - **第三方外发（隐私）**：首页语录会请求 `v1.hitokoto.cn` / `dummyjson.com`，TV 天气默认使用浏览器定位请求 `api.open-meteo.com`（可在「外观与显示」关闭自动天气）；不向第三方发送照片或设备内容，CSP 仅放行这三处外域。
-- **技术债**：`web/src/styles/orbit.css` 仍是全站最终覆盖层（约 9500 行；上传页专属样式已拆到随路由懒加载的 `upload-orbit.css`，`admin.css` 随后台懒加载），样式层叠体系继续收敛列在 [docs/ROADMAP.md](docs/ROADMAP.md)。
+- **技术债**：`web/src/styles/orbit.css` 仍是全站最终覆盖层（约 8850 行；上传页专属样式已拆到随路由懒加载的 `upload-orbit.css`，`admin.css` 随后台懒加载），样式层叠体系继续收敛列在 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 完整限制与注意事项见 [docs/CONFIGURATION.md](docs/CONFIGURATION.md#3-已知限制与注意事项)。
 

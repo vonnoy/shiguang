@@ -215,65 +215,6 @@
   cursor: pointer;
 }
 
-.upload-start-bar {
-  position: fixed;
-  left: 50%;
-  bottom: calc(18px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 85;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  width: min(94vw, 520px);
-  padding: 10px 12px 10px 18px;
-  border-radius: var(--o-r-pill);
-  background: color-mix(in srgb, var(--o-surface-solid) 90%, transparent);
-  border: 1px solid var(--o-border);
-  box-shadow: var(--o-shadow-lg);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  backdrop-filter: blur(24px) saturate(160%);
-}
-
-html[data-theme='dark'] .upload-start-bar {
-  background: rgba(16, 22, 34, 0.92);
-}
-
-@media (max-width: 768px) {
-  .upload-start-bar {
-    bottom: calc(90px + env(safe-area-inset-bottom));
-  }
-}
-
-.upload-start-bar__info {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: 0.75rem;
-  color: var(--o-text-2);
-  min-width: 0;
-}
-
-.upload-start-bar__info strong {
-  font-size: 0.9375rem;
-  color: var(--o-text);
-}
-
-.upload-start-bar__info span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.upload-start-bar__btn {
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 20px;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
 .upload-pill {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + 70px);
@@ -432,7 +373,6 @@ html[data-theme='dark'] .upload-start-bar {
   margin-left: 4px;
   vertical-align: middle;
 }
-
 
 /* ==========================================================================
    41. 上传页：星轨 2.0（原画质上传 · 玻璃卡片 · 进度环）

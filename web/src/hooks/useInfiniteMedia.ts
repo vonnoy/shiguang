@@ -7,7 +7,7 @@ export type { Direction }
 
 const PAGE_SIZE = 60
 
-export interface MediaPageParams {
+interface MediaPageParams {
   cursor?: string | null
   limit?: number
   direction: Direction

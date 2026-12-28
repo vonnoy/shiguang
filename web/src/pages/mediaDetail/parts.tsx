@@ -2,14 +2,7 @@ import { Download, Maximize2, MessageCircle, Minimize2, Play, Radio } from 'luci
 import { Link } from 'react-router-dom'
 import { apiUrl } from '../../api/client'
 import type { MediaDetail } from '../../api/types'
-import { formatDateTime } from '../../format'
-
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
-}
+import { formatBytes, formatDateTime } from '../../format'
 
 interface MobileBarProps {
   detail: MediaDetail

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMonthDay, formatTakenRange } from './format'
+import { formatBytes, formatMonthDay, formatTakenRange } from './format'
 
 describe('format helpers', () => {
   it('formats month-day strings', () => {
@@ -18,5 +18,12 @@ describe('format helpers', () => {
       '拍摄于 2024 年 11 月 – 2025 年 1 月',
     )
     expect(formatTakenRange(null)).toBe('')
+  })
+
+  it('formats byte sizes', () => {
+    expect(formatBytes(512)).toBe('512 B')
+    expect(formatBytes(2048)).toBe('2.0 KB')
+    expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB')
+    expect(formatBytes(2 * 1024 ** 3)).toBe('2.00 GB')
   })
 })

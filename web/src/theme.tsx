@@ -9,12 +9,12 @@ import {
 } from 'react'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
-export type ResolvedTheme = 'light' | 'dark'
+type ResolvedTheme = 'light' | 'dark'
 
 const THEME_KEY = 'shiguang.theme'
 const LARGE_TEXT_KEY = 'shiguang.largeText'
 
-export type Daypart = 'morning' | 'day' | 'dusk' | 'night'
+type Daypart = 'morning' | 'day' | 'dusk' | 'night'
 
 /** 当前时段：清晨 5-10、白天 10-17、黄昏 17-20、夜晚 20-5（支持 ?daypart= 预览） */
 function readDaypart(): Daypart {

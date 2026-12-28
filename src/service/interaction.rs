@@ -1,7 +1,6 @@
 //! 家庭互动服务：帖子/媒体评论、表情回应与家庭片单。
 
 use std::collections::HashSet;
-use std::sync::Arc;
 
 use crate::error::AppError;
 use crate::models::{
@@ -213,9 +212,6 @@ impl InteractionService {
         })
     }
 }
-
-/// 供测试/文档使用：`Arc` 包装后放进 `Services` 的辅助类型别名。
-pub type SharedInteractionService = Arc<InteractionService>;
 
 impl InteractionService {
     /// 家庭动态：最近评论 / 回应 / 加入片单，按时间倒序合并。

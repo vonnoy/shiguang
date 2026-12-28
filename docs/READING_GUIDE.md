@@ -12,14 +12,14 @@
 不是代码乱，而是三件事叠在一起：
 
 1. **功能面广**：后端约 2.1 万行 Rust、前端约 1.7 万行 TS/TSX、样式约 2.6 万行 CSS，覆盖扫描、上传分片、转码代理、Live Photo、TV、备份恢复、HTTP/3、自动打标等十几个领域。
-2. **少数巨型文件**：`web/src/styles/orbit.css`（约 1.1 万行）、`web/src/pages/Timeline.tsx`（677 行）等。
+2. **少数巨型文件**：`web/src/styles/orbit.css`（约 8850 行）、`web/src/pages/Timeline.tsx`（677 行）等。
 3. **注释偏「模块级」**：每个文件顶部的 `//!` 写得不错，但函数内部「为什么这么写」偏少。
 
 **2026-12-26 / 12-28 已完成三轮**：
 - 第一轮（第 7.1–7.3 节）：把最影响阅读的几个大文件按职责拆分，并补充「为什么」注释；
 - 第二轮（第 7.4 节）：工程化与发布（全平台 Release、Windows / MSRV CI、Biome、依赖审计并升级 sqlx 0.9）、测试纵深（Vitest 组件 / Hook 测试、Playwright E2E、后端边界测试）、性能（事件级增量扫描、320/640/1280 响应式缩略图、10 万级基准与部分索引、按路由拆 CSS）；
 - 第三轮（第 7.5 节）：100 万级基准与归档预聚合（`archive_counts` 490.8ms → 0.096ms）、Rocket 风格启动横幅（启动步骤日志降为 debug）。
-每个阶段都跑通 `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test`（当前 95 单测 + 36 集成）/ `npm run lint` / `npm test`（16 文件 71 项）/ `npm run e2e`（5 条）/ `npm run build`。
+每个阶段都跑通 `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test`（当前 95 单测 + 37 集成）/ `npm run lint` / `npm test`（16 文件 70 项）/ `npm run e2e`（5 条）/ `npm run build`。
 
 所以现在的阅读策略是：**顺着调用链读通 3 条主线，再按兴趣选读数据流**。不要一上来从头文件读到尾文件。
 
@@ -58,7 +58,7 @@
 | `src/utils/` | 260 | HTTP Range 解析、请求链路耗时追踪 | ★ |
 | `tests/api/` | 5,950 | 端到端集成测试（真实建库 + 扫临时目录 + 发 HTTP 请求） | ★ |
 | `web/src/**/*.ts(x)` | 16,800 | React 19 + TS 前端 | ★★（TS 弱的话先看第四节） |
-| `web/src/styles*/*.css` | 26,000 | 自研 CSS 设计系统（`orbit.css` 占 1.1 万行，文件头有章节索引） | 读的时候靠搜索类名 |
+| `web/src/styles*/*.css` | 23,300 | 自研 CSS 设计系统（`orbit.css` 占约 8850 行，文件头有章节索引） | 读的时候靠搜索类名 |
 
 ### 1.2 依赖方向（读代码时永远先确认自己在哪一层）
 
@@ -376,7 +376,7 @@ web/src/App.tsx      <BrowserRouter>
 
 ```
 全局：tokens.css → base.css → features.css → theme.css → styles-appletv.css
-→ styles-weather.css → styles-apple.css → components.css → orbit.css（最终覆盖层，约 9500 行）
+→ styles-apple.css → components.css → orbit.css（最终覆盖层，约 8850 行）
 按路由懒加载（chunk CSS，首次进入该路由时加载，仍排在 orbit.css 之后生效）：
   styles/admin.css        由 pages/Admin.tsx 引入
   styles/upload-orbit.css 由 pages/UploadPage.tsx 引入（原 orbit.css 第 13 节 + 第 41 节）
@@ -431,7 +431,7 @@ web/src/App.tsx      <BrowserRouter>
 | `components/video/useVideoPlayer.ts`（495 行） | `useVideoPlayer.ts`（241 行门面）+ `useUiVisibility.ts`（53）+ `usePlaybackControls.ts`（173）+ `useProgressBar.ts`（93）+ `useFullscreenPip.ts`（66）+ `usePlayerGestures.ts`（209） | 对外返回结构完全不变，`VideoPlayerImpl.tsx` 零改动 |
 | `pages/upload/UploadSections.tsx`（513 行） | `UploadSections.tsx`（321）+ `UploadAuthGate.tsx`（54）+ `UploadDropZone.tsx`（166） | 同时抽出 `UploadItemRow`，队列列表和失败列表不再各写一份相同的行渲染 |
 | `pages/admin/data/DataSections.tsx`（484 行） | `DataSections.tsx`（167 行编排）+ `cards/{HealthStats,QrCard,SimilarCard,BackupCard,DuplicatesCard,MissingCard,TrashCard}.tsx` | 每张卡片一个受控组件，`DataSectionsProps` 签名不变 |
-| `web/src/styles/orbit.css`（1.1 万行） | 原文件 + 文件头章节索引 | 不拆规则，只加索引和覆盖关系说明 |
+| `web/src/styles/orbit.css`（约 8850 行） | 原文件 + 文件头章节索引 | 不拆规则，只加索引和覆盖关系说明 |
 
 ### 7.3 仍偏大但本轮刻意不拆的文件
 
@@ -501,7 +501,7 @@ web/src/App.tsx      <BrowserRouter>
 | on_this_day_years | 0.84~0.96ms | 0.73~0.76ms |
 | paths_created_between（今天新增） | 5.1ms | 3.4ms |
 
-> 当前测试规模：95 单测 + 36 集成（新增 `tests/api/archive_counts.rs` 与 `bootstrap/banner.rs` 测试）。
+> 当前测试规模：95 单测 + 37 集成（新增 `tests/api/archive_counts.rs` 与 `bootstrap/banner.rs` 测试）。
 
 ---
 
@@ -516,15 +516,15 @@ web/src/App.tsx      <BrowserRouter>
 
 **前端**
 
-- 测试从 6 个纯函数文件扩展到 16 个文件 71 项（Hook / 组件级），E2E 5 条冒烟已进 CI。
+- 测试从 6 个纯函数文件扩展到 16 个文件 70 项（Hook / 组件级），E2E 5 条冒烟已进 CI。
 - Biome 已接管 lint / format / import 排序；剩余 107 条 warn（a11y 语义标签、点击事件的键盘处理、`useExhaustiveDependencies` 等）列为后续渐进清理。
-- CSS：首屏 CSS gzip 67.7KB → 60.1KB；`orbit.css` 仍是最需要持续治理的大文件（约 9500 行）。
+- CSS：首屏 CSS gzip 67.7KB → 60.1KB；`orbit.css` 仍是最需要持续治理的大文件（约 8850 行）。
 - 响应式缩略图：三档已上线并用于网格 `srcSet` 与 TV；仍可继续评估视频预览预热等。
 
 **工程化**
 
 - CI：ubuntu 全量 + windows + msrv + npm/cargo audit；Release 全平台产物；Dependabot 每周检查。
-- 测试基线：Rust 95 单测 + 36 集成；前端 16 文件 71 项；E2E 5 条；`cargo audit` 0 漏洞（1 条已记录豁免的 unmaintained 告警）。
+- 测试基线：Rust 95 单测 + 37 集成；前端 16 文件 70 项；E2E 5 条；`cargo audit` 0 漏洞（1 条已记录豁免的 unmaintained 告警）。
 
 ---
 

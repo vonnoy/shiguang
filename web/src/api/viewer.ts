@@ -1,6 +1,6 @@
 import { apiRequest } from './client'
 
-export interface ViewerSession {
+interface ViewerSession {
   required: boolean
   authenticated: boolean
   open?: boolean

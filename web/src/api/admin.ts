@@ -39,30 +39,30 @@ function adminSend<T>(
   return apiRequest<T>(path, { method, body })
 }
 
-export interface TagInput {
+interface TagInput {
   dimension: Dimension
   value: string
 }
 
-export interface BatchTagInput {
+interface BatchTagInput {
   media_ids: number[]
   add?: TagInput[]
   remove?: TagInput[]
   mark_reviewed?: boolean
 }
 
-export interface UpdateCollectionInput {
+interface UpdateCollectionInput {
   description: string
   pinned_media_ids: number[]
 }
 
-export interface CreatePostInput {
+interface CreatePostInput {
   media_ids?: number[]
   title?: string
   body?: string
 }
 
-export interface UpdatePostInput {
+interface UpdatePostInput {
   title: string
   body: string
   media_ids: number[]

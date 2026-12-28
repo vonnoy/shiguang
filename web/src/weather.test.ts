@@ -1,22 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { hasWeatherProvider, isWeather, registerWeatherProvider } from './weather'
+import { describe, expect, it } from 'vitest'
+import { isWeather } from './weather'
 
 describe('weather helpers', () => {
-  afterEach(() => registerWeatherProvider(null))
-
   it('validates weather keys', () => {
     expect(isWeather('rainy')).toBe(true)
     expect(isWeather('snowy')).toBe(true)
     expect(isWeather('unknown')).toBe(false)
     expect(isWeather(123)).toBe(false)
-  })
-
-  it('registers and clears providers', () => {
-    expect(hasWeatherProvider()).toBe(false)
-    registerWeatherProvider(async () => 'sunny')
-    expect(hasWeatherProvider()).toBe(true)
-    registerWeatherProvider(null)
-    expect(hasWeatherProvider()).toBe(false)
   })
 })
 

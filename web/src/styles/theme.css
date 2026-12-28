@@ -159,13 +159,6 @@
   color: var(--g-bone-mute);
 }
 
-.topnav {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 4px;
-}
-
 .topnav__item {
   position: relative;
   display: inline-flex;
@@ -187,26 +180,12 @@
 .topnav__item:hover {
   color: var(--g-bone);
   background: rgba(255, 255, 255, 0.05);
-}
-
-.topnav__item svg,
-.topbar__ghost svg {
+}.topnav__item svg {
   width: 15px;
   height: 15px;
   opacity: 0.8;
   flex: none;
-}
-
-.topnav__item--today {
-  font-family: var(--font-display);
-  font-size: 18px;
-  letter-spacing: 0.1em;
-  padding: 0 8px;
-  color: var(--g-brass-hi);
-}
-
-.topnav__item--today::after,
-.topnav__item.is-active::after {
+}.topnav__item.is-active::after {
   content: '';
   position: absolute;
   left: 12px;
@@ -217,35 +196,8 @@
   opacity: 0.85;
 }
 
-.topnav__item--today::after {
-  left: 8px;
-  right: 8px;
-}
-
 .topnav__item.is-active {
   color: var(--g-brass-hi);
-}
-
-.topbar__ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--g-bone-mute);
-  font-size: 12.5px;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.18s ease, background-color 0.18s ease;
-}
-
-.topbar__ghost:hover {
-  color: var(--g-bone);
-  background: rgba(255, 255, 255, 0.05);
 }
 
 /* ---------- 时间轴：日期像展签，照片像装裱 ---------- */
@@ -432,42 +384,6 @@
   color: var(--g-bone-mute);
 }
 
-.today-stage {
-  gap: 10px;
-}
-
-.today-tile {
-  border-radius: 14px;
-  border-color: rgba(255, 255, 255, 0.06);
-}
-
-.today-stage--n1 .today-tile {
-  height: clamp(220px, 32vw, 500px);
-}
-
-.today-stage--n2,
-.today-stage--n3,
-.today-stage--n4,
-.today-stage--n5 {
-  height: clamp(250px, 37vw, 560px);
-}
-
-.today-tile--lead {
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42);
-}
-
-.today-tile:hover {
-  transform: translateZ(20px);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.5);
-}
-
-/* 合集：像一排立在架上的相册，不再有"半张卡片"的题签底 */
-.strip {
-  gap: 20px;
-  padding: 6px 2px 10px;
-  perspective: none;
-}
-
 .collection-card__cover {
   position: relative;
   width: 100%;
@@ -526,27 +442,6 @@
   font-family: var(--font-sans);
   font-size: 12px;
   color: var(--g-bone-mute);
-}
-
-.auto-strip {
-  margin-top: 18px;
-}
-
-.auto-strip__label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  letter-spacing: 0.08em;
-  color: var(--g-bone-mute);
-  margin-bottom: 4px;
-}
-
-.auto-strip__label::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.07);
 }
 
 .on-this-day {
@@ -622,38 +517,6 @@
   border: none;
   background: #04070c;
   box-shadow: 0 34px 90px rgba(0, 0, 0, 0.66);
-}
-
-.viewer__meta {
-  max-width: 660px;
-  padding: 0;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border: none;
-  box-shadow: none;
-}
-
-.viewer__time {
-  font-size: clamp(18px, 0.6vw + 14px, 23px);
-  letter-spacing: 0.06em;
-  color: var(--g-bone);
-}
-
-.viewer__sub {
-  margin-top: 8px;
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  color: var(--g-bone-mute);
-}
-
-.viewer__posts {
-  margin-top: 14px;
-}
-
-.viewer__posts-label {
-  font-size: 11.5px;
-  color: var(--g-bone-mute);
 }
 
 /* ---------- 合集小专题页 ---------- */
@@ -851,13 +714,6 @@
   color: var(--g-brass-hi);
 }
 
-/* ---------- 天气切换器：收一点亮度 ---------- */
-.weather-switch {
-  background: rgba(8, 12, 22, 0.58);
-  border-color: var(--g-line);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
-}
-
 /* ---------- 搜索 / 归档 / 提示浮层统一风格 ---------- */
 .archive-panel,
 .search-panel,
@@ -865,10 +721,7 @@
   background: rgba(10, 15, 26, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
-}
-
-.archive-panel__head,
-.search-panel__bar {
+}.search-panel__bar {
   border-bottom-color: var(--g-line);
 }
 
@@ -1260,11 +1113,6 @@
   border-color: rgba(255, 255, 255, 0.1);
 }
 
-.tv__btn--main {
-  background: var(--g-brass);
-  color: #1c1308;
-}
-
 /* ---------- 响应式：把前面移动端规则的布局在覆盖层之后重新声明 ---------- */
 @media (min-width: 961px) {
   .admin-content {
@@ -1292,37 +1140,14 @@
     font-size: 19px;
     letter-spacing: 0.12em;
   }
-  .topnav {
-    margin-left: 0;
-    gap: 0;
-  }
   .topnav__item {
     padding: 0 9px;
     font-size: 12.5px;
     height: 34px;
   }
-  .topnav__item--today {
-    font-size: 17px;
-    padding: 0 5px;
-  }
-  .topnav__item--today::after {
-    left: 5px;
-    right: 5px;
-  }
   .topnav__item.is-active::after {
     left: 9px;
     right: 9px;
-  }
-  .topnav__item:not(.topnav__item--today) span,
-  .topbar__ghost span {
-    display: none;
-  }
-  .topnav__item:not(.topnav__item--today),
-  .topbar__ghost {
-    padding: 0 9px;
-  }
-  .topbar__ghost {
-    height: 34px;
   }
   .chip {
     padding: 6px 11px;
@@ -1332,19 +1157,6 @@
   .home-sections {
     gap: 24px;
     padding: 14px calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
-  }
-  .today-stage {
-    gap: 6px;
-  }
-  .today-stage--n1 .today-tile {
-    height: auto;
-    aspect-ratio: 4 / 3;
-  }
-  .today-stage--n2,
-  .today-stage--n3,
-  .today-stage--n4,
-  .today-stage--n5 {
-    height: auto;
   }
   .collection-hero {
     align-items: flex-start;
@@ -1403,11 +1215,5 @@
   }
   .home-sections__divider {
     font-size: 10.5px;
-  }
-}
-
-@media (max-width: 380px) {
-  .today-stage--n1 .today-tile {
-    aspect-ratio: 1 / 1;
   }
 }

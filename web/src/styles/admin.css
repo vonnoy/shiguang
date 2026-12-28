@@ -338,31 +338,8 @@ html[data-theme='light'] .admin-shell .admin-nav__item.is-active {
   border-radius: 0 !important;
   box-shadow: none !important;
   padding: 0 !important;
-}
-
-/* ---------- 4. 卡片 / 工具条 ---------- */
-.admin-shell .admin-toolbar,
-.admin-shell .batch-tag-bar,
-.admin-shell .admin-card,
-.admin-shell .queue-day,
-.admin-shell .admin-list,
-.admin-shell .admin-list.glass,
-.admin-shell .admin-editor,
-.admin-shell .admin-editor.glass,
-.admin-shell .admin-pickgrid,
-.admin-shell .post-media-edit,
-.admin-shell .autotag-stat,
-.admin-shell .autotag-code,
-.admin-shell .autotag-card,
-.admin-shell .adm-merge,
-.admin-shell .adm-merge__list,
-.admin-shell .candidate-row,
-.admin-shell .data-stat,
-.admin-shell .trash-item,
-.admin-shell .backup-row,
-.admin-shell .auto-admin-card,
-.admin-shell .admin-card .glass,
-.admin-shell .admin-panel .glass {
+}/* ---------- 4. 卡片 / 工具条 ---------- */
+.admin-shell .admin-toolbar, .admin-shell .admin-card, .admin-shell .queue-day, .admin-shell .admin-list, .admin-shell .admin-list.glass, .admin-shell .admin-editor, .admin-shell .admin-editor.glass, .admin-shell .admin-pickgrid, .admin-shell .post-media-edit, .admin-shell .autotag-stat, .admin-shell .autotag-code, .admin-shell .autotag-card, .admin-shell .adm-merge, .admin-shell .adm-merge__list, .admin-shell .candidate-row, .admin-shell .data-stat, .admin-shell .trash-item, .admin-shell .backup-row, .admin-shell .admin-card .glass, .admin-shell .admin-panel .glass {
   background: var(--ad-card) !important;
   border: 1px solid var(--ad-border) !important;
   border-radius: var(--ad-radius) !important;
@@ -387,10 +364,7 @@ html[data-theme='light'] .admin-shell .admin-nav__item.is-active {
   font-weight: 650 !important;
   letter-spacing: 0.01em !important;
   color: var(--ad-text) !important;
-}
-
-.admin-shell .admin-toolbar,
-.admin-shell .batch-tag-bar {
+}.admin-shell .admin-toolbar {
   padding: 12px 14px;
   margin-bottom: 16px;
 }
@@ -431,11 +405,7 @@ html[data-theme='light'] .admin-shell .admin-nav__item.is-active {
 .admin-shell h4 {
   font-family: var(--o-font-display) !important;
   color: var(--ad-text) !important;
-}
-
-.admin-shell .adm-section-title,
-.admin-shell .aside-title,
-.admin-shell .adm-list__caption {
+}.admin-shell .adm-section-title, .admin-shell .adm-list__caption {
   color: var(--ad-text-3) !important;
   font-size: 11.5px !important;
   font-weight: 600 !important;
@@ -648,29 +618,20 @@ html[data-theme='light'] .admin-shell .btn--danger:hover:not(:disabled) {
 
 .admin-shell .admin-input--sm {
   height: 30px !important;
-}
-
-/* ---------- 6. 表格 / 列表 / 帖子 ---------- */
-.admin-shell .adm-table,
-.admin-shell .admin-table {
+}/* ---------- 6. 表格 / 列表 / 帖子 ---------- */
+.admin-shell .adm-table {
   border: 1px solid var(--ad-border) !important;
   border-radius: 14px !important;
   background: var(--ad-card) !important;
   overflow: hidden;
   box-shadow: var(--ad-shadow) !important;
-}
-
-.admin-shell .adm-table__head,
-.admin-shell .admin-table__head {
+}.admin-shell .adm-table__head {
   background: var(--ad-card-2) !important;
   color: var(--ad-text-3) !important;
   font-size: 11.5px !important;
   font-weight: 600 !important;
   letter-spacing: 0.05em !important;
-}
-
-.admin-shell .adm-row,
-.admin-shell .admin-table__row {
+}.admin-shell .adm-row {
   border-top: 1px solid var(--ad-border) !important;
   color: var(--ad-text) !important;
 }
@@ -681,12 +642,7 @@ html[data-theme='light'] .admin-shell .btn--danger:hover:not(:disabled) {
 
 .admin-shell .adm-thumb {
   border-radius: 10px !important;
-}
-
-.admin-shell .adm-badge,
-.admin-shell .admin-badge,
-.admin-shell .queue-item__flag,
-.admin-shell .trash-item__days {
+}.admin-shell .adm-badge, .admin-shell .queue-item__flag, .admin-shell .trash-item__days {
   background: var(--ad-fill) !important;
   color: var(--ad-text-2) !important;
   border: 1px solid transparent !important;
@@ -1096,10 +1052,7 @@ html[data-theme='light'] .admin-shell .admin-toast {
 
 .admin-shell .adm-merge {
   border-radius: 18px !important;
-}
-
-.admin-shell .admin-banner,
-.admin-shell .admin-tip {
+}.admin-shell .admin-banner {
   border-radius: 14px !important;
   background: var(--ad-card-2) !important;
   border: 1px solid var(--ad-border) !important;

@@ -18,21 +18,6 @@ pub enum SqlBind {
     Text(String),
 }
 
-/// 把条件片段 + 绑定值追加到 WHERE（自动处理第一个条件要不要加 WHERE）。
-pub fn apply_filter(
-    sql: &mut String,
-    binds: &mut Vec<SqlBind>,
-    condition: Option<(String, Vec<i64>)>,
-) {
-    if let Some((cond, values)) = condition {
-        sql.push_str(" WHERE ");
-        sql.push_str(&cond);
-        for v in values {
-            binds.push(SqlBind::Int(v));
-        }
-    }
-}
-
 /// "排除该设备隐藏的媒体"这个 WHERE 片段（列名默认 id，可传前缀如 "m.id"）。
 pub fn not_hidden_condition(id_col: &str) -> String {
     format!("{id_col} NOT IN (SELECT media_id FROM hidden_media WHERE viewer_id = ?)")

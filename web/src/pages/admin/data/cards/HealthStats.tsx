@@ -1,6 +1,6 @@
 // 数据页顶部统计条：媒体总数、缺失文件、无缩略图、待自动打标、回收站、磁盘占用与剩余空间。
 import type { HealthOverview } from '../../../../api/types'
-import { formatBytes } from '../helpers'
+import { formatBytes } from '../../../../format'
 
 export function HealthStats({ health }: { health: HealthOverview }) {
   return (

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { uploadApi } from '../api/upload'
 import { BackButton } from '../components/IconButtons'
-import { buildUploadItems, formatBytes, type UploadItem, withExtension } from './upload/transfer'
+import { formatBytes } from '../format'
+import { buildUploadItems, type UploadItem, withExtension } from './upload/transfer'
 import { UploadAuthGate } from './upload/UploadAuthGate'
 import { UploadDropZone } from './upload/UploadDropZone'
 import { useUploadQueueContext } from './upload/UploadQueueContext'
@@ -93,7 +94,6 @@ export function UploadPage() {
     }
     return () => {
       if (pickerTimerRef.current !== null) window.clearTimeout(pickerTimerRef.current)
-      window.dispatchEvent(new Event('shiguang:weather-resume'))
     }
   }, [])
 
@@ -152,7 +152,6 @@ export function UploadPage() {
           // 注意：这里不要清空 input.value。iOS Safari 的 File 仍绑定在选择结果上，
           // 上传大文件期间提前清空会让文件引用失效（变成 0 字节/上传中断）；
           // 改为下一次打开选择器前再清空（startPicker）。
-          window.dispatchEvent(new Event('shiguang:weather-resume'))
           return
         }
         if (left > 0) window.setTimeout(() => attempt(left - 1), 150)
@@ -182,7 +181,6 @@ export function UploadPage() {
         // ignore
       }
       setPickerWaiting('waiting')
-      window.dispatchEvent(new Event('shiguang:weather-pause'))
       pickerRef.current = { input, handled: false }
       if (pickerTimerRef.current !== null) window.clearTimeout(pickerTimerRef.current)
       // 兜底轮询最长 180 秒：iOS 相册导出多个视频 / HEIC、或从 iCloud 下载原片可能比较久
@@ -200,7 +198,6 @@ export function UploadPage() {
           pickerTimerRef.current = window.setTimeout(tick, 300)
         } else {
           setPickerWaiting('timeout')
-          window.dispatchEvent(new Event('shiguang:weather-resume'))
         }
       }
       pickerTimerRef.current = window.setTimeout(tick, 400)
@@ -236,11 +233,10 @@ export function UploadPage() {
       if (document.hidden) return
       const s = pickerRef.current
       if (s && !s.handled) processPickerInput(s.input, 10)
-      // 用户取消选择时也尽快恢复天气动画（轮询仍会继续等待延迟到达的文件）
+      // 用户取消选择时也尽快将等待态复位（轮询仍会继续等待延迟到达的文件）
       window.setTimeout(() => {
         const cur = pickerRef.current
         if (!cur || cur.handled || !cur.input.files || cur.input.files.length === 0) {
-          window.dispatchEvent(new Event('shiguang:weather-resume'))
           setPickerWaiting((w) => (w === 'waiting' ? 'idle' : w))
         }
       }, 1800)

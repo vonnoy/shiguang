@@ -3,7 +3,8 @@
 import type { RefObject } from 'react'
 import { adminApi } from '../../../../api/admin'
 import type { BackupFileInfo } from '../../../../api/types'
-import { formatBytes, formatClock } from '../helpers'
+import { formatBytes } from '../../../../format'
+import { formatClock } from '../helpers'
 
 interface BackupCardProps {
   backups: BackupFileInfo[] | null

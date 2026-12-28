@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-#[allow(dead_code)]
 const SKIP_DIR_NAMES: &[&str] = &[
     "node_modules",
     "target",

@@ -201,7 +201,7 @@ GET /api/media/42/view
 
 ```
 tokens.css → base.css → features.css → theme.css → styles-appletv.css
-→ styles-weather.css → styles-apple.css → components.css → styles/orbit.css
+→ styles-apple.css → components.css → styles/orbit.css
 ```
 
 按路由懒加载的样式（chunk CSS，在该路由首次访问时加载，因此仍排在 `orbit.css` 之后生效）：
@@ -239,7 +239,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 表（迁移） | 作用 | 读代码时注意 |
 | --- | --- | --- |
 | `media`（0001 起，0002~0011 多次加列） | 媒体主表：路径、类型、拍摄时间、本地月日/年、宽高、大小、mtime、哈希、dHash、EXIF/GPS、`proxy_path`、`live_companion_of`、`live_video_path`、`deleted_at`、`trash_path`、`missing_at` | 隐藏过滤、软删、Live Photo 伴生行、代理都靠这里字段；`visible_media_condition` 是查询前提 |
-| `media_archive_counts`（0014） | 归档年 / 月计数预聚合表（`taken_local_year, month, count`） | 由 `media` 的 INSERT / UPDATE / DELETE 触发器增量维护（可见性、年月变更、伴生视频、物理删除）；`archive_counts` 直接读表，排除某设备隐藏时减去该设备隐藏条数。旧的归档表达式部分索引 `idx_media_visible_archive` 已随 0014 删除 |
+| `media_archive_counts`（0014） | 归档年 / 月计数预聚合表（`taken_local_year, month, count`） | 由 `media` 的 INSERT / UPDATE / DELETE 触发器增量维护（可见性、年月变更、伴生视频、物理删除）；`archive_counts` 直接读表，排除某设备隐藏时减去该设备隐藏条数。旧的归档表达式部分索引 `idx_media_visible_archive` 已随 0014 删除；0015 又删除了被覆盖的冗余索引 `idx_media_tag_tag` / `idx_media_taken_at` / `idx_media_created_at` |
 | `tag` / `media_tag` / `media_auto_tag` | 标签定义、媒体-标签关联、自动打标记录 | 浏览者端不暴露「标签」概念，只暴露由标签聚合出来的合集 |
 | `collection_meta` | 合集元数据 | 「合集」是标签聚合后的逻辑对象 |
 | `auto_collection` | 自动合集（同月同地点、事件簇）与固定 / 忽略标记 | 由 `AutoCollectionService` 标脏重建 |
@@ -281,8 +281,8 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 ## 9. 测试、构建与发布
 
 - **后端单测**（95 项）：写在对应模块的 `#[cfg(test)] mod tests` 中（`stream.rs`、`http/conditional.rs`、`utils/date.rs`、`config.rs`、`auth.rs`、`timing.rs`、`bootstrap/banner.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs` 等）。
-- **后端集成测试**（36 项）：`tests/api/*.rs`，用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP）；`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。`robustness.rs` 覆盖 Range / 条件请求 / 安全头 / 损坏备份 / 重定位穿越 / 并发回收站 / 响应式缩略图；`incremental.rs` 覆盖增量扫描的新增 / 修改 / 删除 / 恢复 / 改名；`archive_counts.rs` 覆盖归档预聚合表触发器在新增 / 软删 / 恢复 / 年月变更 / Live 伴生 / 物理删除 / 设备隐藏下的计数一致性。缺少 `tools/ffmpeg` 时，需要转码的测试自动跳过。**新增 `Config` 字段时需同步** `Config::for_test`（`src/core/config.rs`），测试里需要改个别字段用 `Config::for_test_with`，不再手写整份结构体字面量。
-- **前端单测**（16 个文件 71 项）：Vitest + jsdom + Testing Library（Hook / 组件测试，文件顶部写 `// @vitest-environment jsdom`）；覆盖偏好读写、下拉刷新、多选批量操作、上传队列、无限滚动 Hook（`useCursorPager` 公共实现）、播放器 Hook / 组件、api client、上传传输规则、sha256、布局计算、weather、format 等。`npm run test:coverage` 生成覆盖率报告。
+- **后端集成测试**（37 项）：`tests/api/*.rs`，用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP）；`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。`robustness.rs` 覆盖 Range / 条件请求 / 安全头 / 损坏备份 / 重定位穿越 / 并发回收站 / 响应式缩略图；`incremental.rs` 覆盖增量扫描的新增 / 修改 / 删除 / 恢复 / 改名；`archive_counts.rs` 覆盖归档预聚合表触发器在新增 / 软删 / 恢复 / 年月变更 / Live 伴生 / 物理删除 / 设备隐藏下的计数一致性；`schema.rs` 校验 0015 删除的冗余索引与保留的关键索引。缺少 `tools/ffmpeg` 时，需要转码的测试自动跳过。**新增 `Config` 字段时需同步** `Config::for_test`（`src/core/config.rs`），测试里需要改个别字段用 `Config::for_test_with`，不再手写整份结构体字面量。
+- **前端单测**（16 个文件 70 项）：Vitest + jsdom + Testing Library（Hook / 组件测试，文件顶部写 `// @vitest-environment jsdom`）；覆盖偏好读写、下拉刷新、多选批量操作、上传队列、无限滚动 Hook（`useCursorPager` 公共实现）、播放器 Hook / 组件、api client、上传传输规则、sha256、布局计算、weather、format 等。`npm run test:coverage` 生成覆盖率报告。
 - **E2E**（Playwright 5 条）：`web/e2e/smoke.spec.ts`，`webServer` 启动真实 debug 二进制（`SHIGUANG_WEB_MODE=static` 指向 `web/dist`，临时目录 `web/e2e/.tmp/`，夹具 PNG 由脚本生成）。
 - **Lint**：前端 `npm run lint`（Biome：lint + 格式 + import 排序）；后端 `cargo fmt --check` + `cargo clippy --all-targets -- -D warnings`；依赖审计 `cargo audit`（忽略项见 `.cargo/audit.toml`）与 `npm audit --omit=dev --audit-level=high`。
 - **构建**：`npm run build` = `tsc --noEmit` + Vite；Vite 插件给 `dist/sw.js` 写入产物指纹；Rust release 开启 `lto = "thin"` / `codegen-units = 1` / `strip`，`rust-embed` 把整个 `web/dist` 编进二进制（首次约 4 分钟）。
@@ -296,7 +296,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 - **CSS 权重 / 加载顺序**：`orbit.css` 最后加载，浅色覆盖先查是否已有规则命中 `.topbar` 这类宽选择器；`admin.css` / `upload-orbit.css` 随对应路由懒加载（仍排在 `orbit.css` 之后生效）。
 - **新增 `Config` 字段**：同步 `Config::for_test`（测试默认值）；测试里改个别字段用 `Config::for_test_with`，不要复制整份结构体字面量。
-- **迁移不可修改**：已发布库跑过 0001~0014，只能新增 0015。
+- **迁移不可修改**：已发布库跑过 0001~0015，只能新增 0016。
 - **索引选择**：时间轴相关查询显式 `INDEXED BY idx_media_visible_taken`，并把 `(taken_at = ? AND id > ?)` 写成行值比较 `(taken_at, id) > (?, ?)`——否则 SQLite 会偏好 `idx_media_live_companion` + 临时 B 树排序（10 万行约慢一个数量级）。归档统计不走大表扫描，读预聚合表 `media_archive_counts`（写入时由触发器维护，新增计数逻辑记得同步检查 `migrations/0014` 的触发器条件）。
 - **内网模式的隐藏过滤**：`is_authenticated(Admin)` 在 intranet 恒为 true，判断后台预览必须用 `has_explicit_credentials`。
 - **public 模式启动失败**：检查 `.env` 的 `SHIGUANG_ADMIN_PASSWORD` 是否 ≥ 8 位；局域网免口令用 `SHIGUANG_DEPLOY_MODE=intranet`。

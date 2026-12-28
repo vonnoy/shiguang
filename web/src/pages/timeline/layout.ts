@@ -5,14 +5,14 @@ import { dayKey, dayLabel } from '../../format'
 /** 首页顶部区块还没加载完（或内容异步撑开）时的初始估算高度，实际高度由 measureElement 动态测量 */
 export const HOME_ESTIMATE = 420
 
-export type GridCell = { item: FeedItem; span: number }
+type GridCell = { item: FeedItem; span: number }
 export type Row =
   | { type: 'home'; key: string }
   | { type: 'header'; key: string; label: string }
   | { type: 'grid'; key: string; cells: GridCell[] }
 
 /** 混合流每一项的"展示时间"：媒体用拍摄时间，帖子用 sort_ts（精选帖是周期刷新的有效时间） */
-export function itemTs(item: FeedItem): number {
+function itemTs(item: FeedItem): number {
   return item.type === 'media' ? item.taken_at : item.sort_ts
 }
 

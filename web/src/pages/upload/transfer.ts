@@ -6,14 +6,11 @@
 import type { UploadResponse } from '../../api/types'
 import { UploadError, uploadApi } from '../../api/upload'
 
-export const MEDIA_EXT_RE =
-  /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif|mp4|mov|m4v|webm|mkv|avi|3gp)$/i
-export const IMAGE_EXT_RE = /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif)$/i
+const MEDIA_EXT_RE = /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif|mp4|mov|m4v|webm|mkv|avi|3gp)$/i
+const IMAGE_EXT_RE = /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif)$/i
 export const UPLOAD_CONCURRENCY = 2
 /** 超过此大小的文件走分片上传（可断点续传、失败自动重试） */
 export const CHUNK_THRESHOLD = 4 * 1024 * 1024
-/** 秒传预检查最大文件大小（超过则跳过预检查，直接上传由服务端哈希判重） */
-export const MAX_HASH_BYTES = 128 * 1024 * 1024
 /** 预览图最大文件大小 */
 const PREVIEW_MAX_BYTES = 80 * 1024 * 1024
 
@@ -42,14 +39,7 @@ export interface UploadSummary {
   duplicates: number
 }
 
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
-}
-
-export function newId(): string {
+function newId(): string {
   try {
     return crypto.randomUUID()
   } catch {
@@ -57,7 +47,7 @@ export function newId(): string {
   }
 }
 
-export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
  * iOS 相册偶尔会给出没有扩展名的文件（例如只带 MIME 的 HEIC），
@@ -80,7 +70,7 @@ export function withExtension(file: File): File {
   }
 }
 
-export interface BatchItemBuild {
+interface BatchItemBuild {
   items: UploadItem[]
   previews: string[]
 }

@@ -2,8 +2,8 @@ import { apiGet, apiPost, apiRequest, apiUrl, queryString } from './client'
 import type { HideReason, MediaDetail, MediaListResponse, MediaNeighbors } from './types'
 
 /** 响应式缩略图档位（与后端 `/api/media/{id}/thumb?w=` 的白名单一致） */
-export const THUMB_WIDTHS = [320, 640, 1280] as const
-export type ThumbWidth = (typeof THUMB_WIDTHS)[number]
+const THUMB_WIDTHS = [320, 640, 1280] as const
+type ThumbWidth = (typeof THUMB_WIDTHS)[number]
 
 /** 给缩略图地址拼上档位参数：`/api/media/1/thumb` → `/api/media/1/thumb?w=640` */
 export function thumbTierUrl(

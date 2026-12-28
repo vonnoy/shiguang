@@ -43,7 +43,7 @@ const SourceIcon = ({ id }: { id: string }) => {
   )
 }
 
-export const SOURCES: { id: string; label: string; key: string }[] = [
+const SOURCES: { id: string; label: string; key: string }[] = [
   { id: 'auto', label: '全部', key: '1' },
   { id: 'on_this_day', label: '那年今日', key: '2' },
   { id: 'featured', label: '精选', key: '3' },

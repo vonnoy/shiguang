@@ -1,4 +1,4 @@
-import { isAutoWeatherEnabled, isWeather, registerWeatherProvider, type Weather } from './weather'
+import { isAutoWeatherEnabled, isWeather, type Weather } from './weather'
 
 const COORDS_KEY = 'shiguang.weather.coords'
 const INFO_KEY = 'shiguang.weather.info'
@@ -98,7 +98,7 @@ function getCoords(): Promise<Coords | null> {
 }
 
 /** Open-Meteo WMO 天气代码 → 拾光天气皮肤。 */
-export function mapWmoWeather(code: number, isDay: boolean): Weather {
+function mapWmoWeather(code: number, isDay: boolean): Weather {
   if (code === 0 || code === 1) return isDay ? 'sunny' : 'starry'
   if (code === 2) return isDay ? 'cloudy' : 'starry'
   if (code === 3) return isDay ? 'cloudy' : 'cloudy'
@@ -138,9 +138,4 @@ export async function fetchWeatherInfo(): Promise<WeatherInfo | null> {
   }
   saveInfo(info)
   return info
-}
-
-/** 注册真实天气源（浏览器定位 + Open-Meteo）；定位不可用时保持手动皮肤。 */
-export function setupAutoWeather() {
-  registerWeatherProvider(async () => (await fetchWeatherInfo())?.weather ?? null)
 }
