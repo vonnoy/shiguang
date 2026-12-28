@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { adminApi } from '../../api/admin'
-import { apiUrl } from '../../api/client'
 import { mediaApi } from '../../api/media'
 import type { AdminPostSummary, MediaItem } from '../../api/types'
-import { formatDuration } from '../../components/MediaCard'
 import { dayKey, dayLabel } from '../../format'
+import { AdminPanel } from './AdminPanel'
+import { QueueItemCard } from './QueueItemCard'
 
 interface Props {
   password: string
@@ -127,13 +127,7 @@ export function AdminTimeline({ password, targetPost, onCancelTarget, onOpenPost
   }
 
   return (
-    <div className="admin-panel admin-panel--wide">
-      {error && <div className="state state--error">加载失败：{error}</div>}
-      {message && (
-        <div className="admin-toast" role="status" onClick={() => setMessage(null)}>
-          {message}
-        </div>
-      )}
+    <AdminPanel wide error={error} message={message} onDismissMessage={() => setMessage(null)}>
       {targetPost && (
         <div className="admin-banner glass">
           <span>
@@ -162,31 +156,14 @@ export function AdminTimeline({ password, targetPost, onCancelTarget, onOpenPost
                 const idx = selected.indexOf(item.id)
                 const isSelected = idx >= 0
                 return (
-                  <div key={item.id} className={`queue-item ${isSelected ? 'is-selected' : ''}`}>
-                    <button
-                      type="button"
-                      className="queue-item__thumb"
-                      onClick={() => toggle(item.id)}
-                      aria-pressed={isSelected}
-                    >
-                      {item.thumb_url ? (
-                        <img src={apiUrl(item.thumb_url)} alt="" loading="lazy" />
-                      ) : (
-                        <div className="media-card__placeholder">无缩略图</div>
-                      )}
-                      <span className="queue-item__check">{isSelected ? idx + 1 : ''}</span>
-                      {usedInPosts.has(item.id) && (
-                        <span className="queue-item__flag" title="已经出现在某篇帖子里">
-                          帖
-                        </span>
-                      )}
-                      {item.kind === 'video' && (
-                        <span className="media-card__badge">
-                          {formatDuration(item.duration_ms)}
-                        </span>
-                      )}
-                    </button>
-                  </div>
+                  <QueueItemCard
+                    key={item.id}
+                    item={item}
+                    selected={isSelected}
+                    checkLabel={isSelected ? String(idx + 1) : ''}
+                    onToggle={() => toggle(item.id)}
+                    inPost={usedInPosts.has(item.id)}
+                  />
                 )
               })}
             </div>
@@ -251,6 +228,6 @@ export function AdminTimeline({ password, targetPost, onCancelTarget, onOpenPost
           </div>
         </div>
       )}
-    </div>
+    </AdminPanel>
   )
 }

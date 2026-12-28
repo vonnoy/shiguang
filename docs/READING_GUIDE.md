@@ -19,7 +19,7 @@
 - 第一轮（第 7.1–7.3 节）：把最影响阅读的几个大文件按职责拆分，并补充「为什么」注释；
 - 第二轮（第 7.4 节）：工程化与发布（全平台 Release、Windows / MSRV CI、Biome、依赖审计并升级 sqlx 0.9）、测试纵深（Vitest 组件 / Hook 测试、Playwright E2E、后端边界测试）、性能（事件级增量扫描、320/640/1280 响应式缩略图、10 万级基准与部分索引、按路由拆 CSS）；
 - 第三轮（第 7.5 节）：100 万级基准与归档预聚合（`archive_counts` 490.8ms → 0.096ms）、Rocket 风格启动横幅（启动步骤日志降为 debug）。
-每个阶段都跑通 `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test`（当前 93 单测 + 36 集成）/ `npm run lint` / `npm test`（15 文件 66 项）/ `npm run e2e`（5 条）/ `npm run build`。
+每个阶段都跑通 `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` / `cargo test`（当前 95 单测 + 36 集成）/ `npm run lint` / `npm test`（16 文件 71 项）/ `npm run e2e`（5 条）/ `npm run build`。
 
 所以现在的阅读策略是：**顺着调用链读通 3 条主线，再按兴趣选读数据流**。不要一上来从头文件读到尾文件。
 
@@ -501,7 +501,7 @@ web/src/App.tsx      <BrowserRouter>
 | on_this_day_years | 0.84~0.96ms | 0.73~0.76ms |
 | paths_created_between（今天新增） | 5.1ms | 3.4ms |
 
-> 当前测试规模：93 单测 + 36 集成（新增 `tests/api/archive_counts.rs` 与 `bootstrap/banner.rs` 测试）。
+> 当前测试规模：95 单测 + 36 集成（新增 `tests/api/archive_counts.rs` 与 `bootstrap/banner.rs` 测试）。
 
 ---
 
@@ -516,7 +516,7 @@ web/src/App.tsx      <BrowserRouter>
 
 **前端**
 
-- 测试从 6 个纯函数文件扩展到 15 个文件 66 项（Hook / 组件级），E2E 5 条冒烟已进 CI。
+- 测试从 6 个纯函数文件扩展到 16 个文件 71 项（Hook / 组件级），E2E 5 条冒烟已进 CI。
 - Biome 已接管 lint / format / import 排序；剩余 107 条 warn（a11y 语义标签、点击事件的键盘处理、`useExhaustiveDependencies` 等）列为后续渐进清理。
 - CSS：首屏 CSS gzip 67.7KB → 60.1KB；`orbit.css` 仍是最需要持续治理的大文件（约 9500 行）。
 - 响应式缩略图：三档已上线并用于网格 `srcSet` 与 TV；仍可继续评估视频预览预热等。
@@ -524,7 +524,7 @@ web/src/App.tsx      <BrowserRouter>
 **工程化**
 
 - CI：ubuntu 全量 + windows + msrv + npm/cargo audit；Release 全平台产物；Dependabot 每周检查。
-- 测试基线：Rust 93 单测 + 36 集成；前端 15 文件 66 项；E2E 5 条；`cargo audit` 0 漏洞（1 条已记录豁免的 unmaintained 告警）。
+- 测试基线：Rust 95 单测 + 36 集成；前端 16 文件 71 项；E2E 5 条；`cargo audit` 0 漏洞（1 条已记录豁免的 unmaintained 告警）。
 
 ---
 

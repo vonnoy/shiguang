@@ -235,6 +235,19 @@ impl Config {
         }
     }
 
+    /// 测试用：在默认测试配置基础上对个别字段做覆盖（避免各测试文件手写整份 Config 字面量）。
+    #[doc(hidden)]
+    pub fn for_test_with(
+        media_dir: PathBuf,
+        data_dir: PathBuf,
+        web_dir: Option<PathBuf>,
+        patch: impl FnOnce(&mut Self),
+    ) -> Self {
+        let mut config = Self::for_test(media_dir, data_dir, web_dir);
+        patch(&mut config);
+        config
+    }
+
     pub fn db_path(&self) -> PathBuf {
         self.data_dir.join("shiguang.db")
     }

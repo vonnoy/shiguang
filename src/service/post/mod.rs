@@ -7,8 +7,6 @@ mod tests;
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{Datelike, Local};
-
 use crate::error::AppError;
 use crate::models::PostRef;
 use crate::repository::collection::CollectionRepository;
@@ -45,20 +43,6 @@ pub fn excerpt_of(body: &str) -> String {
         format!("{head}…")
     } else {
         head
-    }
-}
-
-/// 时间戳 → 本地 (月-日 "MM-DD", 年)，给"那年今日"匹配帖子用。
-fn local_md_year(ts: i64) -> (String, i64) {
-    match chrono::DateTime::from_timestamp(ts, 0) {
-        Some(utc) => {
-            let local = utc.with_timezone(&Local);
-            (
-                format!("{:02}-{:02}", local.month(), local.day()),
-                local.year() as i64,
-            )
-        }
-        None => ("01-01".to_string(), 1970),
     }
 }
 

@@ -81,7 +81,7 @@
 # 前端（在 web/ 下）
 npm run lint             # Biome：lint + 格式检查 + import 排序
 npm run format           # 自动格式化（Biome 写回）
-npm test                 # Vitest 单元 / 组件测试（15 个文件，jsdom 用于 Hook 测试）
+npm test                 # Vitest 单元 / 组件测试（16 个文件，jsdom 用于 Hook 测试）
 npm run test:coverage    # 覆盖率报告（coverage/lcov.info）
 npm run build            # tsc --noEmit + vite build
 npm run e2e              # Playwright 冒烟（先在仓库根 cargo build 且上面 npm run build）

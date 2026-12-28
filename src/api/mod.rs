@@ -55,6 +55,17 @@ pub fn viewer_from_headers(headers: &HeaderMap) -> Option<String> {
     Some(raw.to_string())
 }
 
+/// 解析分页方向参数：`None` / `desc` → 倒序（最新在前），`asc` → 正序，其它值报 400。
+pub fn parse_direction(raw: Option<&str>) -> Result<bool, AppError> {
+    match raw {
+        None | Some("desc") => Ok(true),
+        Some("asc") => Ok(false),
+        Some(other) => Err(AppError::BadRequest(format!(
+            "direction 只能是 desc 或 asc，收到 {other}"
+        ))),
+    }
+}
+
 /// 浏览者写接口（隐藏 / 评论 / 回应 / 片单）的按 IP 限流中间件。
 async fn write_rate_limit(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let ip = req.extensions().get::<ClientInfo>().and_then(|c| c.ip);

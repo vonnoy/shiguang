@@ -280,9 +280,9 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 
 ## 9. 测试、构建与发布
 
-- **后端单测**（93 项）：写在对应模块的 `#[cfg(test)] mod tests` 中（`stream.rs`、`config.rs`、`auth.rs`、`timing.rs`、`bootstrap/banner.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs` 等）。
-- **后端集成测试**（36 项）：`tests/api/*.rs`，用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP）；`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。`robustness.rs` 覆盖 Range / 条件请求 / 安全头 / 损坏备份 / 重定位穿越 / 并发回收站 / 响应式缩略图；`incremental.rs` 覆盖增量扫描的新增 / 修改 / 删除 / 恢复 / 改名；`archive_counts.rs` 覆盖归档预聚合表触发器在新增 / 软删 / 恢复 / 年月变更 / Live 伴生 / 物理删除 / 设备隐藏下的计数一致性。缺少 `tools/ffmpeg` 时，需要转码的测试自动跳过。**新增 `Config` 字段时需同步** `tests/api/common.rs`、`src/service/backup/restore.rs`、`src/service/proxy/tests.rs`、`src/service/upload/tests.rs` 中的结构体字面量。
-- **前端单测**（15 个文件 66 项）：Vitest + jsdom + Testing Library（Hook / 组件测试，文件顶部写 `// @vitest-environment jsdom`）；覆盖偏好读写、下拉刷新、多选批量操作、上传队列、无限滚动 Hook、播放器 Hook、api client、上传传输规则、sha256、布局计算、weather、format 等。`npm run test:coverage` 生成覆盖率报告。
+- **后端单测**（95 项）：写在对应模块的 `#[cfg(test)] mod tests` 中（`stream.rs`、`http/conditional.rs`、`utils/date.rs`、`config.rs`、`auth.rs`、`timing.rs`、`bootstrap/banner.rs`、`upload/tests.rs`、`proxy/tests.rs`、`auto_tag/tests.rs`、`post/tests.rs`、`backup/{archive,restore}.rs` 等）。
+- **后端集成测试**（36 项）：`tests/api/*.rs`，用 `router::build_router(state)` + `tower::ServiceExt::oneshot` 直接打路由（不起 TCP）；`tests/api/common.rs` 提供 `test_config`（基于 `Config::for_test`）、`setup`、`request`、`send_json`、`wait_scan`、`wait_proxy_ready`。`robustness.rs` 覆盖 Range / 条件请求 / 安全头 / 损坏备份 / 重定位穿越 / 并发回收站 / 响应式缩略图；`incremental.rs` 覆盖增量扫描的新增 / 修改 / 删除 / 恢复 / 改名；`archive_counts.rs` 覆盖归档预聚合表触发器在新增 / 软删 / 恢复 / 年月变更 / Live 伴生 / 物理删除 / 设备隐藏下的计数一致性。缺少 `tools/ffmpeg` 时，需要转码的测试自动跳过。**新增 `Config` 字段时需同步** `Config::for_test`（`src/core/config.rs`），测试里需要改个别字段用 `Config::for_test_with`，不再手写整份结构体字面量。
+- **前端单测**（16 个文件 71 项）：Vitest + jsdom + Testing Library（Hook / 组件测试，文件顶部写 `// @vitest-environment jsdom`）；覆盖偏好读写、下拉刷新、多选批量操作、上传队列、无限滚动 Hook（`useCursorPager` 公共实现）、播放器 Hook / 组件、api client、上传传输规则、sha256、布局计算、weather、format 等。`npm run test:coverage` 生成覆盖率报告。
 - **E2E**（Playwright 5 条）：`web/e2e/smoke.spec.ts`，`webServer` 启动真实 debug 二进制（`SHIGUANG_WEB_MODE=static` 指向 `web/dist`，临时目录 `web/e2e/.tmp/`，夹具 PNG 由脚本生成）。
 - **Lint**：前端 `npm run lint`（Biome：lint + 格式 + import 排序）；后端 `cargo fmt --check` + `cargo clippy --all-targets -- -D warnings`；依赖审计 `cargo audit`（忽略项见 `.cargo/audit.toml`）与 `npm audit --omit=dev --audit-level=high`。
 - **构建**：`npm run build` = `tsc --noEmit` + Vite；Vite 插件给 `dist/sw.js` 写入产物指纹；Rust release 开启 `lto = "thin"` / `codegen-units = 1` / `strip`，`rust-embed` 把整个 `web/dist` 编进二进制（首次约 4 分钟）。
@@ -295,7 +295,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 ## 10. 常见陷阱
 
 - **CSS 权重 / 加载顺序**：`orbit.css` 最后加载，浅色覆盖先查是否已有规则命中 `.topbar` 这类宽选择器；`admin.css` / `upload-orbit.css` 随对应路由懒加载（仍排在 `orbit.css` 之后生效）。
-- **新增 `Config` 字段**：同步 4 处测试结构体字面量（见上节）。
+- **新增 `Config` 字段**：同步 `Config::for_test`（测试默认值）；测试里改个别字段用 `Config::for_test_with`，不要复制整份结构体字面量。
 - **迁移不可修改**：已发布库跑过 0001~0014，只能新增 0015。
 - **索引选择**：时间轴相关查询显式 `INDEXED BY idx_media_visible_taken`，并把 `(taken_at = ? AND id > ?)` 写成行值比较 `(taken_at, id) > (?, ?)`——否则 SQLite 会偏好 `idx_media_live_companion` + 临时 B 树排序（10 万行约慢一个数量级）。归档统计不走大表扫描，读预聚合表 `media_archive_counts`（写入时由触发器维护，新增计数逻辑记得同步检查 `migrations/0014` 的触发器条件）。
 - **内网模式的隐藏过滤**：`is_authenticated(Admin)` 在 intranet 恒为 true，判断后台预览必须用 `has_explicit_credentials`。

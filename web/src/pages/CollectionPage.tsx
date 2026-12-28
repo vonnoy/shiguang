@@ -5,6 +5,7 @@ import { apiUrl } from '../api/client'
 import { collectionApi } from '../api/collections'
 import type { CollectionDetail, MediaItem } from '../api/types'
 import { AmbientBackdrop } from '../components/AmbientBackdrop'
+import { CollectionPlaceholder } from '../components/CollectionPlaceholder'
 import { useHide } from '../components/HideProvider'
 import { BackButton } from '../components/IconButtons'
 import { MediaCard } from '../components/MediaCard'
@@ -149,10 +150,8 @@ export function CollectionPage() {
       </header>
 
       <div className="timeline__scroll" ref={scrollRef}>
-        {detailError && !detail ? (
-          <div className="state state--error">加载失败：{detailError}</div>
-        ) : !detail ? (
-          <div className="state">加载中…</div>
+        {!detail ? (
+          <CollectionPlaceholder error={detailError} />
         ) : (
           <>
             <section className="collection-hero">

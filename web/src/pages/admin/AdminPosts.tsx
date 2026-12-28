@@ -3,6 +3,7 @@ import { adminApi } from '../../api/admin'
 import { apiUrl } from '../../api/client'
 import type { AdminPostDetail, AdminPostSummary, MediaItem } from '../../api/types'
 import { formatDateTime, formatTakenRange } from '../../format'
+import { AdminPanel } from './AdminPanel'
 
 interface Props {
   password: string
@@ -188,12 +189,7 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
   const range = formatTakenRange(detail?.taken_from, detail?.taken_to)
 
   return (
-    <div className="admin-panel admin-panel--wide">
-      {message && (
-        <div className="admin-toast" role="status" onClick={() => setMessage(null)}>
-          {message}
-        </div>
-      )}
+    <AdminPanel wide message={message} onDismissMessage={() => setMessage(null)}>
       <div className="admin-cols admin-cols--posts">
         <aside className="admin-card glass admin-card--list">
           <div className="admin-card__head">
@@ -413,6 +409,6 @@ export function AdminPosts({ password, focusId, onPickMedia }: Props) {
           )}
         </div>
       </div>
-    </div>
+    </AdminPanel>
   )
 }

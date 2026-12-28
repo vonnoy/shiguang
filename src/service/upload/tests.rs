@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::UploadService;
-use crate::config::{Config, WebMode};
+use crate::config::Config;
 use crate::error::AppError;
 use crate::repository::media::MediaRepository;
 
@@ -13,38 +13,9 @@ fn test_config(min_free_bytes: u64) -> Config {
         uuid::Uuid::new_v4().simple()
     ));
     std::fs::create_dir_all(&tmp).unwrap();
-    Config {
-        deploy_mode: crate::config::DeployMode::Public,
-        bind_ip: None,
-        trusted_proxies: crate::client_ip::TrustedProxies::default(),
-        media_dir: tmp.clone(),
-        data_dir: tmp,
-        port: 0,
-        admin_password: None,
-        upload_password: None,
-        viewer_password: None,
-        upload_max_concurrency: 4,
-        min_free_bytes,
-        proxy_max_bytes: 0,
-        backup_interval_hours: 0,
-        backup_keep: 7,
-        storage_quota_bytes: 0,
-        upload_rate_per_min: 0,
-        write_rate_per_min: 0,
-        proxy_fail_cooldown_secs: 0,
-        slow_step_ms: 100,
-        slow_request_ms: 500,
-        cors_allow_origin: None,
-        web_mode: WebMode::Embed,
-        web_dir: None,
-        https_port: 0,
-        http3_enabled: false,
-        tls_cert: None,
-        tls_key: None,
-        ffmpeg: None,
-        ffprobe: None,
-        trash_days: 30,
-    }
+    Config::for_test_with(tmp.clone(), tmp, None, |config| {
+        config.min_free_bytes = min_free_bytes;
+    })
 }
 
 async fn pool() -> sqlx::SqlitePool {

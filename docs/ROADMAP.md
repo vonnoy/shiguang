@@ -6,7 +6,7 @@
 
 - **后端**：分层 `api → service → repository`，SQLite WAL + 迁移 `0001~0014`（`0013` 为时间轴可见媒体部分索引与「今天新增」索引；`0014` 为归档计数预聚合表 `media_archive_counts` + 触发器增量维护，并移除不再使用的 `idx_media_visible_archive`）；启动 `quick_check`、迁移前快照、运行期每 12 小时 `PRAGMA optimize` + PASSIVE WAL checkpoint、退出收尾、单实例锁。文件监听触发**事件级增量扫描**（新增 / 修改 / 删除 / 改名；队列溢出退回全量）。启动完成打印 Rocket 风格启动横幅（版本 / CPU 与 Tokio Worker / 网络与协议 / 存储与外部工具 / 后台任务与功能），JSON 日志模式输出结构化就绪事件。
 - **前端**：React 19 + TypeScript + Vite 8 + lucide-react + motion；深/浅双主题 + 大字模式；移动端 4 Tab；搜索浮层、年月跳转面板、上传队列跨页续传、TV 模式与一起看；缩略图按 `srcSet` 加载 320 / 640 / 1280 响应式档位；上传页与后台专属 CSS 随路由懒加载。
-- **验证**：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（93 单测 + 36 集成；缺少 `tools/ffmpeg` 时转码类用例自动跳过）、`cargo audit`（忽略项见 `.cargo/audit.toml`）、`npm run lint`（Biome）、`npm test`（15 文件 66 项）、`npm run test:coverage`、`npm run build`、`npm run e2e`（Playwright 冒烟 5 条）。CI：Ubuntu 全量 + Windows（`cfg(windows)` 路径）+ MSRV（1.100.1）+ 依赖审计；推送 `v*` tag 自动构建全平台二进制发布到 GitHub Releases。真机兼容性见下方「待验证」。
+- **验证**：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（95 单测 + 36 集成；缺少 `tools/ffmpeg` 时转码类用例自动跳过）、`cargo audit`（忽略项见 `.cargo/audit.toml`）、`npm run lint`（Biome）、`npm test`（16 文件 71 项）、`npm run test:coverage`、`npm run build`、`npm run e2e`（Playwright 冒烟 5 条）。CI：Ubuntu 全量 + Windows（`cfg(windows)` 路径）+ MSRV（1.100.1）+ 依赖审计；推送 `v*` tag 自动构建全平台二进制发布到 GitHub Releases。真机兼容性见下方「待验证」。
 
 ## 下一步计划
 
@@ -15,7 +15,7 @@
 3. **性能与观测**：GET 级短期 SWR 缓存；视频预览预热；`orbit.css` 进一步按路由 / 组件收敛（详情、TV、列表样式目前仍为全局共用，拆分需截图回归）；把 `examples/bench_queries.rs` 的 10 万 / 100 万级基线纳入定期对比（当前 100 万条下 `archive_counts` 约 0.1ms，其余浏览查询亚毫秒级，`paths_created_between` 数毫秒）。
 4. **可靠性与运维**：上传跨刷新 / 跨设备传输队列；孤儿缓存（thumbs / proxies / trash）清理巡检；后台展示数据库 `integrity_check` 结果；Windows 托盘图标 / 系统服务化；Docker 镜像发布到 GHCR。
 5. **媒体与产品**：相似照片更多维度（模糊 / 连拍）与批量整理操作；响应式缩略图已上线，可继续评估视频预览预热与档位缓存策略；PWA 离线体验增强。
-6. **工程化**：前后端类型生成（JSON Schema / ts-rs）；`Config` 测试工厂替代结构体字面量；逐步清理 Biome 的 a11y / hooks 警告（当前为 warn 级）；`chrono` 替换为维护中的 `time` crate（当前 `cargo audit` 仅剩这条 unmaintained 告警，已在 `.cargo/audit.toml` 显式记录）。
+6. **工程化**：前后端类型生成（JSON Schema / ts-rs）；逐步清理 Biome 的 a11y / hooks 警告（当前为 warn 级）；`chrono` 替换为维护中的 `time` crate（当前 `cargo audit` 仅剩这条 unmaintained 告警，已在 `.cargo/audit.toml` 显式记录）。
 
 ## 已知技术债
 

@@ -4,6 +4,7 @@ import { apiUrl } from '../../api/client'
 import { collectionApi } from '../../api/collections'
 import type { AdminCollectionDetail, Dimension, MediaItem, TagWithCount } from '../../api/types'
 import { DIMENSION_LABELS, DIMENSIONS } from '../../dimensions'
+import { AdminPanel } from './AdminPanel'
 
 const MAX_PINNED = 3
 
@@ -184,12 +185,7 @@ export function AdminCollections({ password }: { password: string }) {
   })).filter((g) => g.items.length > 0)
 
   return (
-    <div className="admin-panel">
-      {message && (
-        <div className="admin-toast" role="status" onClick={() => setMessage(null)}>
-          {message}
-        </div>
-      )}
+    <AdminPanel message={message} onDismissMessage={() => setMessage(null)}>
       <div className="admin-cols">
         <aside className="admin-list">
           <div className="admin-list__title">合集（由标签自动聚合）</div>
@@ -438,6 +434,6 @@ export function AdminCollections({ password }: { password: string }) {
           </div>
         </div>
       )}
-    </div>
+    </AdminPanel>
   )
 }

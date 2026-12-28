@@ -39,38 +39,12 @@ async fn cache_limit_removes_oldest_files() {
     let media_dir = tmp.path().join("media");
     let data_dir = media_dir.join("data");
     std::fs::create_dir_all(data_dir.join("proxies")).unwrap();
-    let config = Config {
-        deploy_mode: crate::config::DeployMode::Public,
-        bind_ip: None,
-        trusted_proxies: crate::client_ip::TrustedProxies::default(),
-        media_dir: std::fs::canonicalize(&media_dir).unwrap(),
-        data_dir: std::fs::canonicalize(&data_dir).unwrap(),
-        port: 0,
-        admin_password: None,
-        upload_password: None,
-        viewer_password: None,
-        upload_max_concurrency: 4,
-        min_free_bytes: 0,
-        proxy_max_bytes: 100,
-        backup_interval_hours: 0,
-        backup_keep: 7,
-        storage_quota_bytes: 0,
-        upload_rate_per_min: 0,
-        write_rate_per_min: 0,
-        proxy_fail_cooldown_secs: 0,
-        slow_step_ms: 100,
-        slow_request_ms: 500,
-        cors_allow_origin: None,
-        web_mode: crate::config::WebMode::Embed,
-        web_dir: None,
-        https_port: 0,
-        http3_enabled: false,
-        tls_cert: None,
-        tls_key: None,
-        ffmpeg: None,
-        ffprobe: None,
-        trash_days: 30,
-    };
+    let config = Config::for_test_with(
+        std::fs::canonicalize(&media_dir).unwrap(),
+        std::fs::canonicalize(&data_dir).unwrap(),
+        None,
+        |config| config.proxy_max_bytes = 100,
+    );
     let old = config.data_dir.join("proxies/old.jpg");
     let new = config.data_dir.join("proxies/new.jpg");
     std::fs::write(&old, vec![1u8; 80]).unwrap();
@@ -135,38 +109,12 @@ fn heic_row(id: i64) -> MediaRow {
 #[tokio::test]
 async fn failed_proxy_enters_cooldown_until_forced() {
     let tmp = tempfile::tempdir().unwrap();
-    let config = Config {
-        deploy_mode: crate::config::DeployMode::Public,
-        bind_ip: None,
-        trusted_proxies: crate::client_ip::TrustedProxies::default(),
-        media_dir: tmp.path().to_path_buf(),
-        data_dir: tmp.path().to_path_buf(),
-        port: 0,
-        admin_password: None,
-        upload_password: None,
-        viewer_password: None,
-        upload_max_concurrency: 4,
-        min_free_bytes: 0,
-        proxy_max_bytes: 0,
-        backup_interval_hours: 0,
-        backup_keep: 7,
-        storage_quota_bytes: 0,
-        upload_rate_per_min: 0,
-        write_rate_per_min: 0,
-        proxy_fail_cooldown_secs: 300,
-        slow_step_ms: 100,
-        slow_request_ms: 500,
-        cors_allow_origin: None,
-        web_mode: crate::config::WebMode::Embed,
-        web_dir: None,
-        https_port: 0,
-        http3_enabled: false,
-        tls_cert: None,
-        tls_key: None,
-        ffmpeg: None,
-        ffprobe: None,
-        trash_days: 30,
-    };
+    let config = Config::for_test_with(
+        tmp.path().to_path_buf(),
+        tmp.path().to_path_buf(),
+        None,
+        |config| config.proxy_fail_cooldown_secs = 300,
+    );
     let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
     let service = Arc::new(ProxyService::new(
         Arc::new(config),

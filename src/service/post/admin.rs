@@ -5,6 +5,7 @@ use crate::models::{
     AddPostMediaRequest, AdminPostDetail, AdminPostSummary, CreatePostRequest, MediaItem,
     UpdatePostRequest,
 };
+use crate::utils::date::local_md_year;
 
 pub(super) fn normalize_content(title: &str, body: &str) -> Result<(String, String), AppError> {
     let title = title.trim();

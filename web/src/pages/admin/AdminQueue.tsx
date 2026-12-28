@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { adminApi } from '../../api/admin'
-import { apiUrl } from '../../api/client'
 import type { AdminQueueItem, Dimension, QueueDay, TagBrief, TagWithCount } from '../../api/types'
-import { formatDuration } from '../../components/MediaCard'
 import { DIMENSION_LABELS, DIMENSIONS } from '../../dimensions'
+import { AdminPanel } from './AdminPanel'
+import { QueueItemCard } from './QueueItemCard'
 
 function formatDay(day: QueueDay): string {
   const [y, m, d] = day.date.split('-').map(Number)
@@ -146,14 +146,7 @@ export function AdminQueue({ password }: { password: string }) {
   const dimTags = tags.filter((t) => t.dimension === dimension)
 
   return (
-    <div className="admin-panel">
-      {error && <div className="state state--error">加载失败：{error}</div>}
-      {message && (
-        <div className="admin-toast" role="status" onClick={() => setMessage(null)}>
-          {message}
-        </div>
-      )}
-
+    <AdminPanel error={error} message={message} onDismissMessage={() => setMessage(null)}>
       <div className="admin-toolbar">
         <div className="admin-toolbar__row">
           <span className="admin-selected">
@@ -251,25 +244,13 @@ export function AdminQueue({ password }: { password: string }) {
               {day.items.map((item) => {
                 const isSelected = selected.has(item.id)
                 return (
-                  <div key={item.id} className={`queue-item ${isSelected ? 'is-selected' : ''}`}>
-                    <button
-                      type="button"
-                      className="queue-item__thumb"
-                      onClick={() => toggle(item.id)}
-                      aria-pressed={isSelected}
-                    >
-                      {item.thumb_url ? (
-                        <img src={apiUrl(item.thumb_url)} alt="" loading="lazy" />
-                      ) : (
-                        <div className="media-card__placeholder">无缩略图</div>
-                      )}
-                      <span className="queue-item__check">{isSelected ? '✓' : ''}</span>
-                      {item.kind === 'video' && (
-                        <span className="media-card__badge">
-                          {formatDuration(item.duration_ms)}
-                        </span>
-                      )}
-                    </button>
+                  <QueueItemCard
+                    key={item.id}
+                    item={item}
+                    selected={isSelected}
+                    checkLabel={isSelected ? '✓' : ''}
+                    onToggle={() => toggle(item.id)}
+                  >
                     {item.tags.length > 0 && (
                       <div className="queue-item__tags">
                         {item.tags.map((tag) => (
@@ -286,13 +267,13 @@ export function AdminQueue({ password }: { password: string }) {
                         ))}
                       </div>
                     )}
-                  </div>
+                  </QueueItemCard>
                 )
               })}
             </div>
           </section>
         ))
       )}
-    </div>
+    </AdminPanel>
   )
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { adminApi } from '../../api/admin'
 import { apiUrl } from '../../api/client'
 import type { AdminAutoCollection } from '../../api/types'
+import { AdminPanel } from './AdminPanel'
 
 const KIND_LABELS: Record<string, string> = {
   location_month: '同月同地点',
@@ -60,13 +61,7 @@ export function AdminAuto({ password }: { password: string }) {
   }
 
   return (
-    <div className="admin-panel admin-panel--wide">
-      {error && <div className="state state--error">加载失败：{error}</div>}
-      {message && (
-        <div className="admin-toast" role="status" onClick={() => setMessage(null)}>
-          {message}
-        </div>
-      )}
+    <AdminPanel wide error={error} message={message} onDismissMessage={() => setMessage(null)}>
       <div className="adm-tip glass">
         系统根据标签自动整理的合集：同一地点同一个月 ≥ 3 张 →「同月同地点」；同一个事件标签下 ≥ 3 张
         → 「事件簇」。<b>固定</b>后条件不再满足也保留，<b>忽略</b>后浏览者看不到。
@@ -145,6 +140,6 @@ export function AdminAuto({ password }: { password: string }) {
           </div>
         </div>
       )}
-    </div>
+    </AdminPanel>
   )
 }

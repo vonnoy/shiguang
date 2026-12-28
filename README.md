@@ -171,13 +171,13 @@ docker compose up -d --build
 ```bash
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                              # 93 单测 + 36 集成测试
+cargo test                              # 95 单测 + 36 集成测试
 cargo audit                             # 依赖漏洞审计（忽略项见 .cargo/audit.toml）
 cargo run --release --example bench_queries -- 1000000 20  # 100 万条媒体查询基准（10 万改 100000）
 
 cd web
 npm run lint                            # Biome（lint + 格式 + import 排序）
-npm test                                # Vitest（15 个文件 66 项，含 Hook / 组件测试）
+npm test                                # Vitest（16 个文件 71 项，含 Hook / 组件测试）
 npm run test:coverage                   # 覆盖率报告（coverage/lcov.info）
 npm run build                           # tsc --noEmit + Vite
 npm run e2e                             # Playwright 冒烟（需先在根目录 cargo build）

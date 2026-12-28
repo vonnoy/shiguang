@@ -10,7 +10,6 @@ use serde::Deserialize;
 use crate::api::media::MediaListResponse;
 use crate::api::response::{ApiResponse, ApiResult};
 use crate::api::viewer_from_headers;
-use crate::error::AppError;
 use crate::models::{CollectionDetail, CollectionSummary, MediaItem};
 use crate::service::media::DEFAULT_LIMIT;
 use crate::state::AppState;
@@ -62,15 +61,7 @@ pub async fn media(
     let _timing_step = crate::timing::Step::new("api::collections::media");
     let viewer = viewer_from_headers(&headers);
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT);
-    let desc = match q.direction.as_deref() {
-        None | Some("desc") => true,
-        Some("asc") => false,
-        Some(other) => {
-            return Err(AppError::BadRequest(format!(
-                "direction 只能是 desc 或 asc，收到 {other}"
-            )));
-        }
-    };
+    let desc = super::parse_direction(q.direction.as_deref())?;
     let (rows, next_cursor) = state
         .services
         .collection

@@ -3,6 +3,7 @@ import { adminApi } from '../../api/admin'
 import { apiUrl } from '../../api/client'
 import type { HiddenGroup, HiddenItem } from '../../api/types'
 import { formatDateTime } from '../../format'
+import { AdminPanel } from './AdminPanel'
 
 const REASON_LABELS: Record<string, string> = {
   duplicate: '重复',
@@ -79,13 +80,7 @@ export function AdminHidden({ password }: { password: string }) {
   const total = (groups ?? []).reduce((n, g) => n + g.items.length, 0)
 
   return (
-    <div className="admin-panel admin-panel--wide">
-      {error && <div className="state state--error">加载失败：{error}</div>}
-      {message && (
-        <div className="admin-toast" role="status" onClick={() => setMessage(null)}>
-          {message}
-        </div>
-      )}
+    <AdminPanel wide error={error} message={message} onDismissMessage={() => setMessage(null)}>
       <div className="adm-tip glass">
         浏览者长按（或右键）照片选"不再显示这张"后会出现在这里，按原因分组。隐藏只影响那台设备，原文件还在；
         <b>恢复</b>让那台设备重新看到，<b>移入回收站</b>会从所有设备上移除（30
@@ -166,6 +161,6 @@ export function AdminHidden({ password }: { password: string }) {
           </section>
         ))
       )}
-    </div>
+    </AdminPanel>
   )
 }

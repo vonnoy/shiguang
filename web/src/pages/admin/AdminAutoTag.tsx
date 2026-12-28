@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { adminApi } from '../../api/admin'
 import { apiUrl } from '../../api/client'
 import type { AutoTagOverview, PlaceCandidate, PlaceView } from '../../api/types'
+import { AdminPanel } from './AdminPanel'
 
 const PLACES_EXAMPLE = `{
   "places": [
@@ -232,14 +233,7 @@ export function AdminAutoTag({ password }: { password: string }) {
   const pendingCandidates = (candidates ?? []).filter((c) => !c.existing_place)
 
   return (
-    <div className="admin-panel admin-panel--wide">
-      {error && <div className="state state--error">加载失败：{error}</div>}
-      {message && (
-        <div className="admin-toast" role="status" onClick={() => setMessage(null)}>
-          {message}
-        </div>
-      )}
-
+    <AdminPanel wide error={error} message={message} onDismissMessage={() => setMessage(null)}>
       <div className="adm-tip glass">
         自动打标只写入"自动"标签，<b>不会覆盖</b>你手动打的标签，也<b>不会</b>把照片标成已整理。
         <b>新照片扫描完成后会自动衔接跑一次</b>，也可以在这里手动触发。
@@ -450,6 +444,6 @@ export function AdminAutoTag({ password }: { password: string }) {
           </p>
         </div>
       </section>
-    </div>
+    </AdminPanel>
   )
 }

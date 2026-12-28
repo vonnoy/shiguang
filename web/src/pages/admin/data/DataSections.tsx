@@ -21,6 +21,7 @@ import type {
   SimilarGroup,
   TrashItem,
 } from '../../../api/types'
+import { AdminPanel } from '../AdminPanel'
 import { BackupCard } from './cards/BackupCard'
 import { DuplicatesCard } from './cards/DuplicatesCard'
 import { HealthStats } from './cards/HealthStats'
@@ -92,14 +93,7 @@ export function AdminDataSections({
   onEmptyTrash,
 }: DataSectionsProps) {
   return (
-    <div className="admin-panel admin-panel--wide">
-      {error && <div className="state state--error">加载失败：{error}</div>}
-      {message && (
-        <div className="admin-toast" role="status" onClick={() => setMessage(null)}>
-          {message}
-        </div>
-      )}
-
+    <AdminPanel wide error={error} message={message} onDismissMessage={() => setMessage(null)}>
       {health && <HealthStats health={health} />}
 
       <div className="admin-toolbar data-toolbar">
@@ -162,6 +156,6 @@ export function AdminDataSections({
         onPurgeTrash={onPurgeTrash}
         onEmptyTrash={onEmptyTrash}
       />
-    </div>
+    </AdminPanel>
   )
 }

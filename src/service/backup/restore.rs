@@ -181,38 +181,14 @@ mod tests {
         let media_dir = root.join("media");
         let data_dir = media_dir.join("data");
         std::fs::create_dir_all(data_dir.join("thumbs")).unwrap();
-        Config {
-            deploy_mode: crate::config::DeployMode::Public,
-            bind_ip: None,
-            trusted_proxies: crate::client_ip::TrustedProxies::default(),
-            media_dir: std::fs::canonicalize(&media_dir).unwrap(),
-            data_dir: std::fs::canonicalize(&data_dir).unwrap(),
-            port: 0,
-            admin_password: None,
-            upload_password: None,
-            viewer_password: None,
-            upload_max_concurrency: 4,
-            min_free_bytes: 0,
-            proxy_max_bytes: 0,
-            backup_interval_hours: 0,
-            backup_keep: 7,
-            storage_quota_bytes: 0,
-            upload_rate_per_min: 0,
-            write_rate_per_min: 60,
-            proxy_fail_cooldown_secs: 300,
-            slow_step_ms: 100,
-            slow_request_ms: 500,
-            cors_allow_origin: None,
-            web_mode: WebMode::Embed,
-            web_dir: Some(root.join("web")),
-            https_port: 0,
-            http3_enabled: false,
-            tls_cert: None,
-            tls_key: None,
-            ffmpeg: None,
-            ffprobe: None,
-            trash_days: 30,
-        }
+        let media_dir = std::fs::canonicalize(&media_dir).unwrap();
+        let data_dir = std::fs::canonicalize(&data_dir).unwrap();
+        Config::for_test_with(media_dir, data_dir, Some(root.join("web")), |config| {
+            // 保持与原字面量一致：内嵌前端模式 + 写接口限流 / 代理失败冷却
+            config.web_mode = WebMode::Embed;
+            config.write_rate_per_min = 60;
+            config.proxy_fail_cooldown_secs = 300;
+        })
     }
 
     #[tokio::test]

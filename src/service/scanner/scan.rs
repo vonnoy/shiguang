@@ -15,6 +15,7 @@ use crate::models::MediaRow;
 use crate::repository::media::NewMedia;
 use crate::service::metadata;
 use crate::service::video::VideoMeta;
+use crate::utils::date::local_md_year;
 
 /// 去掉 Windows 规范化路径前缀 `\\?\`：
 /// config 里的媒体目录经过 `canonicalize` 可能带前缀，而 notify 事件路径通常不带，比较前要统一。
@@ -63,21 +64,6 @@ async fn compute_hash(file: &Path) -> Option<String> {
             tracing::warn!("哈希子任务异常 {}：{join_err}", file.display());
             None
         }
-    }
-}
-
-/// 把拍摄时间（UTC Unix 秒）换算成服务器本地的 (月-日 "MM-DD", 年)，存库供"那年今日"索引。
-fn local_day_parts(taken_at: i64) -> (String, i64) {
-    use chrono::{DateTime, Datelike, Local};
-    match DateTime::from_timestamp(taken_at, 0) {
-        Some(utc) => {
-            let local = utc.with_timezone(&Local);
-            (
-                format!("{:02}-{:02}", local.month(), local.day()),
-                local.year() as i64,
-            )
-        }
-        None => ("01-01".to_string(), 1970),
     }
 }
 
@@ -258,7 +244,7 @@ impl ScannerService {
                     Some(t) => (t, "exif"),
                     None => (mtime, "mtime"),
                 };
-                let (taken_local_md, taken_local_year) = local_day_parts(taken_at);
+                let (taken_local_md, taken_local_year) = local_md_year(taken_at);
                 (
                     NewMedia {
                         path: rel.to_string(),
@@ -291,7 +277,7 @@ impl ScannerService {
                     Some(t) => (t, "video_meta"),
                     None => (mtime, "mtime"),
                 };
-                let (taken_local_md, taken_local_year) = local_day_parts(taken_at);
+                let (taken_local_md, taken_local_year) = local_md_year(taken_at);
                 (
                     NewMedia {
                         path: rel.to_string(),
@@ -552,20 +538,5 @@ impl ScannerService {
         } else {
             Outcome::Skipped
         })
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn local_day_parts_uses_server_timezone() {
-        let ts = 1_714_564_800; // 2024-05-01T12:00:00Z
-        let expected = chrono::DateTime::from_timestamp(ts, 0)
-            .unwrap()
-            .with_timezone(&chrono::Local);
-        let (md, year) = local_day_parts(ts);
-        assert_eq!(md, expected.format("%m-%d").to_string());
-        assert_eq!(year, chrono::Datelike::year(&expected) as i64);
     }
 }

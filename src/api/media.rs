@@ -21,6 +21,7 @@ use tokio_util::io::ReaderStream;
 
 use crate::api::response::{ApiResponse, ApiResult};
 use crate::error::AppError;
+use crate::http::conditional::etag_matches;
 use crate::models::{MediaDetail, MediaItem};
 use crate::service::media::DEFAULT_LIMIT;
 use crate::service::proxy;
@@ -51,15 +52,7 @@ pub async fn list(
 ) -> ApiResult<MediaListResponse> {
     let _timing_step = crate::timing::Step::new("api::media::list");
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT);
-    let desc = match q.direction.as_deref() {
-        None | Some("desc") => true,
-        Some("asc") => false,
-        Some(other) => {
-            return Err(AppError::BadRequest(format!(
-                "direction 只能是 desc 或 asc，收到 {other}"
-            )));
-        }
-    };
+    let desc = super::parse_direction(q.direction.as_deref())?;
 
     let viewer = crate::api::viewer_from_headers(&headers);
     let admin = crate::api::is_admin_request(&state, &headers);
@@ -505,18 +498,4 @@ async fn serve_file(
             Ok(resp)
         }
     }
-}
-
-/// 判断 If-None-Match 是否命中当前 ETag（支持逗号列表、W/ 弱校验和 *）。
-fn etag_matches(headers: &HeaderMap, etag: &str) -> bool {
-    let Some(raw) = headers
-        .get(header::IF_NONE_MATCH)
-        .and_then(|v| v.to_str().ok())
-    else {
-        return false;
-    };
-    raw.split(',').any(|part| {
-        let tag = part.trim();
-        tag == "*" || tag == etag || tag.strip_prefix("W/").map(str::trim) == Some(etag)
-    })
 }

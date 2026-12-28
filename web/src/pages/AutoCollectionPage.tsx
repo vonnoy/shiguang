@@ -5,6 +5,7 @@ import { apiUrl } from '../api/client'
 import { collectionApi } from '../api/collections'
 import type { AutoCollectionDetail } from '../api/types'
 import { AmbientBackdrop } from '../components/AmbientBackdrop'
+import { CollectionPlaceholder } from '../components/CollectionPlaceholder'
 import { useHide } from '../components/HideProvider'
 import { BackButton } from '../components/IconButtons'
 import { MediaCard } from '../components/MediaCard'
@@ -57,10 +58,8 @@ export function AutoCollectionPage() {
       </header>
 
       <div className="timeline__scroll" ref={scrollRef}>
-        {error && !detail ? (
-          <div className="state state--error">加载失败：{error}</div>
-        ) : !detail ? (
-          <div className="state">加载中…</div>
+        {!detail ? (
+          <CollectionPlaceholder error={error} />
         ) : (
           <>
             <section className="collection-hero">

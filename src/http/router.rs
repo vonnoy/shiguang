@@ -20,6 +20,7 @@ use tower_http::trace::TraceLayer;
 
 use crate::api;
 use crate::client_ip::resolve_client_info;
+use crate::http::conditional::etag_matches;
 use crate::state::AppState;
 
 /// 标记请求来自 HTTPS（或同端口 HTTP/3），用于给会话 Cookie 加 Secure。
@@ -102,20 +103,6 @@ fn embedded_etag(rel: &str, data: &'static [u8]) -> String {
         map.insert(rel.to_string(), etag.clone());
     }
     etag
-}
-
-/// 判断 If-None-Match 是否命中当前 ETag（支持逗号列表、W/ 弱校验和 *）。
-fn etag_matches(headers: &HeaderMap, etag: &str) -> bool {
-    let Some(raw) = headers
-        .get(header::IF_NONE_MATCH)
-        .and_then(|v| v.to_str().ok())
-    else {
-        return false;
-    };
-    raw.split(',').any(|part| {
-        let tag = part.trim();
-        tag == "*" || tag == etag || tag.strip_prefix("W/").map(str::trim) == Some(etag)
-    })
 }
 
 fn content_type(rel: &str) -> String {
