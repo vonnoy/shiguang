@@ -341,6 +341,13 @@ export function Timeline() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columns, L.gap, L.pad, L.header, cell, virtualizer])
 
+  // 首页区块内容变化（新入库横幅 / 今天照片数量 / 那年今日 / 合集）或列表重建后高度可能改变：
+  // 主动重新测量第 0 行，避免下方日期标题与网格行叠在首页区块上（点击「有新照片」刷新时最明显）。
+  useLayoutEffect(() => {
+    const homeEl = scrollRef.current?.querySelector('[data-index="0"]')
+    if (homeEl instanceof HTMLElement) virtualizer.measureElement(homeEl)
+  }, [overview, initialLoading, virtualizer])
+
   const virtualItems = virtualizer.getVirtualItems()
   const lastIndex = virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].index : -1
 

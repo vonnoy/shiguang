@@ -131,4 +131,32 @@ describe('usePlaybackControls', () => {
     expect(result.current.playing).toBe(true)
     expect(onPlayingChange).toHaveBeenCalledWith(true)
   })
+
+  it('syncPlayState 对相同状态去重，避免 timeupdate 兜底同步反复触发回调', () => {
+    const onPlayingChange = vi.fn()
+    const { result } = setup({ onPlayingChange })
+    act(() => result.current.syncPlayState(true))
+    act(() => result.current.syncPlayState(true))
+    expect(onPlayingChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('换源时重置播放状态', () => {
+    const onPlayingChange = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ src }) =>
+        usePlaybackControls({
+          videoRef: videoRef as never,
+          wakeControls,
+          setCurrentTime,
+          setFailed,
+          src,
+          onPlayingChange,
+        }),
+      { initialProps: { src: 'a.mp4' } },
+    )
+    act(() => result.current.syncPlayState(true))
+    expect(result.current.playing).toBe(true)
+    rerender({ src: 'b.mp4' })
+    expect(result.current.playing).toBe(false)
+  })
 })

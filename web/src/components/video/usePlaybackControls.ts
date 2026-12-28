@@ -51,15 +51,22 @@ export function usePlaybackControls({
 
   // 静音前的音量：取消静音时如果音量是 0，恢复到上次的值
   const lastVolumeRef = useRef(initialVolume > 0 ? initialVolume : 1)
+  // 「是否在播放」镜像的最新值：用于去重（play/playing/timeupdate 可能连续触发同一状态）
+  const playingRef = useRef(false)
   // 回调放进 ref：即使父组件每次渲染都传新函数，effect / 事件里读到的也是最新的
   const onPlayingChangeRef = useRef(onPlayingChange)
   onPlayingChangeRef.current = onPlayingChange
 
-  /** 同步「是否在播放」镜像并通知外部回调（由 <video> 的 onPlay/onPause/onEnded/onError 调用） */
-  const syncPlayState = (value: boolean) => {
+  /**
+   * 同步「是否在播放」镜像并通知外部回调（由 <video> 的 onPlay / onPlaying / onPause / onEnded / onError 调用）。
+   * 相同值重复调用会直接忽略，避免 timeupdate 兜底同步时反复触发父组件回调。
+   */
+  const syncPlayState = useCallback((value: boolean) => {
+    if (playingRef.current === value) return
+    playingRef.current = value
     setPlaying(value)
     onPlayingChangeRef.current?.(value)
-  }
+  }, [])
 
   const togglePlay = useCallback(() => {
     const v = videoRef.current
@@ -159,6 +166,12 @@ export function usePlaybackControls({
     v.volume = clamp(initialVolume, 0, 1)
     // 仅在挂载/换源时应用初始音量
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src])
+
+  // 换源时重置播放镜像（新视频开始时由 play/playing/timeupdate 事件重新同步）
+  useEffect(() => {
+    playingRef.current = false
+    setPlaying(false)
   }, [src])
 
   return {

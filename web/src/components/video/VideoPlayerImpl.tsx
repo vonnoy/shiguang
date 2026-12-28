@@ -95,8 +95,12 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
         toggleFullscreen()
       }}
       onKeyDown={onRootKeyDown}
-      onFocus={() => {
-        if (controls) {
+      onFocus={(e) => {
+        // 仅键盘焦点（:focus-visible）视为「交互中」：鼠标点击画面会 focus 根节点，
+        // 若把它也算交互，焦点一直留在根节点上会导致控制层播放中永远不自动隐藏。
+        if (!controls) return
+        const target = e.target as HTMLElement | null
+        if (target?.matches(':focus-visible')) {
           interactingRef.current = true
           setUiVisible(true)
         }
@@ -132,6 +136,9 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
           setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
         }
         onTimeUpdate={(e) => {
+          // 兜底同步播放状态：个别浏览器/自动播放/缓冲恢复场景可能漏发 play 事件，
+          // 但时间在走就说明视频确实在播放，避免中央大播放按钮残留。
+          if (!e.currentTarget.paused && !e.currentTarget.ended) syncPlayState(true)
           if (!draggingRef.current) setCurrentTime(e.currentTarget.currentTime)
           updateBuffered()
         }}
@@ -142,7 +149,10 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
         }}
         onPause={() => syncPlayState(false)}
         onWaiting={() => setWaiting(true)}
-        onPlaying={() => setWaiting(false)}
+        onPlaying={() => {
+          setWaiting(false)
+          syncPlayState(true)
+        }}
         onCanPlay={() => {
           setWaiting(false)
           setFailed(false)
@@ -194,11 +204,13 @@ export function VideoPlayerImpl(props: VideoPlayerProps) {
       {controls && !failed && (
         <div
           className="vp__overlay"
-          onPointerEnter={() => {
+          onPointerEnter={(e) => {
+            if (e.pointerType !== 'mouse') return
             interactingRef.current = true
             setUiVisible(true)
           }}
-          onPointerLeave={() => {
+          onPointerLeave={(e) => {
+            if (e.pointerType !== 'mouse') return
             interactingRef.current = false
             if (!dragging) scheduleHide(1200)
           }}

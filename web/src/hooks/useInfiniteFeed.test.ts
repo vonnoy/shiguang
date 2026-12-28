@@ -102,4 +102,24 @@ describe('useInfiniteFeed', () => {
     expect(result.current.error).toBe('服务不可用')
     expect(result.current.items).toEqual([])
   })
+
+  it('reload 原地替换列表：已有内容时不回到 initialLoading，避免列表卸载重建', async () => {
+    list.mockResolvedValueOnce(page([1, 2], null))
+    const { result } = renderHook(() => useInfiniteFeed('desc'))
+    await waitFor(() => expect(result.current.initialLoading).toBe(false))
+
+    const next = deferred<ReturnType<typeof page>>()
+    list.mockReturnValueOnce(next.promise)
+    act(() => result.current.reload())
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    // 新数据到达前仍保留旧列表，且不显示首屏加载态
+    expect(result.current.initialLoading).toBe(false)
+    expect(result.current.items.map((i) => i.id)).toEqual([1, 2])
+
+    await act(async () => {
+      next.resolve(page([3, 1, 2], null))
+    })
+    await waitFor(() => expect(result.current.items.map((i) => i.id)).toEqual([3, 1, 2]))
+    expect(result.current.initialLoading).toBe(false)
+  })
 })
