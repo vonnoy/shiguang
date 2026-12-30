@@ -167,6 +167,7 @@ docker compose up -d --build
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构与源码导读：启动链路、请求流程、媒体管线、前端架构、CSS 体系、数据流时序、文件地图 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 部署与运维手册：intranet / public 切换、反向代理（Caddy / Nginx）、Docker、备份恢复 SOP、故障排查、上线安全检查 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 开发进展、下一步计划与已知技术债 |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | **当前开发进度与交接**：已完成里程碑、分支 / PR 状态、下一步 M2 / M3 / M4 执行清单、验证命令与踩坑 |
 
 ## 🧪 开发与测试
 

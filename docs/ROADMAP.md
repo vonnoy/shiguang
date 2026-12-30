@@ -1,6 +1,6 @@
 # 路线图与已知技术债
 
-> 本文记录项目当前状态、下一步计划与已知不足。环境变量与 API 见 [`docs/CONFIGURATION.md`](CONFIGURATION.md)，部署见 [`DEPLOYMENT.md`](../DEPLOYMENT.md)，架构见 [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)。
+> 本文记录项目当前状态、下一步计划与已知不足。环境变量与 API 见 [`docs/CONFIGURATION.md`](CONFIGURATION.md)，部署见 [`DEPLOYMENT.md`](../DEPLOYMENT.md)，架构见 [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)。**当前开发进度、分支 / PR 状态与下一步交接清单见 [`docs/PROGRESS.md`](PROGRESS.md)。**
 
 ## 当前状态（v0.1.0）
 
