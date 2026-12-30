@@ -1,7 +1,5 @@
 //! 大文件分片上传：可持久化会话、断点续传、单片追加与完成校验。
 
-use std::sync::Arc;
-
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
@@ -68,23 +66,6 @@ impl UploadService {
     async fn delete_session(&self, id: &str) {
         let _timing_step = crate::timing::Step::new("service::upload::chunk::delete_session");
         let _ = tokio::fs::remove_file(self.sessions_dir().join(format!("{id}.json"))).await;
-    }
-
-    fn session_lock(&self, id: &str) -> Arc<tokio::sync::Mutex<()>> {
-        let mut map = self.chunk_locks.lock().unwrap_or_else(|e| e.into_inner());
-        map.entry(id.to_string())
-            .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
-            .clone()
-    }
-
-    /// 清理不再被任何请求持有的会话锁（避免 chunk_locks 随上传会话无限增长）。
-    fn drop_session_lock(&self, id: &str) {
-        let mut map = self.chunk_locks.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(existing) = map.get(id)
-            && Arc::strong_count(existing) == 1
-        {
-            map.remove(id);
-        }
     }
 
     async fn find_resumable(
@@ -196,8 +177,7 @@ impl UploadService {
     /// 其余不连续偏移返回 409 Conflict，客户端重新 init 获取最新偏移后即可继续续传。
     pub async fn append_chunk(&self, id: &str, offset: u64, data: &[u8]) -> Result<u64, AppError> {
         let _timing_step = crate::timing::Step::new("service::upload::chunk::append_chunk");
-        let lock = self.session_lock(id);
-        let _guard = lock.lock().await;
+        let _guard = self.chunk_locks.lock(id.to_string()).await;
         let Some(mut session) = self.load_session(id).await else {
             return Err(AppError::NotFound);
         };
@@ -211,7 +191,7 @@ impl UploadService {
             if offset < current && end <= current && part_region_matches(&part, offset, data).await
             {
                 tracing::debug!(
-                    target: "shiguang::timing",
+                    target: "sg_timing",
                     event = "upload.chunk.replay",
                     upload_id = %id,
                     offset,
@@ -248,16 +228,13 @@ impl UploadService {
     /// 完成分片上传：校验大小/魔数/哈希、复用重复内容并原子落盘。
     pub async fn complete_chunk(&self, id: &str) -> Result<ChunkComplete, AppError> {
         let _timing_step = crate::timing::Step::new("service::upload::chunk::complete_chunk");
-        let result = self.complete_chunk_locked(id).await;
-        self.drop_session_lock(id);
-        result
+        let _guard = self.chunk_locks.lock(id.to_string()).await;
+        self.complete_chunk_locked(id).await
     }
 
     async fn complete_chunk_locked(&self, id: &str) -> Result<ChunkComplete, AppError> {
         let _timing_step =
             crate::timing::Step::new("service::upload::chunk::complete_chunk_locked");
-        let lock = self.session_lock(id);
-        let _guard = lock.lock().await;
         let Some(session) = self.load_session(id).await else {
             return Err(AppError::NotFound);
         };
@@ -350,15 +327,12 @@ impl UploadService {
     /// 取消分片上传：删除临时文件与会话。
     pub async fn cancel_chunk(&self, id: &str) -> Result<(), AppError> {
         let _timing_step = crate::timing::Step::new("service::upload::chunk::cancel_chunk");
-        let result = self.cancel_chunk_locked(id).await;
-        self.drop_session_lock(id);
-        result
+        let _guard = self.chunk_locks.lock(id.to_string()).await;
+        self.cancel_chunk_locked(id).await
     }
 
     async fn cancel_chunk_locked(&self, id: &str) -> Result<(), AppError> {
         let _timing_step = crate::timing::Step::new("service::upload::chunk::cancel_chunk_locked");
-        let lock = self.session_lock(id);
-        let _guard = lock.lock().await;
         let Some(session) = self.load_session(id).await else {
             return Err(AppError::NotFound);
         };

@@ -6,6 +6,12 @@ rust-version = "1.100.1"
 description = "拾光 — 家庭回忆流（本地单二进制服务）"
 publish = false
 
+# 内部通用 crate：先以 workspace 内部成员验证复用边界，
+# 成熟后再考虑独立发布（各自 Cargo.toml 里目前 publish = false）。
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
 [lib]
 name = "shiguang"
 path = "src/lib.rs"
@@ -15,6 +21,10 @@ name = "shiguang"
 path = "src/main.rs"
 
 [dependencies]
+# --- 内部 crate（crates/）---
+sg-singleflight = { path = "crates/sg-singleflight" }
+sg-timing = { path = "crates/sg-timing" }
+
 # --- Web 框架 ---
 # 默认特性已含: form / http1 / json / matched-path / original-uri / query / tokio / tower-log / tracing
 # 这里额外显式写出用到的特性；macros 提供 #[debug_handler] 等调试宏

@@ -1,13 +1,13 @@
 //! 缩略图生成：照片优先走 image crate，失败或视频交给 FfmpegClient 取帧。
 
-use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use image::metadata::Orientation;
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, Rgb, RgbImage};
+use sg_singleflight::KeyedLock;
 use thiserror::Error;
 use tokio::sync::Semaphore;
 
@@ -54,14 +54,13 @@ const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_CONCURRENT_DECODES: usize = 4;
 const JPEG_QUALITY: u8 = 80;
 
-/// 同一媒体同一档位的生成锁表（singleflight：并发请求只生成一次）。
-/// key = (媒体 id, 最长边像素)：默认 480 档与 320/640/1280 档各自独立生成。
-type ThumbLockMap = Mutex<HashMap<(i64, u32), Arc<tokio::sync::Mutex<()>>>>;
-
 /// 缩略图服务：照片走 image crate，失败或视频交给 FfmpegClient 取帧。
 pub struct ThumbnailService {
     ffmpeg: Arc<FfmpegClient>,
-    locks: ThumbLockMap,
+    /// 同一媒体同一档位的生成锁（singleflight：并发请求只生成一次，后来的等锁后直接复用已生成文件）。
+    /// key = (媒体 id, 最长边像素)：默认 480 档与 320/640/1280 档各自独立生成；
+    /// 释放后由 `KeyedLock` 自动清理空条目。
+    locks: KeyedLock<(i64, u32)>,
     /// 解码并发预算：避免多张超大图同时解码吃光内存
     decode_slots: Arc<Semaphore>,
 }
@@ -70,7 +69,7 @@ impl ThumbnailService {
     pub fn new(ffmpeg: Arc<FfmpegClient>) -> Self {
         Self {
             ffmpeg,
-            locks: Mutex::new(HashMap::new()),
+            locks: KeyedLock::new(),
             decode_slots: Arc::new(Semaphore::new(MAX_CONCURRENT_DECODES)),
         }
     }
@@ -114,27 +113,11 @@ impl ThumbnailService {
         out: &Path,
     ) -> Result<(), ThumbnailError> {
         let _timing_step = crate::timing::Step::new("service::thumbnail::generate_for");
-        let key = (media_id, max_edge);
-        let lock = {
-            let mut map = self.locks.lock().unwrap_or_else(|e| e.into_inner());
-            map.entry(key)
-                .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
-                .clone()
-        };
-        let _guard = lock.lock().await;
+        let _guard = self.locks.lock((media_id, max_edge)).await;
         if out.is_file() {
             return Ok(());
         }
-        let result = self.generate(kind, src, orientation, out, max_edge).await;
-        drop(_guard);
-        drop(lock);
-        let mut map = self.locks.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(existing) = map.get(&key)
-            && Arc::strong_count(existing) == 1
-        {
-            map.remove(&key);
-        }
-        result
+        self.generate(kind, src, orientation, out, max_edge).await
     }
 
     /// 生成缩略图写到 `out`（JPEG），最长边 `max_edge`（默认档 480，响应式档位 320/640/1280）。

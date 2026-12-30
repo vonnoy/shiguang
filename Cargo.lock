@@ -2001,6 +2001,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sg-singleflight"
+version = "0.1.0"
+dependencies = [
+ "tokio",
+]
+
+[[package]]
+name = "sg-timing"
+version = "0.1.0"
+dependencies = [
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "sha1"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2055,6 +2070,8 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sg-singleflight",
+ "sg-timing",
  "sha2",
  "sqlx",
  "tempfile",

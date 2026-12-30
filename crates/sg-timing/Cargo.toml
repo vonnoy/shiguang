@@ -1,0 +1,15 @@
+[package]
+name = "sg-timing"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+description = "请求链路耗时追踪：task-local 请求上下文 + Drop 守卫 + 慢步骤/慢请求分级日志"
+license = "MIT"
+publish = false
+
+[dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+tracing = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }

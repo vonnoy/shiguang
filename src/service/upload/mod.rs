@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use sg_singleflight::KeyedLock;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::config::Config;
@@ -73,7 +74,8 @@ pub struct UploadService {
     media_repo: MediaRepository,
     semaphore: Arc<Semaphore>,
     pending_hashes: Mutex<HashMap<String, pending::PendingHash>>,
-    chunk_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// 分片会话锁：同一会话的 append / complete / cancel 串行，guard drop 后自动清理空条目
+    chunk_locks: KeyedLock<String>,
     rate: Mutex<HashMap<IpAddr, RateWindow>>,
     /// 正在落盘中的预留字节（配额检查先占位，避免并发超限）
     quota_reserved: Mutex<u64>,
@@ -93,7 +95,7 @@ impl UploadService {
             media_repo,
             semaphore: Arc::new(Semaphore::new(limit)),
             pending_hashes: Mutex::new(HashMap::new()),
-            chunk_locks: Mutex::new(HashMap::new()),
+            chunk_locks: KeyedLock::new(),
             rate: Mutex::new(HashMap::new()),
             quota_reserved: Mutex::new(0),
             known_hashes,

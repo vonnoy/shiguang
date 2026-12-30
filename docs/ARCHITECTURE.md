@@ -54,7 +54,7 @@
 - **服务装配**（`src/core/state.rs`）：Composition Root。`Services::new` 按依赖顺序手动构造 repo → 工具 → service，是理解整张依赖图最快的地方。
 - **路由与中间件**（`src/http/router.rs`）：`build_router` 挂 `api::router`、SPA fallback、`TraceLayer`、`CompressionLayer`（br/gzip）、`request_context`（`X-Request-Id` + 耗时追踪 + 慢请求日志）、`security_headers`（CSP 等）、可选 CORS（带凭据）。`WebAssets` 用 `rust-embed` 在 release 内嵌 `web/dist`，嵌入资源零拷贝 + 内容 ETag/304（static 模式按 mtime+size）。
 - **统一响应 / 错误**（`src/core/error.rs`、`src/api/response.rs`）：错误 `AppError` → HTTP 状态 + 5 位业务码 + `{code,message,data:null}`；成功 `{code:0,message:"ok",data}`。
-- **耗时追踪**（`src/utils/timing.rs`）：`scope_request` 用 `tokio::task_local!` 把 `request_id` 与阈值带进后续 async 调用；`Step` 在 Drop 时输出结构化日志 `event = step.completed / step.slow`（默认 debug，超阈值 warn）。新增 `pub async fn` 入口包一个 `Step` 即可自动埋点。
+- **耗时追踪**（crates/sg-timing，`src/utils/timing.rs` 只做 re-export）：`scope_request` 用 `tokio::task_local!` 把 `request_id` 与阈值带进后续 async 调用；`Step` 在 Drop 时输出结构化日志 `event = step.completed / step.slow`（target `sg_timing`，默认 debug，超阈值 warn）。新增 `pub async fn` 入口包一个 `Step` 即可自动埋点。
 - **退出**：等待后台任务收尾 → `PRAGMA optimize` + `wal_checkpoint(TRUNCATE)`；Windows 控制台关闭 / 注销 / 关机事件也会触发，缩短后台等待窗口。
 
 ---
@@ -229,7 +229,7 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 - **CORS**：默认同源不启用；配置 `SHIGUANG_CORS_ALLOW_ORIGIN` 后 `allow_credentials` + 显式请求头白名单。
 - **TLS / HTTP3**（`src/http/tls.rs`、`src/http/http3.rs`）：`rcgen` 自签证书（SAN 含主机名 / 局域网 IP，IP 变化重签）+ `axum-server` rustls；`quinn` / `h3` 把同一个 axum Router 适配到 QUIC，HTTPS 响应带 `Alt-Svc` 升级；`H3RequestBody` 把 RecvStream 适配成 `http_body::Body`。
 - **反向代理**（`src/http/client_ip.rs`）：仅 `SHIGUANG_TRUST_PROXY` 白名单内的对端才采信 `X-Forwarded-For` / `X-Forwarded-Proto`，用于真实 IP 限流、Secure Cookie、HSTS。
-- **请求链路追踪**（`src/utils/timing.rs`）：每个请求 `X-Request-Id` + `timing::scope_request` 任务局部上下文；`Step` 守卫在 Drop 时记录 `api::* / service::* / repository::*` 耗时；超过阈值 warn，`RUST_LOG=shiguang::timing=debug` 可看完整链路；分片上传拆分 `receive_ms`（网络）与 `process_ms`（落盘）。
+- **请求链路追踪**（crates/sg-timing + `src/http/router.rs`）：每个请求 `X-Request-Id` + `timing::scope_request` 任务局部上下文；`Step` 守卫在 Drop 时记录 `api::* / service::* / repository::*` 耗时；超过阈值 warn，`RUST_LOG=sg_timing=debug` 可看完整链路；分片上传拆分 `receive_ms`（网络）与 `process_ms`（落盘）。请求级事件（`http.request.completed` / `http.request.slow`）与步骤日志共用同一 target `sg_timing`。
 - **隐私**：首页语录会请求一言 / DummyJSON，TV 天气默认使用浏览器定位请求 Open-Meteo（可在「外观与显示」关闭自动天气）；不向第三方发送照片或设备内容。CSP `connect-src` 只放行这三处外域。
 
 ---

@@ -30,7 +30,8 @@ RUN if [ -n "${CARGO_MIRROR}" ]; then \
       printf '[source.crates-io]\nreplace-with = "mirror"\n[source.mirror]\nregistry = "sparse+%s"\n' "${CARGO_MIRROR}" \
         > /usr/local/cargo/config.toml; \
     fi
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY crates ./crates
 COPY src ./src
 COPY migrations ./migrations
 COPY --from=web /src/web/dist ./web/dist

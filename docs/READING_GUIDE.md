@@ -168,8 +168,8 @@ ApiResponse::ok(detail) → Json → { code: 0, message: "ok", data: {...} }
 | --- | --- | --- |
 | `ApiResponse<T>` / `ApiResult<T>` | `src/api/response.rs` | 统一成功信封 `{code:0,message:"ok",data}` |
 | `AppError` | `src/core/error.rs` | 业务错误 → HTTP 状态码 + 五位业务码 + `{code,message,data:null}`；内部错误只打日志不外泄 |
-| `Step` 耗时守卫 | `src/utils/timing.rs:87` | 函数入口 `let _timing_step = Step::new("api::xxx");`，Drop 时输出耗时；超过阈值的记为 warn |
-| `scope_request` | `src/utils/timing.rs:67` | 中间件里用 `tokio::task_local!` 把 `request_id` 和慢阈值注入整个请求链路 |
+| `Step` 耗时守卫 | `crates/sg-timing/src/lib.rs`（`src/utils/timing.rs` re-export） | 函数入口 `let _timing_step = Step::new("api::xxx");`，Drop 时输出耗时（target `sg_timing`）；超过阈值的记为 warn |
+| `scope_request` | `crates/sg-timing/src/lib.rs` | 中间件里用 `tokio::task_local!` 把 `request_id` 和慢阈值注入整个请求链路 |
 | `ClientInfo` | `src/http/client_ip.rs:134` | 支持可信反向代理的真实客户端 IP / HTTPS 判定，写入请求 extensions，限流和日志用 |
 | `ApiError` | `web/src/api/client.ts` | 前端对应的错误类型，带 `status` 和 `code` |
 
@@ -393,7 +393,7 @@ web/src/App.tsx      <BrowserRouter>
 读代码时顺便留意，这些是项目里做得比较扎实的地方：
 
 1. **Composition Root**：`src/core/state.rs:72` 手动装配全部依赖，没有魔法宏，依赖图一眼可见。
-2. **`task_local!` + Drop 守卫埋点**：`src/utils/timing.rs`，请求上下文随 async 任务走，函数入口放一个 `Step` 就自动计时。
+2. **`task_local!` + Drop 守卫埋点**：`crates/sg-timing`（`src/utils/timing.rs` re-export），请求上下文随 async 任务走，函数入口放一个 `Step` 就自动计时。按 key 的异步互斥锁同样抽成了 `crates/sg-singleflight::KeyedLock`（缩略图生成与分片上传共用）。
 3. **把规则写进 SQL 而不是事后过滤**：`visible_media_condition` / `not_hidden_condition`（`src/repository/mod.rs`），保证 `limit+1` 游标分页不失真。
 4. **游标分页枚举 → SQL 片段**：`StreamFilter` + `filter_condition`（`src/repository/mod.rs`），媒体与帖子两路各自过滤、业务层归并。
 5. **RAII 守卫做配额 / 并发槽位**：`QuotaReservation` 的 `Drop`（`src/service/upload/mod.rs:51`）、上传并发信号量 `acquire_slot()`。

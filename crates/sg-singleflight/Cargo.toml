@@ -1,0 +1,14 @@
+[package]
+name = "sg-singleflight"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+description = "按 key 的异步互斥锁（KeyedLock）与单飞（SingleFlight）工具"
+license = "MIT"
+publish = false
+
+[dependencies]
+tokio = { version = "1", features = ["sync"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["sync", "macros", "rt", "time"] }

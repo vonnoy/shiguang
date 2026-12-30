@@ -84,7 +84,7 @@ pub(super) async fn chunk_append(
         .append_chunk(&id, offset, &body)
         .await?;
     tracing::debug!(
-        target: "shiguang::timing",
+        target: "sg_timing",
         event = "upload.chunk.appended",
         request_id = %crate::timing::current_request_id(),
         upload_id = %id,

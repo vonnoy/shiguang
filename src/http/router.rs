@@ -258,7 +258,7 @@ async fn request_context(
             .unwrap_or_else(|| "-".to_string());
         if slow_request_ms > 0 && duration >= std::time::Duration::from_millis(slow_request_ms) {
             tracing::warn!(
-                target: "shiguang::timing",
+                target: "sg_timing",
                 event = "http.request.slow",
                 request_id = %request_id,
                 http_method = %method,
@@ -274,7 +274,7 @@ async fn request_context(
             );
         } else {
             tracing::info!(
-                target: "shiguang::timing",
+                target: "sg_timing",
                 event = "http.request.completed",
                 request_id = %request_id,
                 http_method = %method,

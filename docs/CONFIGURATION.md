@@ -21,7 +21,7 @@
 | `SHIGUANG_UPLOAD_RATE_PER_MIN` | `300` | 单 IP 上传接口每分钟请求上限（0 = 不限） |
 | `SHIGUANG_WRITE_RATE_PER_MIN` | `60` | 浏览者写接口（隐藏 / 评论 / 回应 / 片单）单 IP 每分钟上限（0 = 不限） |
 | `SHIGUANG_PROXY_FAIL_COOLDOWN_SECS` | `300` | 显示代理生成失败后的冷却秒数（0 = 不冷却） |
-| `SHIGUANG_SLOW_STEP_MS` | `100` | 请求链路单步耗时（handler / service / repository）达到该毫秒数时以 warn 输出 `event=step.slow`（含 `step` / `duration_ms` / `duration_us` / `threshold_ms` / `request_id`）；0 = 不告警（`RUST_LOG=shiguang::timing=debug` 仍可看全部步骤 `event=step.completed`） |
+| `SHIGUANG_SLOW_STEP_MS` | `100` | 请求链路单步耗时（handler / service / repository）达到该毫秒数时以 warn 输出 `event=step.slow`（含 `step` / `duration_ms` / `duration_us` / `threshold_ms` / `request_id`）；0 = 不告警（`RUST_LOG=sg_timing=debug` 仍可看全部步骤 `event=step.completed`） |
 | `SHIGUANG_SLOW_REQUEST_MS` | `500` | `/api/*` 请求总耗时达到该毫秒数时以 warn 输出 `event=http.request.slow`（含 `http_method` / `http_route` / `http_target` / `http_status` / `scheme` / `client_ip` / `duration_ms` / `threshold_ms` / `request_id`）；0 = 不告警 |
 | `SHIGUANG_PROXY_MAX_GB` | `20` | 代理缓存上限（含 HEIC / 视频 / 大图显示代理），超限按最久未使用清理（0 = 不清理） |
 | `SHIGUANG_BACKUP_HOURS` | `24` | 自动备份间隔小时（0 = 关闭） |
@@ -37,7 +37,7 @@
 | `SHIGUANG_HTTPS_PORT` | `8443` | HTTPS(TCP) + HTTP/3(UDP) 同端口；`0/off` 关闭 |
 | `SHIGUANG_HTTP3` | `on` | HTTPS 端口同时开 UDP HTTP/3 |
 | `SHIGUANG_TLS_CERT` / `SHIGUANG_TLS_KEY` | 空 | 自定义 PEM 证书 / 私钥（需同时设置）；空则自动生成自签证书到 `data/tls/` |
-| `RUST_LOG` | `shiguang=info` | 日志级别（API 请求带 `X-Request-Id`；`shiguang::timing` 目标记录请求与步骤耗时，`=debug` 可看完整链路）。启动步骤的逐条日志（配置摘要、数据库完整性检查、数据目录 / 监听启动、扫描开始与结束、Live 配对、迁移前备份等）默认降为 `debug`，启动时 `info` 级别只看到启动横幅与告警 / 错误；`RUST_LOG=shiguang=debug` 可查看全部细节 |
+| `RUST_LOG` | `shiguang=info` | 日志级别（API 请求带 `X-Request-Id`；`sg_timing` 目标记录请求与步骤耗时，`=debug` 可看完整链路）。启动步骤的逐条日志（配置摘要、数据库完整性检查、数据目录 / 监听启动、扫描开始与结束、Live 配对、迁移前备份等）默认降为 `debug`，启动时 `info` 级别只看到启动横幅与告警 / 错误；`RUST_LOG=shiguang=debug` 可查看全部细节 |
 
 ## 2. API 摘要
 

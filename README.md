@@ -155,7 +155,8 @@ docker compose up -d --build
 - 原文件、缩略图、显示代理严格分离：浏览端永远读取派生缓存或原文件流，不修改原始媒体。
 - 后端分层铁律：`api`（不写 SQL）→ `service` → `repository`；所有 SQL 集中在 `src/repository/`。
 - 源码模块：`bootstrap/`（启动 / 运行 / 退出步骤编排：`logging` / `banner` / `lifecycle` / `servers` / `shutdown`，`main.rs` 只负责调用）、`core/{config,error,state}`、`http/{router,http3,tls,client_ip}`、`utils/{stream,timing}`、`api` / `service` / `repository` / `client` / `models`。
-- 所有请求带 `X-Request-Id` 与耗时追踪：`shiguang::timing` 输出结构化日志，按 `request_id` 串起请求（`http.request.completed` / `http.request.slow`）与 handler → service → repository 各步骤（`step.completed` / `step.slow`），耗时字段为 `duration_ms` / `duration_us`。
+- workspace 内部通用 crate（`crates/`）：`sg-timing`（请求耗时追踪：task-local 上下文 + `Step` 守卫）与 `sg-singleflight`（按 key 的异步互斥锁 / 单飞）。
+- 所有请求带 `X-Request-Id` 与耗时追踪：`sg_timing` 目标输出结构化日志，按 `request_id` 串起请求（`http.request.completed` / `http.request.slow`）与 handler → service → repository 各步骤（`step.completed` / `step.slow`），耗时字段为 `duration_ms` / `duration_us`。
 
 ## 📚 文档
 
@@ -188,7 +189,7 @@ CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）在每次提交与 P
 日常开发小技巧：
 
 - 只改前端时用 `SHIGUANG_WEB_MODE=static ./shiguang.exe`，改完 `npm run build` 刷新即可，无需重编译 Rust。
-- 定位慢接口：默认日志以 `event=http.request.slow` / `event=step.slow`（含 `duration_ms`、`threshold_ms`、`request_id` 等结构化字段）标出超阈值项；设置 `RUST_LOG=shiguang::timing=debug` 可查看每个 API 的完整步骤耗时（`api::* → service::* → repository::*`），分片上传日志会拆出 `receive_ms`（网络传输）与 `process_ms`（落盘）。
+- 定位慢接口：默认日志以 `event=http.request.slow` / `event=step.slow`（含 `duration_ms`、`threshold_ms`、`request_id` 等结构化字段）标出超阈值项；设置 `RUST_LOG=sg_timing=debug` 可查看每个 API 的完整步骤耗时（`api::* → service::* → repository::*`），分片上传日志会拆出 `receive_ms`（网络传输）与 `process_ms`（落盘）。
 - 临时验证请把 `SHIGUANG_MEDIA_DIR` / `SHIGUANG_DATA_DIR` 指向 `%TEMP%` 副本，不要动真实 `data/` 与 `uploads/`。
 - 运行中的 exe 会锁文件：发布构建用 `CARGO_TARGET_DIR=target2 cargo build --release` 再复制。
 
