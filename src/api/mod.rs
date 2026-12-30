@@ -15,6 +15,7 @@ pub mod response;
 pub mod scan;
 pub mod upload;
 pub mod viewer;
+pub mod watch;
 
 use axum::Router;
 use axum::extract::{Request, State};
@@ -119,6 +120,8 @@ pub fn router(state: AppState) -> Router<AppState> {
             post(interactions::toggle_reaction),
         )
         .route("/family/picks/{media_id}", post(interactions::toggle_pick))
+        // 一起看：创建放映房间（写接口，按 IP 限流；其余只读 / WebSocket 路由在 viewer_routes）
+        .route("/watch/rooms", post(watch::create))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             write_rate_limit,
@@ -151,6 +154,9 @@ pub fn router(state: AppState) -> Router<AppState> {
         .route("/archive", get(discover::archive))
         .route("/search", get(discover::search))
         .route("/tv/playlist", get(discover::tv_playlist))
+        // 一起看：房间信息与 WebSocket（控制密钥在 WS 查询参数 / 邀请链接 # 片段中）
+        .route("/watch/rooms/{code}", get(watch::room))
+        .route("/watch/rooms/{code}/ws", get(watch::ws))
         // 家庭互动：只读接口
         .route(
             "/interactions/{target_type}/{target_id}",

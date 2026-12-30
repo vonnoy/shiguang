@@ -40,6 +40,7 @@ use crate::service::thumbnail::ThumbnailService;
 use crate::service::trash::TrashService;
 use crate::service::tv::TvService;
 use crate::service::upload::UploadService;
+use crate::service::watch::WatchService;
 use crate::service::watcher::WatcherService;
 
 /// 所有业务服务的集合（每个服务在启动时创建一次，单例使用）。
@@ -66,6 +67,8 @@ pub struct Services {
     pub interaction: Arc<InteractionService>,
     pub similar: Arc<SimilarService>,
     pub write_limiter: Arc<WriteRateLimiter>,
+    /// 一起看：内存放映房间（WebSocket 同步）
+    pub watch: Arc<WatchService>,
 }
 
 impl Services {
@@ -195,6 +198,7 @@ impl Services {
         ));
         let similar = Arc::new(SimilarService::new(media_repo.clone()));
         let write_limiter = Arc::new(WriteRateLimiter::new(config.write_rate_per_min));
+        let watch = Arc::new(WatchService::new());
 
         Self {
             auth,
@@ -219,6 +223,7 @@ impl Services {
             interaction,
             similar,
             write_limiter,
+            watch,
         }
     }
 }

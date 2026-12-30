@@ -8,6 +8,11 @@ export interface VideoPlayerProps {
   muted?: boolean
   /** 受控暂停；不传则由播放器内部控制 */
   paused?: boolean
+  /**
+   * 外部同步时间（秒，一起看同步放映用）：与当前播放位置偏差超过 1.2 秒时校正 currentTime；
+   * 不传则不干预播放进度。
+   */
+  syncTimeSec?: number | null
   preload?: 'auto' | 'metadata' | 'none'
   /** 外层容器 class（用于各页面的尺寸/圆角布局） */
   className?: string

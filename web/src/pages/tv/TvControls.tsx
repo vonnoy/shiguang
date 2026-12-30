@@ -61,6 +61,11 @@ interface Props {
   onToggleMute: () => void
   onToggleFullscreen: () => void
   onExit: () => void
+  /** 一起看房间是否已开启（按钮高亮 + 打开二维码面板） */
+  roomActive: boolean
+  /** 正在创建房间（禁用按钮防重复点击） */
+  roomBusy?: boolean
+  onToggleRoom: () => void
 }
 
 /** 电视模式底部控制栏：来源切换 + 上一张/暂停/下一张 + 静音/全屏/退出。 */
@@ -75,6 +80,9 @@ export function TvControls({
   onToggleMute,
   onToggleFullscreen,
   onExit,
+  roomActive,
+  roomBusy = false,
+  onToggleRoom,
 }: Props) {
   return (
     <div className="tv__controls glass" onClick={(e) => e.stopPropagation()}>
@@ -182,6 +190,34 @@ export function TvControls({
           </button>
         </div>
         <span className="tv__divider" aria-hidden="true" />
+        <button
+          type="button"
+          className={`tv__circle tv__circle--ghost ${roomActive ? 'is-active' : ''}`}
+          onClick={onToggleRoom}
+          disabled={roomBusy}
+          aria-label={roomActive ? '一起看（显示二维码）' : '一起看（同步放映）'}
+          title={roomActive ? '一起看 · 显示邀请二维码' : '一起看 · 生成房间二维码，手机扫码遥控'}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="21"
+            height="21"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="9" cy="8" r="3" />
+            <path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" />
+            <path d="M16 5.5a2.7 2.7 0 0 1 0 5.2" />
+            <path d="M17.5 14.6c1.9.5 3 1.9 3.4 4.1" />
+          </svg>
+          <span className="tv__tip" role="tooltip">
+            一起看 · 手机扫码遥控
+          </span>
+        </button>
         <button
           type="button"
           className="tv__circle tv__circle--ghost"

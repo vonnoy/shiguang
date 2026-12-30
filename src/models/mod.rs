@@ -7,6 +7,7 @@ pub mod maintenance;
 pub mod media;
 pub mod post;
 pub mod upload;
+pub mod watch;
 
 pub use collection::*;
 pub use home::*;
@@ -15,3 +16,4 @@ pub use maintenance::*;
 pub use media::*;
 pub use post::*;
 pub use upload::*;
+pub use watch::*;

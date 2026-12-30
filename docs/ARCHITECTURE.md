@@ -172,6 +172,27 @@ GET /api/media/42/view
   → 成功签发随机 token（内存 HashMap，12h）→ Set-Cookie HttpOnly; SameSite=Lax; [Secure]
 ```
 
+### 4.5 一起看（同步放映）
+
+```
+TV /tv 点「一起看」
+  → POST /api/watch/rooms {source} → TvService 生成片单快照 → WatchService 建内存房间
+    （6 位数字房间码 + 256bit 控制密钥；初始状态 index=0, playing=true, position_ms=0）
+  → TV 打开邀请面板：二维码 / 邀请链接 http://<lan-ip>:<port>/watch/{code}#k={control_key}
+手机扫码 /watch/{code}#k=...（遥控器）或直接 /watch/{code}（跟看）
+  → WebSocket /api/watch/rooms/{code}/ws?key=...
+      首帧 Init { code, role, state, playlist, server_now } → 中途加入直接对齐当前条目
+      之后服务端状态变化广播 State { state, server_now }（晚到 / 积压可用 {type:"sync"} 重新对齐）
+     遥控端发 { type:"cmd", action: next|prev|play|pause|seek|select, index?, position_ms? }
+  → WatchService::command 校验 control_key（constant_time_eq）→ 更新权威状态 → 广播
+  → 后台驱动每 250ms tick：照片 8 秒 / 视频 duration_ms 到点自动切下一张并广播
+```
+
+- **状态语义**：`position_ms` 是 `server_ts`（服务器 Unix 毫秒）时刻的播放位置；`playing=true` 时当前位置 = `position_ms + (now - server_ts)`。客户端每次收到广播用 `server_now` 校准钟差后外推进度（`web/src/watch.ts::watchPositionMs`），视频通过播放器的 `syncTimeSec` 在偏差 > 1.2 秒时校正 `currentTime`，照片进度条直接用外推位置渲染，暂停 / 恢复 / 晚加入都对齐。
+- **权限**：创建响应的 `control_key` 只给 TV 与扫码链接；WS 查询参数 `key` 匹配才是 `role=control`，其余连接 `role=follow`（发指令收到 `error` 帧）。邀请链接把密钥放在 `#` 片段，不随请求进入日志。
+- **生命周期**：房间在 `WatchService` 内存中（单实例架构）；空房间保留 10 分钟供重连，过期在 tick / 下次创建时清理；房间数上限 64、单房间连接上限 12；WS 每 20 秒发 Ping 保活，连接循环用 `futures_util::StreamExt::split` 拆分读写，断开时 `LeaveGuard` 保证在线计数归零。
+- **文件**：`src/models/watch.rs`（状态 / 消息 / API 结构，ts-rs 导出到前端）、`src/service/watch.rs`（房间与时间线 + 单测）、`src/api/watch.rs`（REST + WebSocket handler）、`web/src/hooks/useWatchRoom.ts`（WS 重连与钟差校准）、`web/src/pages/WatchPage.tsx`（手机端遥控 / 跟看）、`web/src/pages/TvPage.tsx`（创建房间 + 二维码面板 + 同步播放）、`web/src/styles/watch.css`。
+
 ---
 
 ## 5. 前端架构
@@ -271,8 +292,8 @@ tokens.css → base.css → features.css → theme.css → styles-appletv.css
 | 后台各页面接口 | `src/api/admin/{tags,auto_tag,collections,posts}.rs`、`src/api/admin/data/`（`hidden_trash` / `backups` / `media_health`） |
 | 数据库结构 / 查询 / 迁移 | `migrations/`、`src/repository/` |
 | 备份 / 恢复 | `src/service/backup/{mod,archive,restore}.rs` |
-| 首页时间轴 / 详情 / 上传 / 后台 / TV | `web/src/pages/{Timeline,MediaDetail,UploadPage,Admin,TvPage}.tsx` 及对应子目录 |
-| 主题 / 显示设置 / 样式 | `web/src/theme.tsx`、`components/DisplaySettings.tsx`、`styles/orbit.css`、`styles/admin.css`（随 Admin 懒加载）、`styles/upload-orbit.css`（随 UploadPage 懒加载） |
+| 首页时间轴 / 详情 / 上传 / 后台 / TV / 一起看 | `web/src/pages/{Timeline,MediaDetail,UploadPage,Admin,TvPage,WatchPage}.tsx` 及对应子目录；一起看：`src/service/watch.rs`、`src/api/watch.rs`、`web/src/hooks/useWatchRoom.ts`、`web/src/watch.ts` |
+| 主题 / 显示设置 / 样式 | `web/src/theme.tsx`、`components/DisplaySettings.tsx`、`styles/orbit.css`、`styles/admin.css`（随 Admin 懒加载）、`styles/upload-orbit.css`（随 UploadPage 懒加载）、`styles/watch.css`（随 WatchPage / TvPage 懒加载） |
 | API 封装 / 类型 | `web/src/api/client.ts`、`api/*.ts`、`api/types/` |
 | PWA | `web/public/sw.js`、`web/public/manifest.webmanifest`、`web/vite.config.ts` |
 

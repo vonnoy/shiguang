@@ -29,6 +29,7 @@ export function useVideoPlayer(props: VideoPlayerProps) {
     src,
     muted,
     paused,
+    syncTimeSec,
     className,
     controls = true,
     keyboard = true,
@@ -142,6 +143,22 @@ export function useVideoPlayer(props: VideoPlayerProps) {
     }
     return () => cancelHide()
   }, [playing, dragging, uiVisible, scheduleHide, cancelHide, setUiVisible])
+
+  // 外部同步时间（一起看）：偏差超过 1.2 秒才校正 currentTime，避免与自己正常播放/缓冲打架；
+  // 依赖 duration 是为了在暂停晚加入、元数据加载完成后也能补一次对齐。
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || syncTimeSec == null || !Number.isFinite(syncTimeSec)) return
+    const target = Math.max(0, syncTimeSec)
+    const max = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null
+    if (max !== null && Math.abs(v.currentTime - Math.min(target, max)) <= 1.2) return
+    try {
+      v.currentTime = max !== null ? Math.min(target, max) : target
+      setCurrentTime(v.currentTime)
+    } catch {
+      // 元数据还没就绪时设置 currentTime 可能抛错，等下次同步/元数据加载后再对齐
+    }
+  }, [syncTimeSec, duration, videoRef, setCurrentTime])
 
   // 换源时重置所有播放相关状态
   useEffect(() => {

@@ -24,4 +24,5 @@ pub mod trash;
 pub mod tv;
 pub mod upload;
 pub mod video;
+pub mod watch;
 pub mod watcher;

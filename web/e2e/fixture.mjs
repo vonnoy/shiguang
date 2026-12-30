@@ -71,8 +71,11 @@ function buildExifTiff() {
   return buf
 }
 
-/** 生成一张 64×64 渐变 RGB PNG（8 位深，单个 IDAT 块），附带固定拍摄时间的 eXIf 块 */
-export function buildFixturePng() {
+/**
+ * 生成一张 64×64 渐变 RGB PNG（8 位深，单个 IDAT 块），附带固定拍摄时间的 eXIf 块。
+ * variant=1 反转渐变方向（内容是另一张图，用于「一起看」多条目同步测试）。
+ */
+export function buildFixturePng(variant = 0) {
   const width = 64
   const height = 64
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -88,9 +91,11 @@ export function buildFixturePng() {
     raw[rowStart] = 0
     for (let x = 0; x < width; x++) {
       const p = rowStart + 1 + x * 3
-      raw[p] = Math.round((x / (width - 1)) * 255)
-      raw[p + 1] = Math.round((y / (height - 1)) * 255)
-      raw[p + 2] = 200
+      const r = Math.round((x / (width - 1)) * 255)
+      const g = Math.round((y / (height - 1)) * 255)
+      raw[p] = variant ? 255 - r : r
+      raw[p + 1] = variant ? 255 - g : g
+      raw[p + 2] = variant ? 80 : 200
     }
   }
   return Buffer.concat([

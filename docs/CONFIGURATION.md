@@ -44,6 +44,7 @@
 所有 JSON 返回均为 `{ code, message, data }`（下表业务数据位于 `data`）。成功 `code = 0`；失败保留 HTTP 状态码且 `code` 为 5 位业务码（`40001` 参数、`40101` 口令、`40401` 不存在、`40901` 分片偏移冲突（重新 init 对齐续传）、`41601` Range、`42201` 不可处理、`42901` 限流、`50000` 内部、`50701` 容量不足），`data = null`。
 
 - **浏览者**：`/api/health`、`/home`、`/feed`、`/media`、`/media/{id}`、`/media/{id}/neighbors|thumb|file|view|live`、`POST /api/media/{id}/prepare`（`?force=1` 忽略失败冷却）、`/collections*`、`/auto-collections*`、`POST /api/hide`、`POST /api/hide/restore`、`/archive`、`/search`、`/tv/playlist`、`/scan`（配置口令后需 admin/upload 会话）、`/posts/{id}`。
+- **一起看（同步放映）**：`POST /api/watch/rooms`（创建房间，写接口按 IP 限流；返回 6 位房间码、控制密钥、片单快照与初始状态）→ `GET /api/watch/rooms/{code}`（公开状态与片单，不含控制密钥）→ WebSocket `GET /api/watch/rooms/{code}/ws`（升级前校验房间存在；`?key=` 携带控制密钥获得遥控权，否则只读跟看）。手机端页面 `/watch/{code}#k=控制密钥`（遥控器）或 `/watch/{code}`（跟看）。
 - **上传**：`GET /api/upload/session`、`POST /api/upload/login|logout`；需要上传会话：`POST /api/upload`、`POST /api/upload/check`、`POST /api/upload/chunk/init`、`POST/DELETE /api/upload/chunk/{id}`、`POST /api/upload/chunk/{id}/complete`。
 - **家庭互动**：`GET /api/interactions/{post|media}/{id}`、`POST /api/interactions/{post|media}/{id}/comments|reactions`、`GET /api/family/picks`、`POST /api/family/picks/{media_id}`、`GET /api/family/activity`。
 - **后台**（登录 Cookie 或 `X-Admin-Password`）：`POST /api/admin/login|logout`、`GET /api/admin/session`、`/queue`、`/media/tags`、`/tags*`、`/auto-tag*`、`/places*`、`/collections/*`、`/posts*`、`/hidden*`、`/auto-collections*`、`/trash*`、`/health`、`/missing*`、`/duplicates`、`/similar`、`/media/trash`、`/missing/{id}/relocate`、`/backups*`（列表 / 创建 / 下载 / 删除 / 恢复 / 导入）、`DELETE /media/{id}`。完整路由见 `src/api/mod.rs`、`src/api/admin/`。
@@ -69,6 +70,7 @@
 - **上传**：大文件按 4MB 分片续传，服务端支持幂等重传与 409 偏移冲突对齐；断点续传按 `文件名:大小:修改时间` 指纹匹配 24 小时内会话，未做跨设备传输队列 / 跨刷新持久化；总容量配额按数据库可见媒体大小统计（不含未扫描 / 回收站）；后台 / 上传会话保存在内存（重启后需重新登录）；明文 HTTP 下口令与 Cookie 为明文，建议 HTTPS；秒传预检查仅安全上下文（HTTPS / localhost）且 ≤24MB（WebCrypto），局域网 HTTP 或更大文件直接上传后由服务端按内容哈希判重复用（不占双份空间，但已消耗上传流量）。
 - **搜索与整理**：FTS5 对少于 3 个字符的查询回退 LIKE；相似照片只覆盖照片 dHash，纯色 / 极简图可能误判相似；后台时间轴最多 1000 张；人脸识别未启用。
 - **家庭与设备**：无账号体系，`X-Viewer-Id` 可被伪造；家庭互动 / 片单匿名共享；隐藏严格按设备。PWA 仅缓存静态外壳，离线时 API 不可用。
+- **一起看（同步放映）**：房间与播放状态保存在进程内存（重启后失效，符合客厅临时放映定位）；空房间保留 10 分钟方便断线重连，最多 64 个房间、单房间 12 个连接；控制密钥只出现在创建响应与邀请链接 `#` 片段中，不写入服务器日志；视频同步以约 1 秒误差对齐时间线，弱网下可能触发追帧；无弹幕 / 聊天 / 投屏（Cast）协议。
 - **对外部署（public）**：浏览端访问口令为可选（`SHIGUANG_VIEWER_PASSWORD`），未设置时同网段知道地址的人即可浏览照片（原图下载与 EXIF GPS 也在其中）；公网部署请设置访客口令并置于 HTTPS 反向代理之后（`SHIGUANG_TRUST_PROXY` 配好后 Secure Cookie / 真实 IP 限流 / HSTS 正常工作）；Docker 部署见 `DEPLOYMENT.md`。`image` 缩略图解码已限制宽高与内存上限（20k×20k / 256MB）并最多 4 路并发。
 - **备份**：`.sgbackup` 不包含原照片 / 上传目录 / 缩略图 / 代理（需另行备份媒体目录）；归档为明文（含数据库与 TLS 私钥），请妥善保存；恢复时拒绝来自更新版本的备份（旧备份无版本字段仍兼容）。
 - **天气**：仅 TV 右上角显示，默认请求浏览器定位与 api.open-meteo.com，可在「外观与显示 / 更多」关闭自动天气；离线或拒绝定位时回退手动 / 默认显示。
@@ -84,7 +86,7 @@ npm run format           # 自动格式化（Biome 写回）
 npm test                 # Vitest 单元 / 组件测试（16 个文件，jsdom 用于 Hook 测试）
 npm run test:coverage    # 覆盖率报告（coverage/lcov.info）
 npm run build            # tsc --noEmit + vite build
-npm run e2e              # Playwright 冒烟（先在仓库根 cargo build 且上面 npm run build）
+npm run e2e              # Playwright 冒烟 + 视觉回归 + 一起看同步（先在仓库根 cargo build 且上面 npm run build）
                          # 首次需要 npx playwright install chromium
 
 # 后端（在仓库根）

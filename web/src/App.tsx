@@ -16,6 +16,7 @@ const MediaDetailPage = lazy(() =>
 )
 const AdminPage = lazy(() => import('./pages/Admin').then((m) => ({ default: m.AdminPage })))
 const TvPage = lazy(() => import('./pages/TvPage').then((m) => ({ default: m.TvPage })))
+const WatchPage = lazy(() => import('./pages/WatchPage').then((m) => ({ default: m.WatchPage })))
 const UploadPage = lazy(() => import('./pages/UploadPage').then((m) => ({ default: m.UploadPage })))
 const FamilyPage = lazy(() => import('./pages/FamilyPage').then((m) => ({ default: m.FamilyPage })))
 
@@ -71,6 +72,8 @@ export default function App() {
             <Routes>
               {/* 客厅电视模式（独立全屏，无光标/隐藏弹层） */}
               <Route path="/tv" element={<TvPage />} />
+              {/* 一起看手机端（遥控器 / 跟看）：/watch/:code#k=控制密钥 */}
+              <Route path="/watch/:code" element={<WatchPage />} />
               <Route path="*" element={<MainShell />} />
             </Routes>
           </Suspense>

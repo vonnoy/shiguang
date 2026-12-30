@@ -12,7 +12,7 @@ interface Options {
   idle: boolean
   setUiVisible: (v: boolean) => void
   setIdle: (v: boolean) => void
-  setPaused: (fn: (p: boolean) => boolean) => void
+  togglePause: () => void
   setMuted: (fn: (m: boolean) => boolean) => void
   setSource: (s: string) => void
 }
@@ -24,7 +24,7 @@ export function useTvInput({
   idle,
   setUiVisible,
   setIdle,
-  setPaused,
+  togglePause,
   setMuted,
   setSource,
 }: Options) {
@@ -168,7 +168,7 @@ export function useTvInput({
           break
         case ' ':
           e.preventDefault()
-          setPaused((p) => !p)
+          togglePause()
           break
         case '1':
           setSource('auto')
@@ -210,7 +210,7 @@ export function useTvInput({
     navigate,
     uiVisible,
     idle,
-    setPaused,
+    togglePause,
     setMuted,
     setSource,
     setUiVisible,
@@ -243,7 +243,7 @@ export function useTvInput({
       return
     }
     if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && performance.now() - s.t < 500) {
-      setPaused((p) => !p)
+      togglePause()
       showUi()
     }
   }
