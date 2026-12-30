@@ -78,20 +78,6 @@ async function prepare(page: Page) {
   )
 }
 
-/**
- * 把时间轴的内部滚动容器归零。
- * 背景：首页区块高度从估算值被 measureElement 重新测量时，TanStack Virtual 的尺寸调整逻辑
- * 偶尔会调用 scrollToOffset 把 .timeline__scroll 滚到底部（冷启动时序相关）。
- * 截图前显式回到顶部，让首页截图始终呈现页面初始状态；该偶发滚动问题另行跟踪修复。
- */
-async function resetTimelineScroll(page: Page) {
-  await page.evaluate(() => {
-    const el = document.querySelector('.timeline__scroll')
-    if (el instanceof HTMLElement) el.scrollTop = 0
-  })
-  await page.waitForTimeout(150)
-}
-
 /** 等待网络、字体、页面内 <img> 加载稳定，并留一点时间给入场动画落定 */
 async function settle(page: Page, extraMs = 400) {
   await page.waitForLoadState('networkidle')
@@ -110,6 +96,23 @@ async function settle(page: Page, extraMs = 400) {
   await page.waitForTimeout(extraMs)
 }
 
+/**
+ * 回归断言：虚拟列表测量首页区块高度后，内部滚动容器必须仍停在顶部。
+ * 曾出现的 bug：TanStack Virtual 的 resizeItem 把首页行高度变化误判为「整行在视口上方」
+ * 而调用 applyScrollAdjustment 把 .timeline__scroll 滚到底部（见 Timeline.tsx 里的
+ * shouldAdjustScrollPositionOnItemSizeChange）。
+ */
+async function expectTimelineAtTop(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.querySelector('.timeline__scroll')
+        return el instanceof HTMLElement ? el.scrollTop : -1
+      }),
+    )
+    .toBe(0)
+}
+
 test.beforeAll(async ({ request }) => {
   await ensureFixtureMedia(request)
 })
@@ -122,7 +125,7 @@ test('视觉回归：首页（深色）', async ({ page }) => {
   await expect(page.locator('.home-quote')).not.toHaveClass(/is-loading/)
   await expect(page.locator('.tv-hero')).toBeVisible()
   await settle(page)
-  await resetTimelineScroll(page)
+  await expectTimelineAtTop(page)
   await expect(page).toHaveScreenshot('home-dark.png', {
     ...SCREENSHOT_OPTS,
     fullPage: true,
@@ -139,7 +142,7 @@ test('视觉回归：首页（浅色）', async ({ page }) => {
   await expect(page.locator('.home-quote')).not.toHaveClass(/is-loading/)
   await expect(page.locator('.tv-hero')).toBeVisible()
   await settle(page)
-  await resetTimelineScroll(page)
+  await expectTimelineAtTop(page)
   await expect(page).toHaveScreenshot('home-light.png', {
     ...SCREENSHOT_OPTS,
     fullPage: true,
@@ -206,7 +209,7 @@ test.describe('移动端 390×844', () => {
     await expect(page.locator('.home-quote__text')).toContainText(QUOTE)
     await expect(page.locator('.tv-hero')).toBeVisible()
     await settle(page)
-    await resetTimelineScroll(page)
+    await expectTimelineAtTop(page)
     await expect(page).toHaveScreenshot('home-mobile-dark.png', {
       ...SCREENSHOT_OPTS,
       fullPage: true,

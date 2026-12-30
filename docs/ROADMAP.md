@@ -22,7 +22,7 @@
 - **CSS 层叠体系**：上传页专属样式（约 1700 行）已拆到 `styles/upload-orbit.css` 随上传路由懒加载，`styles/admin.css` 随后台路由懒加载；`web/src/styles/orbit.css` 仍是全站最终覆盖层（约 8850 行 / 200KB，含编号小节与文件头章节索引），首页仍承载详情 / TV / 列表等全局规则，已识别精确重复约 1.7KB。后续方向：配合截图回归继续按页面 / 组件拆作用域，逐步移除死规则与 `!important`。
 - **单文件体积**：`styles/orbit.css`（约 220KB）仍是最大的单体文件，改动需谨慎回归；此前偏大的前端 / 后端文件（`Timeline.tsx`、`useVideoPlayer.ts`、`UploadSections.tsx`、`DataSections.tsx`、`bootstrap.rs`、`api/upload.rs`、`api/admin/data.rs`、`service/trash.rs`、`core/config.rs`）已按职责拆分并补充注释。
 - **前后端类型对齐**：已由 ts-rs 生成（`web/src/api/types/generated/`，`cargo test` 重新生成，CI 检查漂移）；新增接口结构体时记得加 `#[derive(TS)] #[ts(export)]`。
-- **时间轴偶发自动滚动**：首页区块高度从估算值被 `measureElement` 重新测量时，TanStack Virtual 的尺寸调整逻辑偶尔会调用 `scrollToOffset` 把 `.timeline__scroll` 滚到底部（冷启动时序相关，视觉回归调试中捕获）。视觉测试里截图前显式把内部滚动容器归零规避；待修复（限制首页行的 scroll 调整，或测量阶段锁定滚动位置）。
+- **时间轴偶发自动滚动**（已修复）：首页区块高度被重新测量时，TanStack Virtual 会把首页行（index 0）的高度变化误判为「整行在视口上方」并调用 `applyScrollAdjustment` 把 `.timeline__scroll` 滚到底部。现已在 `Timeline.tsx` 给虚拟列表实例设置 `shouldAdjustScrollPositionOnItemSizeChange`，首页行永不触发滚动补偿；`web/e2e/visual.spec.ts` 增加 `expectTimelineAtTop` 回归断言。
 - **无账号体系**：`X-Viewer-Id` 仅用于设备隐藏与家庭身份；会话保存在内存，重启需重新登录。
 - **第三方外发**：首页语录请求一言 / DummyJSON；TV 天气默认使用浏览器定位请求 Open-Meteo（可在「外观与显示」关闭自动天气）；CSP `connect-src` 只放行这三处。
 - **`.sgbackup` 明文且不含原图**：只含数据库、配置、证书、回收站；原图需另行备份。

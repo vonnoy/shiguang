@@ -11,7 +11,7 @@
 //
 // 本文件只保留「编排」：读 URL 参数 → 拉数据 → 算布局 → 组装 JSX。
 
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { useVirtualizer, type VirtualItem, type Virtualizer } from '@tanstack/react-virtual'
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
@@ -332,6 +332,16 @@ export function Timeline() {
     estimateSize: (index) => rowHeight(rows[index]),
     overscan: 4,
   })
+  // 首页区块（index 0）永远在列表最顶部：它被 measureElement 重新测量出高度变化时
+  // 不能触发 TanStack Virtual 的滚动补偿，否则缓存高度与真实高度不一致时
+  // （估算/缓存为 0）会被误判为「整行在视口上方」而把滚动容器滚到底部。
+  // 日期标题 / 网格行高度固定（估算即实际），其余行沿用默认规则：仅整行位于视口上方才补偿。
+  // 说明：该回调是 Virtualizer 实例上的属性（不在 useVirtualizer 的 options 类型里）。
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (
+    item: VirtualItem,
+    _delta: number,
+    instance: Virtualizer<HTMLDivElement, Element>,
+  ) => item.index !== 0 && item.start + item.size <= (instance.scrollOffset ?? 0)
   // 宽度/列数变化时重算行高；measure() 会清空已测量缓存，需立刻重新测量首页区块，
   // 否则其高度退回估算值，下方日期标题与网格行会叠在首页区块上。
   useLayoutEffect(() => {
