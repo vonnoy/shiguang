@@ -34,3 +34,7 @@
 
 # IDE 配置（本地）
 /.idea
+
+# Playwright 视觉回归基线：仓库只提交 CI（ubuntu）使用的 -linux 快照，本地其它平台快照不提交
+/web/e2e/visual.spec.ts-snapshots/*-win32.png
+/web/e2e/visual.spec.ts-snapshots/*-darwin.png

@@ -95,10 +95,10 @@ jobs:
         run: cargo fmt --check
 
       - name: Rust clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Rust tests
-        run: cargo test --locked
+        run: cargo test --locked --workspace
 
       # cargo test 会通过 ts-rs 的导出测试重新生成 web/src/api/types/generated/；
       # 若与仓库内容不一致，说明 Rust 模型改了但没提交重新生成的 TS 类型
@@ -122,11 +122,15 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('web/package-lock.json') }}
           restore-keys: ${{ runner.os }}-playwright-
 
+      # 视觉回归基线在带 fonts-noto-cjk 的环境生成：固定中文字体渲染，避免 runner 字体差异导致截图抖动
+      - name: Install CJK fonts for visual regression
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
       - name: Install Playwright Chromium
         working-directory: web
         run: npx playwright install --with-deps chromium
 
-      - name: E2E smoke tests
+      - name: E2E smoke + visual regression tests
         working-directory: web
         run: npm run e2e
 
@@ -136,6 +140,16 @@ jobs:
         with:
           name: playwright-report
           path: web/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # 视觉回归失败时保留 expected / actual / diff 截图，便于定位是真实样式变化还是基线需要更新
+      - name: Upload visual regression artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-visual-diff
+          path: web/e2e/.tmp/test-results
           if-no-files-found: ignore
           retention-days: 7
 
@@ -175,10 +189,10 @@ jobs:
           key: windows
 
       - name: Rust clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Rust tests
-        run: cargo test --locked
+        run: cargo test --locked --workspace
 
   # MSRV：验证 Cargo.toml 声明的 rust-version（1.100.1）确实能编译
   msrv:
@@ -202,4 +216,4 @@ jobs:
           key: msrv
 
       - name: cargo check (MSRV)
-        run: cargo check --locked --all-targets
+        run: cargo check --locked --workspace --all-targets

@@ -2,8 +2,8 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 # cargo test 会通过 ts-rs 重新生成前端类型；有差异说明需要把生成的 TS 一并提交
 $generatedDrift = git status --porcelain -- web/src/api/types/generated
 if ($generatedDrift) {

@@ -171,8 +171,8 @@ docker compose up -d --build
 
 ```bash
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test                              # 单测 + 集成测试；同时经 ts-rs 重新生成 web/src/api/types/generated/
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace                  # 单测 + 集成测试（含 crates/ 下 sg-*）；同时经 ts-rs 重新生成 web/src/api/types/generated/
 cargo audit                             # 依赖漏洞审计（忽略项见 .cargo/audit.toml）
 cargo run --release --example bench_queries -- 1000000 20  # 100 万条媒体查询基准（10 万改 100000）
 
@@ -181,7 +181,7 @@ npm run lint                            # Biome（lint + 格式 + import 排序�
 npm test                                # Vitest（16 个文件 70 项，含 Hook / 组件测试）
 npm run test:coverage                   # 覆盖率报告（coverage/lcov.info）
 npm run build                           # tsc --noEmit + Vite
-npm run e2e                             # Playwright 冒烟（需先在根目录 cargo build）
+npm run e2e                             # Playwright 冒烟 5 条 + 视觉回归 7 张（需先在根目录 cargo build；仓库只提交 -linux 基线）
 ```
 
 CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）在每次提交与 PR 时执行：Ubuntu 全量检查（前端 lint / test / coverage / build → Rust fmt / clippy / test → Playwright E2E → npm audit + cargo audit）、Windows（clippy + test，覆盖 `cfg(windows)` 路径）、MSRV（`1.100.1` 的 `cargo check --all-targets`）。推送 `v*` tag 时 [release.yml](.github/workflows/release.yml) 自动构建并发布全平台二进制。Windows 也可一键检查：`powershell -File tools/check.ps1`（`tools/*.ps1` 仅 Windows）。
@@ -208,7 +208,7 @@ CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）在每次提交与 P
 
 ## 🗺️ Roadmap
 
-- 真机回归（iPhone / Android / 电视遥控器）与更多 E2E / 截图回归用例。
+- 真机回归（iPhone / Android / 电视遥控器）；CSS 重构配合视觉回归逐步扩大截图覆盖。
 - CSS 体系进一步收敛、GET 短期缓存、响应式图片 **srcSet 已上线**后的进一步体积优化。
 - 上传跨刷新 / 跨设备传输队列；Windows 托盘与服务化；PWA 离线体验增强；前后端类型自动生成。
 
