@@ -1,6 +1,7 @@
 //! 媒体实体与媒体浏览相关结构。
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use super::post::PostRef;
 
@@ -48,9 +49,11 @@ pub struct MediaRow {
 }
 
 /// 时间轴列表里的一个卡片（对前端暴露）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct MediaItem {
     pub id: i64,
+    #[ts(type = "\"photo\" | \"video\"")]
     pub kind: String,
     /// 拍摄时间（UTC Unix 秒）
     pub taken_at: i64,
@@ -115,7 +118,8 @@ impl From<MediaRow> for MediaItem {
 }
 
 /// 媒体详情：卡片字段 + 入库信息 + 所属帖子。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct MediaDetail {
     #[serde(flatten)]
     pub item: MediaItem,
@@ -147,21 +151,24 @@ impl MediaDetail {
 }
 
 /// 媒体详情左右切换用的相邻媒体（prev = 时间轴上更新的一张，next = 更旧的一张）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct MediaNeighbors {
     pub prev: Option<MediaItem>,
     pub next: Option<MediaItem>,
 }
 
 /// 时间轴归档（年 → 月 → 媒体数量，按该设备隐藏过滤）
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct ArchiveMonth {
     /// "01" ~ "12"
     pub month: String,
     pub count: i64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct ArchiveYear {
     pub year: i64,
     pub count: i64,

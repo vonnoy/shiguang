@@ -38,7 +38,8 @@ pub struct ListQuery {
     pub direction: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct MediaListResponse {
     pub items: Vec<MediaItem>,
     /// 为 null 表示没有下一页了

@@ -37,7 +37,8 @@ use crate::service::proxy::ProxyService;
 use crate::service::thumbnail::ThumbnailService;
 
 /// 扫描状态快照（`GET /api/scan` 返回给前端轮询显示进度）。
-#[derive(Debug, Clone, Serialize, Default)]
+#[derive(Debug, Clone, Serialize, Default, ts_rs::TS)]
+#[ts(export)]
 pub struct ScanStatus {
     pub running: bool,
     pub total: usize,

@@ -1,11 +1,13 @@
 //! 回收站 / 数据巡检 / 健康概览 / 备份 / 重复与相似照片相关结构。
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use super::media::MediaItem;
 
 /// 回收站里的一条（只列主媒体，Live Photo 伴生视频跟着主照片走）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct TrashItem {
     #[serde(flatten)]
     pub media: MediaItem,
@@ -19,7 +21,8 @@ pub struct TrashItem {
 }
 
 /// 巡检发现的缺失文件条目。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct MissingItem {
     #[serde(flatten)]
     pub media: MediaItem,
@@ -28,7 +31,8 @@ pub struct MissingItem {
 }
 
 /// GET /api/admin/health：后台「数据」页的概览数字。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct HealthOverview {
     /// 正常媒体数（排除回收站与 Live 伴生视频）
     pub total: i64,
@@ -65,7 +69,8 @@ pub struct HealthOverview {
 }
 
 /// 内容相同的媒体分组（按 content_hash）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct DuplicateGroup {
     pub hash: String,
     pub count: usize,
@@ -74,14 +79,16 @@ pub struct DuplicateGroup {
 }
 
 /// 本机备份文件信息。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct BackupFileInfo {
     pub name: String,
     pub size: u64,
     pub created_at: i64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct SimilarGroup {
     /// 相似组标识（取第一张的 perceptual_hash）
     pub hash: String,

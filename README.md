@@ -172,7 +172,7 @@ docker compose up -d --build
 ```bash
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                              # 95 单测 + 37 集成测试
+cargo test                              # 单测 + 集成测试；同时经 ts-rs 重新生成 web/src/api/types/generated/
 cargo audit                             # 依赖漏洞审计（忽略项见 .cargo/audit.toml）
 cargo run --release --example bench_queries -- 1000000 20  # 100 万条媒体查询基准（10 万改 100000）
 
@@ -191,6 +191,7 @@ CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）在每次提交与 P
 - 只改前端时用 `SHIGUANG_WEB_MODE=static ./shiguang.exe`，改完 `npm run build` 刷新即可，无需重编译 Rust。
 - 定位慢接口：默认日志以 `event=http.request.slow` / `event=step.slow`（含 `duration_ms`、`threshold_ms`、`request_id` 等结构化字段）标出超阈值项；设置 `RUST_LOG=sg_timing=debug` 可查看每个 API 的完整步骤耗时（`api::* → service::* → repository::*`），分片上传日志会拆出 `receive_ms`（网络传输）与 `process_ms`（落盘）。
 - 临时验证请把 `SHIGUANG_MEDIA_DIR` / `SHIGUANG_DATA_DIR` 指向 `%TEMP%` 副本，不要动真实 `data/` 与 `uploads/`。
+- 前后端类型：前端 `web/src/api/types/` 由 Rust 模型经 ts-rs 生成到 `generated/`（改了 `src/models/` 或接口结构体后运行 `cargo test` 重新生成并提交；CI 会检查生成结果与仓库一致，生成文件不参与 Biome 检查）。
 - 运行中的 exe 会锁文件：发布构建用 `CARGO_TARGET_DIR=target2 cargo build --release` 再复制。
 
 ## ⚠️ 已知限制（精简）

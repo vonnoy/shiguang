@@ -1,6 +1,7 @@
 //! 合集、标签、自动合集、自动打标、设备隐藏相关结构。
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::media::MediaItem;
 
@@ -14,17 +15,21 @@ pub struct TagRef {
 }
 
 /// 标签（带 id，对后台暴露）
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct TagBrief {
     pub id: i64,
+    #[ts(type = "\"location\" | \"subject\" | \"person\" | \"event\"")]
     pub dimension: String,
     pub value: String,
 }
 
 /// 标签管理列表项：标签 + 关联媒体数
-#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, TS)]
+#[ts(export)]
 pub struct TagWithCount {
     pub id: i64,
+    #[ts(type = "\"location\" | \"subject\" | \"person\" | \"event\"")]
     pub dimension: String,
     pub value: String,
     pub count: i64,
@@ -33,8 +38,10 @@ pub struct TagWithCount {
 }
 
 /// 浏览者首页的合集入口卡片
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct CollectionSummary {
+    #[ts(type = "\"location\" | \"subject\" | \"person\" | \"event\"")]
     pub dimension: String,
     /// 对浏览者只暴露 value（如"客厅""小猫"），不出现 dimension 这个整理概念
     pub value: String,
@@ -45,8 +52,10 @@ pub struct CollectionSummary {
 }
 
 /// 浏览者看到的合集小专题页
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct CollectionDetail {
+    #[ts(type = "\"location\" | \"subject\" | \"person\" | \"event\"")]
     pub dimension: String,
     pub value: String,
     pub description: String,
@@ -58,8 +67,10 @@ pub struct CollectionDetail {
 }
 
 /// 整理者后台看到的合集编辑数据
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct AdminCollectionDetail {
+    #[ts(type = "\"location\" | \"subject\" | \"person\" | \"event\"")]
     pub dimension: String,
     pub value: String,
     pub description: String,
@@ -70,7 +81,8 @@ pub struct AdminCollectionDetail {
 }
 
 /// 待整理队列里的一个媒体：媒体信息 + 当前标签
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct AdminQueueItem {
     #[serde(flatten)]
     pub item: MediaItem,
@@ -79,7 +91,8 @@ pub struct AdminQueueItem {
 }
 
 /// 待整理队列按拍摄日期（本地）分组
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct QueueDay {
     /// "YYYY-MM-DD"
     pub date: String,
@@ -108,7 +121,8 @@ pub struct BatchTagRequest {
     pub mark_reviewed: Option<bool>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
 pub struct BatchTagResponse {
     pub media_count: usize,
     /// 实际新增的 媒体-标签 关联数（已存在的不重复计）
@@ -132,7 +146,8 @@ pub struct MergeTagsRequest {
     pub into_id: i64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
 pub struct MergeTagsResponse {
     /// 迁入目标标签的新关联数
     pub moved: usize,
@@ -153,7 +168,8 @@ pub struct HideRequest {
 }
 
 /// 后台"被隐藏"列表里的一条记录。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct HiddenItem {
     pub viewer_id: String,
     pub hidden_at: i64,
@@ -161,8 +177,10 @@ pub struct HiddenItem {
 }
 
 /// 按原因分组的一组隐藏记录。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct HiddenGroup {
+    #[ts(type = "\"duplicate\" | \"ugly\" | \"private\"")]
     pub reason: String,
     pub items: Vec<HiddenItem>,
 }
@@ -170,7 +188,8 @@ pub struct HiddenGroup {
 // ---------- 自动合集 ----------
 
 /// 浏览者看到的自动合集卡片。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct AutoCollectionSummary {
     pub id: i64,
     /// location_month | event
@@ -184,7 +203,8 @@ pub struct AutoCollectionSummary {
 }
 
 /// 浏览者点进自动合集后看到的全部内容（按时间倒序）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct AutoCollectionDetail {
     pub id: i64,
     pub kind: String,
@@ -197,7 +217,8 @@ pub struct AutoCollectionDetail {
 }
 
 /// 后台自动合集管理项（含被忽略的）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct AdminAutoCollection {
     pub id: i64,
     pub kind: String,
@@ -233,7 +254,8 @@ pub struct Place {
 }
 
 /// 给前端看的地点（和 Place 同构，单独列出表示这是输出结构）
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct PlaceView {
     pub name: String,
     pub lat: f64,
@@ -253,7 +275,8 @@ impl From<&Place> for PlaceView {
 }
 
 /// 自动打标任务状态快照（和 ScanStatus 同思路，前端轮询显示进度）。
-#[derive(Debug, Clone, Serialize, Default)]
+#[derive(Debug, Clone, Serialize, Default, TS)]
+#[ts(export)]
 pub struct AutoTagStatus {
     pub running: bool,
     /// 本次任务怎么触发的："manual"（后台点按钮）/ "scan"（扫描完成后自动衔接）
@@ -274,7 +297,8 @@ pub struct AutoTagStatus {
 }
 
 /// GET /api/admin/auto-tag：任务状态 + 当前地点映射表内容（读磁盘，改了 file 不用重启）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct AutoTagOverview {
     #[serde(flatten)]
     pub status: AutoTagStatus,
@@ -286,7 +310,8 @@ pub struct AutoTagOverview {
 }
 
 /// 从照片 GPS 聚类出来的"候选地点"（后台命名后写入 places.json）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct PlaceCandidate {
     /// 稳定键（基于四舍五入后的坐标）
     pub key: String,
@@ -311,7 +336,8 @@ pub struct SavePlacesRequest {
 }
 
 /// POST /api/admin/auto-tag/clear 的结果
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
 pub struct ClearAutoTagsResponse {
     pub removed_links: u64,
     pub removed_media_records: u64,

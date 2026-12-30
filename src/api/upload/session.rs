@@ -9,11 +9,12 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::api::response::{ApiResponse, ApiResult};
 use crate::client_ip::ClientInfo;
 use crate::error::AppError;
+use crate::models::UploadSessionStatus;
 use crate::service::auth::{Role, clear_cookie, session_cookie};
 use crate::state::AppState;
 
@@ -47,14 +48,14 @@ pub(super) async fn require_upload(
 pub(super) async fn session_status(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Value> {
+) -> ApiResult<UploadSessionStatus> {
     let _timing_step = crate::timing::Step::new("api::upload::session_status");
     let required = state.services.auth.upload_required();
     let authenticated = !required || state.services.auth.is_authenticated(Role::Upload, &headers);
-    Ok(ApiResponse::ok(json!({
-        "required": required,
-        "authenticated": authenticated,
-    })))
+    Ok(ApiResponse::ok(UploadSessionStatus {
+        required,
+        authenticated,
+    }))
 }
 
 #[derive(Debug, Deserialize)]

@@ -25,7 +25,8 @@ pub struct FeedQuery {
     pub anchor_ts: Option<i64>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct FeedResponse {
     pub items: Vec<FeedItem>,
     pub next_cursor: Option<String>,

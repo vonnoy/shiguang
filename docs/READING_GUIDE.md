@@ -176,7 +176,7 @@ ApiResponse::ok(detail) → Json → { code: 0, message: "ok", data: {...} }
 ### 3.3 前端如何消费（对照着看）
 
 - `web/src/api/media.ts` 等文件把 `apiGet/apiPost` 包成 `mediaApi.detail(id)` 这样的方法。
-- 返回类型定义在 `web/src/api/types/*.ts`，目前是**手写**与 Rust `src/models/` 对齐的（`ROADMAP.md` 里列为技术债）。
+- 返回类型定义在 `web/src/api/types/`：具体类型由 ts-rs 从 Rust 模型生成到 `generated/`（`cargo test` 自动重新生成，CI 校验漂移），业务域文件只做 re-export；`Dimension` / `HideReason` 等纯前端字面量联合保留手写。
 - 列表接口用游标分页：`(taken_at, id)` 双字段，`limit + 1` 判断是否还有下一页；相关 SQL 见 `src/repository/media/queries.rs:72` `list_stream`，条件枚举见 `src/repository/mod.rs` 的 `StreamFilter`。
 
 **小练习（10 分钟，不改逻辑）**：

@@ -50,7 +50,8 @@ pub(super) async fn place_candidates(
     ))
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub(super) struct SavePlacesResponse {
     places: Vec<PlaceView>,
     auto_tag_started: bool,

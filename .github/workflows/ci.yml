@@ -100,6 +100,17 @@ jobs:
       - name: Rust tests
         run: cargo test --locked
 
+      # cargo test 会通过 ts-rs 的导出测试重新生成 web/src/api/types/generated/；
+      # 若与仓库内容不一致，说明 Rust 模型改了但没提交重新生成的 TS 类型
+      - name: Check generated TS types are up to date
+        run: |
+          if [ -n "$(git status --porcelain -- web/src/api/types/generated)" ]; then
+            echo "::error::前端类型与 Rust 模型不一致：请在本地运行 cargo test 并提交 web/src/api/types/generated"
+            git status --short -- web/src/api/types/generated
+            git diff -- web/src/api/types/generated | head -200
+            exit 1
+          fi
+
       # 后端 debug 二进制供 E2E 使用（E2E 走 SHIGUANG_WEB_MODE=static 读取 web/dist）
       - name: Build backend for E2E
         run: cargo build --locked

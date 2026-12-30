@@ -64,6 +64,8 @@ sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "chrono", "macr
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
+# 从 Rust 模型生成前端 TS 类型（web/src/api/types/generated/），CI 检查生成结果与仓库一致
+ts-rs = "12"
 
 # --- 媒体处理 ---
 # HEIC/HEIF 不在 image crate 支持范围内，走 ffmpeg 兜底

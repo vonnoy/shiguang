@@ -1,44 +1,12 @@
-/** 多端上传相关类型 */
+/** 多端上传相关类型
+ *
+ * 类型定义由 Rust 模型通过 ts-rs 生成到 ./generated/（运行 cargo test 重新生成，勿手改生成文件）。
+ */
 
-export interface UploadedFile {
-  path: string
-  name: string
-  size: number
-  original: string
-  /** 内容与已有媒体相同 */
-  duplicate: boolean
-  /** 哈希预检查命中（秒传，未传输文件内容） */
-  instant: boolean
-  media_id: number | null
-}
-
-export interface UploadErrorItem {
-  original: string
-  error: string
-}
-
-export interface UploadResponse {
-  uploaded: UploadedFile[]
-  errors: UploadErrorItem[]
-  duplicates: number
-}
-
-export interface UploadCheckResponse {
-  exists: boolean
-  file?: UploadedFile
-}
-
-export interface UploadSessionStatus {
-  required: boolean
-  authenticated: boolean
-}
-
-export interface ChunkInitResponse {
-  upload_id: string
-  offset: number
-  chunk_size: number
-}
-
-export interface ChunkProgressResponse {
-  offset: number
-}
+export type { ChunkInitResponse } from './generated/ChunkInitResponse'
+export type { ChunkProgressResponse } from './generated/ChunkProgressResponse'
+export type { UploadCheckResponse } from './generated/UploadCheckResponse'
+export type { UploadErrorItem } from './generated/UploadErrorItem'
+export type { UploadedFile } from './generated/UploadedFile'
+export type { UploadResponse } from './generated/UploadResponse'
+export type { UploadSessionStatus } from './generated/UploadSessionStatus'

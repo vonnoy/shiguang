@@ -1,12 +1,15 @@
 //! 家庭互动（评论 / 回应 / 片单）相关结构。
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use super::media::MediaItem;
 
-#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, TS)]
+#[ts(export)]
 pub struct FamilyComment {
     pub id: i64,
+    #[ts(type = "\"post\" | \"media\"")]
     pub target_type: String,
     pub target_id: i64,
     pub author: String,
@@ -14,20 +17,23 @@ pub struct FamilyComment {
     pub created_at: i64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct ReactionCount {
     pub emoji: String,
     pub count: i64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct InteractionSummary {
     pub comments: Vec<FamilyComment>,
     pub reactions: Vec<ReactionCount>,
     pub my_reactions: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct FamilyPick {
     #[serde(flatten)]
     pub media: MediaItem,
@@ -35,14 +41,16 @@ pub struct FamilyPick {
     pub created_at: i64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct PickToggleResponse {
     pub picked: bool,
     pub count: usize,
 }
 
 /// GET /api/family/activity 的一项：评论 / 回应 / 加入片单。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct FamilyActivityItem {
     /// comment | reaction | pick
     pub kind: String,
@@ -63,7 +71,8 @@ pub struct FamilyActivityItem {
     pub target_title: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct FamilyActivity {
     pub items: Vec<FamilyActivityItem>,
 }

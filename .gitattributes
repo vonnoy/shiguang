@@ -1,5 +1,8 @@
 * text=auto eol=lf
 
+# ts-rs 生成的 TS 类型：运行 cargo test 重新生成，语言统计不重复计入
+web/src/api/types/generated/** linguist-generated=true
+
 *.png binary
 *.ico binary
 *.jpg binary
